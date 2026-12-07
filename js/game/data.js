@@ -1,0 +1,107 @@
+// Resume facts and directory contents used by the terminal game.
+
+export const RESUME_DATA = {
+  name: "Huseyn Najafli",
+  profile: "First-year BSIT student at ADA University. Interested in AI and hopes to become an AI engineer.",
+  education: [
+    "Republican Physics, Mathematics and Informatics Lyceum (FRITL), 2021–2026.",
+    "BSIT at ADA University, 2026–2030; first-year student, expected graduation in 2030.",
+  ],
+  skills: [
+    { category: "Programming", detail: "C++, Python and Java — advanced; Haskell — basic." },
+    { category: "Web", detail: "HTML and CSS — intermediate; JavaScript — basic (elementary)." },
+    { category: "Visual software", detail: "Photoshop — advanced; Illustrator and Sketch — intermediate; Figma — elementary." },
+    { category: "Languages", detail: "Azerbaijani and Turkish — native; English — C1; Russian — B1–B2; Spanish and French — elementary." },
+  ],
+  projects: [
+    {
+      title: "Logic gates",
+      detail: "Built AND, NOT, OR and NOR gates on a breadboard in ADA University’s Makerspace. Learned to work through unfamiliar circuit problems.",
+    },
+    {
+      title: "Hour of AI",
+      detail: "Taught AI and algorithmics at FRITL. Adapted the activity when some computers did not work by sharing working computers in small groups.",
+    },
+    {
+      title: "EV3 robotics",
+      detail: "Built an EV3 robot intended to follow a black line. Worked through sensor and cable issues under time pressure.",
+    },
+    {
+      title: "Portfolio website",
+      detail: "Built this static portfolio for SITE 1101.",
+    },
+  ],
+  activities: [
+    "Member of the AI Club at ADA University.",
+    "Active volunteer at ADA University.",
+    "Volunteer at Formula 1 races, Ironman, Sabah FK football games, the Victory Day Run, and other events.",
+    "Plays tennis and swims; reads about the ancient world and geological periods such as the Carboniferous.",
+  ],
+  github: "https://github.com/ncflihsynn",
+};
+
+export const DIRECTORIES = {
+  education: {
+    label: "Education",
+    files: [
+      { name: "frtl.txt", content: RESUME_DATA.education[0] },
+      { name: "ada.txt", content: RESUME_DATA.education[1] },
+      { name: "major.txt", content: "Major: BSIT (Bachelor of Science in Information Technology)." },
+    ],
+    hidden: [],
+  },
+  skills: {
+    label: "Skills",
+    files: RESUME_DATA.skills.map(({ category, detail }) => ({
+      name: `${category.toLowerCase().replaceAll(" ", "-")}.txt`,
+      content: detail,
+    })),
+    hidden: [
+      { name: ".language", content: "Azerbaijani and Turkish are my native languages." },
+      { name: ".study-habit", content: "I sometimes struggle with studying and get pulled into TikTok doomscrolling instead." },
+    ],
+  },
+  projects: {
+    label: "Projects",
+    files: RESUME_DATA.projects.map(({ title, detail }, index) => ({
+      name: `project-${index + 1}-${title.toLowerCase().replaceAll(" ", "-")}.txt`,
+      content: detail,
+    })),
+    hidden: [],
+  },
+  activities: {
+    label: "Activities",
+    files: [
+      { name: "clubs.txt", content: RESUME_DATA.activities[0] },
+      { name: "volunteering.txt", content: RESUME_DATA.activities.slice(1, 3).join(" ") },
+      { name: "interests.txt", content: RESUME_DATA.activities[3] },
+    ],
+    hidden: [
+      { name: ".hobby", content: "I play tennis." },
+      { name: ".favorite-food", content: "Pizza. Fast food in general is a favorite, too." },
+    ],
+  },
+};
+
+export function createResumeText() {
+  const sections = [
+    RESUME_DATA.name,
+    RESUME_DATA.profile,
+    "",
+    "EDUCATION",
+    ...RESUME_DATA.education,
+    "",
+    "SKILLS",
+    ...RESUME_DATA.skills.map(({ category, detail }) => `${category}: ${detail}`),
+    "",
+    "PROJECTS",
+    ...RESUME_DATA.projects.map(({ title, detail }) => `${title}: ${detail}`),
+    "",
+    "ACTIVITIES",
+    ...RESUME_DATA.activities,
+    "",
+    `GitHub: ${RESUME_DATA.github}`,
+  ];
+
+  return sections.join("\n");
+}
