@@ -24,31 +24,71 @@
     <main class="page-shell" id="main-content">
       <p class="page-kicker">02 / Build log</p>
       <div class="projects-heading">
-        <h1>Projects</h1>
-        <p class="placeholder-note">[TODO: Add a short note introducing the project record.]</p>
+        <div>
+          <p class="eyebrow">SITE 1101 / 2026</p>
+          <h1>Projects</h1>
+        </div>
+        <p class="projects-lede">What we tried, what failed, and what I took away from it.</p>
       </div>
-      <section aria-label="Project list">
-        <article class="project-skeleton">
-          <span class="eyebrow">01</span>
-          <h2>Project 1</h2>
-          <p class="placeholder-note">[TODO: Add title, description, and project images.]</p>
+      <section class="project-list" aria-label="SITE 1101 projects">
+        <article class="project-entry project-entry--logic" aria-labelledby="logic-title">
+          <span class="project-number" aria-hidden="true">01</span>
+          <div class="project-copy">
+            <p class="eyebrow">Project 1 / Breadboard circuits</p>
+            <h2 id="logic-title">How logic gates work</h2>
+            <p>In the first two weeks of October, my team built AND, NOT, OR and NOR gates on a breadboard in ADA University’s Makerspace. I had never used a breadboard or built an electronic circuit before.</p>
+            <p>At first, repeating attempts felt useless. I learned to keep working through an unfamiliar problem even when I felt out of my depth.</p>
+            <p class="project-date"><time datetime="2026-10">October 2026</time> / ADA University Makerspace</p>
+            <a class="project-video" href="https://www.youtube.com/watch?v=k2aE-RLATvs" target="_blank" rel="noopener noreferrer" aria-label="Watch How logic gates work: NOT, AND, OR and NOR gates on YouTube">Watch the logic gates video on YouTube</a>
+          </div>
+          <figure class="project-media project-media--logic">
+            <img src="assets/img/logic-gates-breadboard.jpg" alt="Hands connecting wires on a breadboard for the logic-gates project." width="1600" height="1040" loading="lazy" decoding="async">
+            <figcaption>A breadboard circuit from the project.</figcaption>
+          </figure>
         </article>
-        <article class="project-skeleton">
-          <span class="eyebrow">02</span>
-          <h2>Hour of Code</h2>
-          <p class="placeholder-note">[TODO: Add description and screenshots.]</p>
+        <article class="project-entry project-entry--hour" aria-labelledby="hour-title">
+          <span class="project-number" aria-hidden="true">02</span>
+          <div class="project-copy">
+            <p class="eyebrow">Project 2 / Hour of Code</p>
+            <h2 id="hour-title">Hour of AI at FRITL</h2>
+            <p>We went to my former lyceum, FRITL, to teach students about AI and algorithmics. Some of the computers did not work, so we split the students into groups of three or four around working computers, including our own, and guided them through the activity.</p>
+            <p>I learned to explain ideas to a different age group and adapt when the technical setup failed.</p>
+            <a class="project-video" href="https://youtu.be/GWg-iJCcmgs" target="_blank" rel="noopener noreferrer" aria-label="Watch Hour of AI, Project 2, Group 60 on YouTube">Watch the Hour of AI video on YouTube</a>
+          </div>
+          <figure class="project-media project-media--hour">
+            <img src="assets/img/hour-of-ai-bug-arena.gif" alt="Opening screen of the Bug Arena AI activity used during Hour of AI." width="1024" height="778" loading="lazy" decoding="async">
+            <figcaption>Bug Arena AI, the activity we used with students.</figcaption>
+          </figure>
         </article>
-        <article class="project-skeleton">
-          <span class="eyebrow">03</span>
-          <h2>Robotics</h2>
-          <p class="placeholder-note">[TODO: Add description and screenshots.]</p>
-        </article>
-        <article class="project-skeleton">
-          <span class="eyebrow">04</span>
-          <h2>Optional project</h2>
-          <p class="placeholder-note">[TODO: Add one extra project, or remove this entry.]</p>
+        <article class="project-entry project-entry--robotics" aria-labelledby="robotics-title">
+          <span class="project-number" aria-hidden="true">03</span>
+          <div class="project-copy">
+            <p class="eyebrow">Project 3 / LEGO EV3</p>
+            <h2 id="robotics-title">Following the black line</h2>
+            <p>We built an EV3 robot that was meant to follow a black line using its sensor. We ran into practical problems, including cables and sensors that did not work, and had limited time to troubleshoot.</p>
+            <p>I learned to keep testing and deal with technical problems under time pressure.</p>
+            <a class="project-video" href="https://youtu.be/TT-_2kFhs0c" target="_blank" rel="noopener noreferrer" aria-label="Watch Team 60's EV3 LEGO robot project video on YouTube">Watch the EV3 robot video on YouTube</a>
+          </div>
+          <div class="project-gallery project-gallery--robotics" aria-label="Robotics project images">
+            <figure class="project-media project-media--team">
+              <img src="assets/img/robotics-team-photo.png" alt="Group photo with students from the Project 3 EV3 robotics work." width="1600" height="1200" loading="lazy" decoding="async">
+              <figcaption>Group photo from Project 3.</figcaption>
+            </figure>
+            <figure class="project-media project-media--thumbnail">
+              <img src="assets/img/ev3-video-thumbnail.jpg" alt="Team 60 EV3 line-follower video thumbnail with a robot track diagram." width="1280" height="720" loading="lazy" decoding="async">
+              <figcaption>Video title image for the line-following robot.</figcaption>
+            </figure>
+            <figure class="project-media project-media--track">
+              <img src="assets/img/ev3-robot-on-track.jpg" alt="An EV3 robot on the black-line test track." width="1600" height="1040" loading="lazy" decoding="async">
+              <figcaption>The robot on its test track.</figcaption>
+            </figure>
+          </div>
         </article>
       </section>
+      <aside class="project-reserve" aria-label="Optional project slot">
+        <span class="eyebrow">04 / Optional</span>
+        <p>[TODO: No extra project supplied. Add one here only if you choose to include it.]</p>
+      </aside>
     </main>
     <footer class="site-footer">
       <p>Huseyn Najafli · SITE 1101</p>
