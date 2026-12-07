@@ -79,6 +79,9 @@
               <button type="button" data-command="open skills">open skills</button>
               <button type="button" data-command="open projects">open projects</button>
               <button type="button" data-command="open activities">open activities</button>
+              <button type="button" data-command="timer on">timer on</button>
+              <button type="button" data-command="timer off">timer off</button>
+              <button type="button" data-command="unlock">unlock</button>
             </fieldset>
           </div>
           <section class="puzzle-panel" aria-labelledby="puzzle-heading">
@@ -89,7 +92,7 @@
             </div>
           </section>
         </div>
-        <section class="resume-unlocked" data-resume-unlocked aria-labelledby="unlocked-title" hidden>
+        <section class="resume-unlocked" data-resume-unlocked aria-labelledby="unlocked-title" aria-live="polite" hidden>
           <p class="eyebrow">Access granted / all four keys found</p>
           <h2 id="unlocked-title">Resume unlocked</h2>
           <p class="unlock-copy">The files are open. This is the plain-text record behind the terminal.</p>
@@ -109,5 +112,6 @@
         <a href="https://github.com/ncflihsynn/ncflihsynn.github.io">GitHub repository</a>
       </div>
     </footer>
+    <script type="module" src="js/main.js"></script>
   </body>
 </html>
