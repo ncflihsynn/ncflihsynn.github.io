@@ -64,6 +64,7 @@
   font-size: 0.82rem;
   font-weight: 500;
   text-decoration: none;
+  transition: transform 100ms steps(2, end), box-shadow 100ms steps(2, end);
 }
 
 .project-video:hover {

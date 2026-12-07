@@ -12,6 +12,7 @@
 .home-intro h1 {
   max-width: 9ch;
   margin-bottom: var(--space-2);
+  animation: headline-write 850ms steps(18, end) both;
 }
 
 .home-role {
@@ -21,6 +22,7 @@
   border: var(--line);
   background: var(--accent);
   font-family: var(--mono);
+  animation: label-write 550ms steps(14, end) 180ms both;
 }
 
 .home-bio {
@@ -86,6 +88,28 @@
 .home-portrait figcaption {
   margin-top: 0.75rem;
   text-align: right;
+}
+
+@keyframes headline-write {
+  from {
+    clip-path: inset(0 100% 0 0);
+    transform: translateX(-0.2em);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+    transform: translateX(0);
+  }
+}
+
+@keyframes label-write {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+  }
 }
 
 @media (max-width: 700px) {
