@@ -47,7 +47,13 @@
 }
 
 .site-nav a {
+  padding: 0.15rem 0.25rem;
   text-decoration: none;
+  transition: background-color 120ms steps(2, end);
+}
+
+.site-nav a:hover {
+  background-color: var(--accent);
 }
 
 .site-nav a[aria-current="page"] {
@@ -118,6 +124,7 @@ h2 {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1rem;
+  font-weight: 500;
 }
 
 @media (max-width: 600px) {
