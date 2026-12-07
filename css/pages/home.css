@@ -1,6 +1,6 @@
 .home-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(14rem, 0.55fr);
+  grid-template-columns: minmax(0, 1.5fr) minmax(14rem, 0.65fr);
   align-items: end;
   gap: var(--space-5);
 }
@@ -10,11 +10,72 @@
 }
 
 .home-intro h1 {
+  max-width: 9ch;
+  margin-bottom: var(--space-2);
+}
+
+.home-role {
+  display: inline-block;
   margin-bottom: var(--space-3);
+  padding: 0.25rem 0.55rem;
+  border: var(--line);
+  background: var(--accent);
+  font-family: var(--mono);
+}
+
+.home-bio {
+  max-width: 40ch;
+  font-size: clamp(1.1rem, 2vw, 1.35rem);
+}
+
+.home-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 34rem;
+  margin-block: var(--space-4);
+  border-block: var(--line);
+}
+
+.home-meta div {
+  padding: 0.8rem 1rem 0.8rem 0;
+}
+
+.home-meta div + div {
+  padding-left: 1rem;
+  border-left: var(--line);
+}
+
+.home-meta dt,
+.home-meta dd {
+  margin: 0;
+}
+
+.home-meta dt {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+}
+
+.home-meta dd {
+  margin-top: 0.25rem;
+  font-weight: 600;
+}
+
+.home-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  font-family: var(--mono);
+  font-weight: 500;
+}
+
+.home-portrait {
+  margin: 0;
+  transform: translateY(1.5rem);
 }
 
 .home-image-placeholder {
-  min-height: 19rem;
+  min-height: 25rem;
   display: grid;
   place-items: center;
   padding: var(--space-2);
@@ -28,13 +89,42 @@
   text-align: center;
 }
 
+.home-image-placeholder span {
+  padding: var(--space-2);
+  border: 1px dashed var(--ink);
+  background: var(--paper);
+  line-height: 1.8;
+}
+
+.home-portrait figcaption {
+  margin-top: 0.75rem;
+  text-align: right;
+}
+
 @media (max-width: 700px) {
   .home-layout {
     grid-template-columns: 1fr;
     gap: var(--space-4);
   }
 
+  .home-portrait {
+    max-width: 24rem;
+    transform: none;
+  }
+
   .home-image-placeholder {
-    min-height: 14rem;
+    min-height: 18rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .home-meta {
+    grid-template-columns: 1fr;
+  }
+
+  .home-meta div + div {
+    padding-left: 0;
+    border-top: 1px solid var(--ink);
+    border-left: 0;
   }
 }
