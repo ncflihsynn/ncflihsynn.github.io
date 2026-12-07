@@ -1,17 +1,45 @@
 .about-layout {
   display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(15rem, 1.2fr);
-  gap: var(--space-5);
+  grid-template-columns: minmax(13rem, 0.7fr) minmax(0, 1.3fr);
+  gap: clamp(var(--space-4), 8vw, var(--space-6));
 }
 
 .about-rail {
-  border-left: var(--line);
-  padding-left: var(--space-3);
+  align-self: start;
+  padding: var(--space-3);
+  border: var(--line);
+  background: var(--paper);
+  box-shadow: var(--shadow-hard);
+}
+
+.timeline-entry {
+  padding-block: var(--space-2);
+  border-top: 1px solid var(--ink);
+}
+
+.timeline-date {
+  display: inline-block;
+  margin-bottom: 0.4rem;
+  padding: 0.1rem 0.4rem;
+  background: var(--accent);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+}
+
+.timeline-entry p,
+.about-note {
+  margin-bottom: 0;
+}
+
+.about-note,
+.detail-todo {
+  font-family: var(--mono);
+  font-size: 0.78rem;
 }
 
 .about-section {
-  padding-block: var(--space-3);
-  border-top: var(--line);
+  padding-block: var(--space-4);
+  border-top: 2px solid var(--ink);
 }
 
 .about-section:first-child {
@@ -19,9 +47,54 @@
   border-top: 0;
 }
 
+.about-section h2 {
+  margin-bottom: var(--space-3);
+}
+
+.about-section > p:not(.eyebrow) {
+  max-width: 66ch;
+}
+
+.skills-list {
+  margin: 0;
+}
+
+.skills-list div {
+  display: grid;
+  grid-template-columns: minmax(8rem, 0.4fr) minmax(0, 1fr);
+  gap: var(--space-2);
+  padding-block: 0.8rem;
+  border-top: 1px solid var(--rule);
+}
+
+.skills-list div:first-child {
+  border-top: 0;
+}
+
+.skills-list dt {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.skills-list dd {
+  margin: 0;
+}
+
 @media (max-width: 700px) {
   .about-layout {
     grid-template-columns: 1fr;
     gap: var(--space-3);
+  }
+
+  .about-rail {
+    max-width: 30rem;
+  }
+}
+
+@media (max-width: 460px) {
+  .skills-list div {
+    grid-template-columns: 1fr;
+    gap: 0.25rem;
   }
 }
