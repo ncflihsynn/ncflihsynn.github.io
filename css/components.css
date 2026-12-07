@@ -1,0 +1,29 @@
+.placeholder-note {
+  max-width: 54ch;
+  padding: var(--space-2);
+  border: var(--line);
+  background: var(--paper);
+  box-shadow: var(--shadow-hard);
+}
+
+.placeholder-note strong {
+  display: block;
+  margin-bottom: 0.3rem;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+}
+
+.index-mark {
+  display: inline-block;
+  padding: 0.15rem 0.45rem;
+  background: var(--accent);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+}
+
+.page-rule {
+  width: min(100%, 28rem);
+  margin-block: var(--space-4);
+  border: 0;
+  border-top: var(--line);
+}

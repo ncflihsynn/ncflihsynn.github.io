@@ -1,0 +1,40 @@
+.home-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(14rem, 0.55fr);
+  align-items: end;
+  gap: var(--space-5);
+}
+
+.home-intro {
+  padding-bottom: var(--space-3);
+}
+
+.home-intro h1 {
+  margin-bottom: var(--space-3);
+}
+
+.home-image-placeholder {
+  min-height: 19rem;
+  display: grid;
+  place-items: center;
+  padding: var(--space-2);
+  border: var(--line);
+  background:
+    linear-gradient(135deg, transparent 49.7%, var(--rule) 50%, transparent 50.3%),
+    linear-gradient(45deg, transparent 49.7%, var(--rule) 50%, transparent 50.3%),
+    var(--paper-dark);
+  box-shadow: var(--shadow-hard);
+  font-family: var(--mono);
+  text-align: center;
+}
+
+@media (max-width: 700px) {
+  .home-layout {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+
+  .home-image-placeholder {
+    min-height: 14rem;
+  }
+}
