@@ -74,26 +74,13 @@
   transform: translateY(1.5rem);
 }
 
-.home-image-placeholder {
-  min-height: 25rem;
-  display: grid;
-  place-items: center;
-  padding: var(--space-2);
+.home-profile {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: center;
   border: var(--line);
-  background:
-    linear-gradient(135deg, transparent 49.7%, var(--rule) 50%, transparent 50.3%),
-    linear-gradient(45deg, transparent 49.7%, var(--rule) 50%, transparent 50.3%),
-    var(--paper-dark);
   box-shadow: var(--shadow-hard);
-  font-family: var(--mono);
-  text-align: center;
-}
-
-.home-image-placeholder span {
-  padding: var(--space-2);
-  border: 1px dashed var(--ink);
-  background: var(--paper);
-  line-height: 1.8;
 }
 
 .home-portrait figcaption {
@@ -112,9 +99,6 @@
     transform: none;
   }
 
-  .home-image-placeholder {
-    min-height: 18rem;
-  }
 }
 
 @media (max-width: 420px) {
