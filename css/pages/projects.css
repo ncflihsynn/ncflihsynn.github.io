@@ -85,23 +85,24 @@
 }
 
 .project-entry--hour {
-  grid-template-columns: 3.5rem minmax(18rem, 1.1fr) minmax(0, 0.9fr);
+  grid-template-columns: 3.5rem minmax(0, 1fr);
 }
 
 .project-entry--hour .project-copy {
-  grid-column: 3;
+  grid-column: 2;
   grid-row: 1;
 }
 
 .project-entry--hour .project-gallery--hour {
   grid-column: 2;
-  grid-row: 1;
+  grid-row: 2;
 }
 
 .project-gallery--hour {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.9fr);
+  align-items: start;
+  gap: var(--space-3);
 }
 
 .project-media--hour-team img {
@@ -147,6 +148,10 @@
 }
 
 @media (max-width: 520px) {
+  .project-entry--hour .project-gallery--hour {
+    grid-column: 1 / -1;
+  }
+
   .project-gallery--robotics {
     grid-template-columns: 1fr;
   }
