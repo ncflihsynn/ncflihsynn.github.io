@@ -105,6 +105,16 @@
   grid-row: 1;
 }
 
+.project-gallery--hour {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.project-media--hour-team img {
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
 .project-gallery--robotics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
