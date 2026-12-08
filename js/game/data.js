@@ -13,6 +13,16 @@ export const RESUME_DATA = {
     { category: "Visual software", detail: "Photoshop — advanced; Illustrator and Sketch — intermediate; Figma — elementary." },
     { category: "Languages", detail: "Azerbaijani and Turkish — native; English — C1; Russian — B1–B2; Spanish and French — elementary." },
   ],
+  skillTokens: [
+    { label: "C++", level: "advanced" },
+    { label: "Python", level: "advanced" },
+    { label: "Java", level: "advanced" },
+    { label: "Photoshop", level: "advanced" },
+    { label: "HTML + CSS", level: "intermediate" },
+    { label: "Illustrator + Sketch", level: "intermediate" },
+    { label: "JavaScript + Haskell", level: "basic" },
+    { label: "Figma", level: "basic" },
+  ],
   projects: [
     {
       title: "Logic gates",

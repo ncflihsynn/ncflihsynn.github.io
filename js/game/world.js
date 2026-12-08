@@ -1,6 +1,8 @@
 // Draw the continuous blueprint world, zone props, tile floor, and camera.
 
 import { ACTIVE_GATES } from "./state.js";
+import { RESUME_DATA } from "./data.js";
+import { SKILL_TOKENS } from "./zones.js";
 
 export const TILE_SIZE = 48;
 
@@ -431,6 +433,134 @@ function drawRoadObjects(
     context.fillStyle = palette.ink;
     context.fillText(text, x + 4, y + 8);
   };
+
+  const stations = road.zoneStations;
+  const education = stations.education;
+  const placements = state.zones.education.placements;
+  for (const sign of education.signs) {
+    if (placements[sign.id] || state.carriedItem === `education-sign:${sign.id}`) continue;
+    const signWidth = sign.id === "ada" ? 144 : 70;
+    context.fillStyle = palette.paper;
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 3;
+    context.fillRect(sign.x - signWidth / 2, floorY - 30, signWidth, 24);
+    context.strokeRect(sign.x - signWidth / 2, floorY - 30, signWidth, 24);
+    context.fillStyle = palette.ink;
+    context.font = `700 9px ${palette.mono}`;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(sign.label, sign.x, floorY - 18, signWidth - 8);
+  }
+  for (const pad of education.pads) {
+    const locked = placements[pad.sign] === pad.id;
+    const padTop = Math.max(2, floorY - 126);
+    context.fillStyle = locked ? palette.paperDark : palette.paper;
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 3;
+    context.fillRect(pad.x - 50, padTop, 100, 34);
+    context.strokeRect(pad.x - 50, padTop, 100, 34);
+    context.fillStyle = palette.ink;
+    context.font = `700 10px ${palette.mono}`;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(pad.label, pad.x, padTop + 16);
+    if (locked) {
+      context.lineWidth = 3;
+      context.beginPath();
+      context.moveTo(pad.x - 35, padTop + 24);
+      context.lineTo(pad.x + 35, padTop + 24);
+      context.stroke();
+    }
+  }
+  context.textAlign = "start";
+  context.textBaseline = "alphabetic";
+
+  context.strokeStyle = palette.ink;
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(education.trophies[0].x - 30, floorY - 28);
+  context.lineTo(education.trophies.at(-1).x + 30, floorY - 28);
+  context.stroke();
+  RESUME_DATA.achievements.forEach((achievement, index) => {
+    const trophy = education.trophies[index];
+    if (!trophy) return;
+    const lit = state.zones.education.trophyIndex > index;
+    const centerY = Math.max(16, floorY - 48);
+    context.fillStyle = lit ? palette.accent : palette.paper;
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 2;
+    context.fillRect(trophy.x - 9, centerY - 10, 18, 18);
+    context.strokeRect(trophy.x - 9, centerY - 10, 18, 18);
+    context.strokeRect(trophy.x - 15, centerY - 8, 6, 9);
+    context.strokeRect(trophy.x + 9, centerY - 8, 6, 9);
+    context.fillRect(trophy.x - 8, centerY + 9, 16, 3);
+    if (Math.abs(state.player.x + 16 - trophy.x) <= 58) {
+      drawWorldTag(`${achievement.name} ${achievement.result}`, trophy.x - 44, Math.max(3, centerY - 24));
+    }
+  });
+
+  const skillZone = stations.skills;
+  const skillProgress = state.zones.skills;
+  context.fillStyle = palette.paper;
+  context.strokeStyle = palette.ink;
+  context.lineWidth = 3;
+  const chuteHeight = floorY < 100 ? 30 : 44;
+  const chuteTop = floorY - chuteHeight;
+  context.fillRect(skillZone.chuteX - 18, chuteTop, 36, chuteHeight);
+  context.strokeRect(skillZone.chuteX - 18, chuteTop, 36, chuteHeight);
+  context.fillStyle = palette.accent;
+  context.fillRect(skillZone.chuteX - 8, floorY - 15, 16, 9);
+  drawWorldTag("SKILL CHUTE", skillZone.chuteX - 38, Math.max(8, floorY - 92));
+
+  const nextSkill = SKILL_TOKENS[skillProgress.tokenIndex];
+  if (nextSkill && state.carriedItem !== "skill-token") {
+    const tokenWidth = Math.max(70, nextSkill.label.length * 6 + 18);
+    context.fillStyle = palette.accent;
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 2;
+    context.fillRect(skillZone.chuteX - tokenWidth / 2, floorY - 26, tokenWidth, 20);
+    context.strokeRect(skillZone.chuteX - tokenWidth / 2, floorY - 26, tokenWidth, 20);
+    context.fillStyle = palette.ink;
+    context.font = `700 9px ${palette.mono}`;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(nextSkill.label, skillZone.chuteX, floorY - 16);
+    context.textAlign = "start";
+    context.textBaseline = "alphabetic";
+  }
+
+  for (const bin of skillZone.bins) {
+    const count = skillProgress.bins[bin.id];
+    const binWidth = 76;
+    const binHeight = 42;
+    context.fillStyle = palette.paper;
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 3;
+    context.fillRect(bin.x - binWidth / 2, floorY - binHeight, binWidth, binHeight);
+    context.strokeRect(bin.x - binWidth / 2, floorY - binHeight, binWidth, binHeight);
+    context.fillStyle = palette.ink;
+    context.font = `700 9px ${palette.mono}`;
+    context.textAlign = "center";
+    context.fillText(bin.label.toUpperCase(), bin.x, floorY - binHeight - 8);
+    for (let stack = 0; stack < count; stack += 1) {
+      context.fillStyle = palette.accent;
+      context.fillRect(bin.x - 26 + (stack % 5) * 11, floorY - 12 - Math.floor(stack / 5) * 10, 9, 8);
+      context.strokeRect(bin.x - 26 + (stack % 5) * 11, floorY - 12 - Math.floor(stack / 5) * 10, 9, 8);
+    }
+  }
+  context.textAlign = "start";
+  context.textBaseline = "alphabetic";
+  const skillSidekickX = skillZone.chuteX - 56;
+  const blink = skillProgress.wrongBlinkMs > 0;
+  context.fillStyle = palette.paperDark;
+  context.strokeStyle = palette.ink;
+  context.lineWidth = 2;
+  context.fillRect(skillSidekickX - 10, floorY - 28, 22, 18);
+  context.strokeRect(skillSidekickX - 10, floorY - 28, 22, 18);
+  context.fillStyle = blink ? palette.accent : palette.ink;
+  context.fillRect(skillSidekickX - 5, floorY - 22, 3, 3);
+  context.fillRect(skillSidekickX + 2, floorY - 22, 3, 3);
+
   drawWorldTag("CROUCH", road.duckCorridor.start, floorY - 112);
   drawWorldTag("JUMP", road.platformsPit.start + 8, floorY - 152);
 
@@ -450,6 +580,37 @@ function drawRoadObjects(
     context.lineWidth = 2;
     context.fillRect(state.player.x + 4, state.player.y - 28, 24, 24);
     context.strokeRect(state.player.x + 4, state.player.y - 28, 24, 24);
+  }
+  if (typeof state.carriedItem === "string" &&
+      state.carriedItem.startsWith("education-sign:")) {
+    const sign = education.signs.find(({ id }) =>
+      state.carriedItem === `education-sign:${id}`,
+    );
+    if (sign) {
+      context.fillStyle = palette.paper;
+      context.strokeStyle = palette.ink;
+      context.lineWidth = 2;
+      context.fillRect(state.player.x - 26, state.player.y - 20, 84, 16);
+      context.strokeRect(state.player.x - 26, state.player.y - 20, 84, 16);
+      context.fillStyle = palette.ink;
+      context.font = `700 8px ${palette.mono}`;
+      context.textAlign = "center";
+      context.fillText(sign.label, state.player.x + 16, state.player.y - 10, 78);
+      context.textAlign = "start";
+    }
+  }
+  if (state.carriedItem === "skill-token" && nextSkill) {
+    const tokenWidth = Math.max(70, nextSkill.label.length * 6 + 18);
+    context.fillStyle = palette.accent;
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 2;
+    context.fillRect(state.player.x + 16 - tokenWidth / 2, state.player.y - 21, tokenWidth, 18);
+    context.strokeRect(state.player.x + 16 - tokenWidth / 2, state.player.y - 21, tokenWidth, 18);
+    context.fillStyle = palette.ink;
+    context.font = `700 8px ${palette.mono}`;
+    context.textAlign = "center";
+    context.fillText(nextSkill.label, state.player.x + 16, state.player.y - 10, tokenWidth - 4);
+    context.textAlign = "start";
   }
 
   context.fillStyle = state.roadGames.cratePlate.carried ? palette.paperDark : palette.accent;

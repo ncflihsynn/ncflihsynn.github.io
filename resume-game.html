@@ -34,9 +34,12 @@
               <span class="stamp-slot" role="img" aria-label="Activities stamp, not collected" data-stamp="activities"></span>
             </div>
             <div class="gate-counter" role="group" aria-label="Gate progress">
-              <span class="gate-counter-label" data-gate-count>0 / 1</span>
+              <span class="gate-counter-label" data-gate-count>0 / 4</span>
               <span class="gate-counter-slots">
                 <span class="gate-slot" role="img" aria-label="Gate A, closed" data-gate-slot="a"></span>
+                <span class="gate-slot" role="img" aria-label="Gate B, closed" data-gate-slot="b"></span>
+                <span class="gate-slot" role="img" aria-label="Gate C, closed" data-gate-slot="c"></span>
+                <span class="gate-slot" role="img" aria-label="Gate D, closed" data-gate-slot="d"></span>
               </span>
             </div>
           </div>
@@ -93,34 +96,41 @@
           <div class="gate-panel">
             <div class="gate-panel-heading">
               <div>
-                <p class="game-title-kicker">Gate A / Lab lesson 01</p>
-                <h2 id="gate-title">House price</h2>
+                <p class="game-title-kicker" data-gate-kicker>Gate A / Lab lesson 01</p>
+                <h2 id="gate-title" data-gate-title>House price</h2>
               </div>
               <button type="button" class="gate-close" data-gate-close aria-label="Close gate">Close</button>
             </div>
-            <p id="gate-instructions">Choose price as the label [the value to predict]. Move size, rooms, and district into features [the inputs].</p>
-            <p class="gate-table-label">House examples</p>
-            <div class="gate-table-wrap">
-              <table class="gate-table" data-gate-table>
-                <caption class="visually-hidden">Three example houses and their values</caption>
-                <thead><tr data-gate-table-head></tr></thead>
-                <tbody data-gate-table-body></tbody>
-              </table>
-            </div>
-            <div class="gate-answer-board">
-              <div>
-                <h3>Label</h3>
-                <p data-gate-selected-label>No label chosen</p>
+            <p id="gate-instructions" data-gate-instructions>Choose price as the label [the value to predict]. Move size, rooms, and district into features [the inputs].</p>
+            <section data-gate-a-content>
+              <p class="gate-table-label">House examples</p>
+              <div class="gate-table-wrap">
+                <table class="gate-table" data-gate-table>
+                  <caption class="visually-hidden">Three example houses and their values</caption>
+                  <thead><tr data-gate-table-head></tr></thead>
+                  <tbody data-gate-table-body></tbody>
+                </table>
               </div>
-              <div>
-                <h3>Features</h3>
-                <p class="gate-drop-hint">Drag columns here, or use Add feature.</p>
-                <div class="gate-features-box" data-gate-features aria-label="Selected features" data-gate-feature-drop></div>
+              <div class="gate-answer-board">
+                <div>
+                  <h3>Label</h3>
+                  <p data-gate-selected-label>No label chosen</p>
+                </div>
+                <div>
+                  <h3>Features</h3>
+                  <p class="gate-drop-hint">Drag columns here, or use Add feature.</p>
+                  <div class="gate-features-box" data-gate-features aria-label="Selected features" data-gate-feature-drop></div>
+                </div>
               </div>
-            </div>
+            </section>
+            <div class="phase3-gate-content" data-gate-phase3-content hidden></div>
             <div class="gate-feedback-row">
               <p class="gate-feedback" data-gate-feedback role="status" aria-live="polite"></p>
               <p class="gate-attempt-count" aria-label="Wrong attempts"><span data-gate-attempts>0</span></p>
+            </div>
+            <div class="gate-sidekick-line" data-gate-sidekick hidden aria-live="polite">
+              <span class="gate-sidekick-glyph" aria-hidden="true"><span></span><i></i></span>
+              <p data-gate-sidekick-text></p>
             </div>
             <p class="gate-hint" data-gate-hint-text aria-live="polite"></p>
             <div class="gate-actions">
@@ -143,6 +153,15 @@
             </div>
             <ol data-notebook-entries></ol>
             <p data-notebook-empty>No lessons saved yet.</p>
+          </div>
+        </section>
+        <section class="resume-card-overlay" data-resume-card hidden role="dialog" aria-modal="true" aria-labelledby="resume-card-title">
+          <div class="resume-card-panel">
+            <p class="game-title-kicker">Resume note</p>
+            <h2 id="resume-card-title" data-resume-card-title></h2>
+            <div data-resume-card-lines></div>
+            <button type="button" data-resume-card-dismiss>Continue</button>
+            <p class="resume-card-hint">Press any key or tap to close.</p>
           </div>
         </section>
         <p class="rotate-hint" data-rotate-hint hidden>Rotate for a bigger view.</p>

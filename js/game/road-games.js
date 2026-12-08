@@ -1,6 +1,7 @@
 // Deterministic road-game positions, hazard timing, and checkpoint helpers.
 
 import { getWorldLayout } from "./world.js";
+import { getZoneStations } from "./zones.js";
 
 const ROAD_MARKS = Object.freeze({
   gateA: 0.62,
@@ -27,6 +28,7 @@ export function getRoadLayout(viewportWidth) {
   const width = Math.max(320, viewportWidth);
   const world = getWorldLayout(width);
   const x = (ratio) => ratio * width;
+  const zoneStations = getZoneStations(width, world.zones);
   const gates = Object.entries(ROAD_MARKS)
     .filter(([id]) => id.startsWith("gate"))
     .map(([id, ratio]) => ({ id: id.slice(4).toLowerCase(), x: x(ratio) }));
@@ -61,6 +63,7 @@ export function getRoadLayout(viewportWidth) {
   return {
     worldWidth: world.worldWidth,
     zones: world.zones,
+    zoneStations,
     gates,
     checkpoints,
     duckCorridor: { start: x(ROAD_MARKS.duckStart), end: x(ROAD_MARKS.duckEnd), saws: duckSaws },

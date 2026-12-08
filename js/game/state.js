@@ -9,7 +9,7 @@ export const GAME_STATES = Object.freeze([
 ]);
 
 export const STAMPS = ["education", "skills", "projects", "activities"];
-export const ACTIVE_GATES = ["a"];
+export const ACTIVE_GATES = ["a", "b", "c", "d"];
 const GATE_IDS = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
 const HINT_KEYS = [
   "education",
@@ -38,6 +38,7 @@ function createZoneState() {
     skills: {
       tokenIndex: 0,
       correctTokens: 0,
+      wrongBlinkMs: 0,
       bins: { advanced: 0, intermediate: 0, basic: 0 },
       solved: false,
     },
@@ -56,17 +57,32 @@ function createZoneState() {
 }
 
 function createGateState() {
-  return Object.fromEntries(GATE_IDS.map((id) => [id, {
-    attempts: 0,
-    hintLevel: 0,
-    opened: false,
-    answerShown: false,
-    seen: false,
-    openAnimationMs: 0,
-    label: null,
-    features: [],
-    completed: false,
-  }]));
+  return Object.fromEntries(GATE_IDS.map((id) => {
+    const gate = {
+      attempts: 0,
+      hintLevel: 0,
+      opened: false,
+      answerShown: false,
+      seen: false,
+      openAnimationMs: 0,
+      label: null,
+      features: [],
+      completed: false,
+    };
+    if (id === "b") Object.assign(gate, { labels: Array(6).fill(null), selectedEmail: 0 });
+    if (id === "c") {
+      Object.assign(gate, { step: 0, w1: 0, w2: 0, threshold: 1, inputX1: 0, inputX2: 0 });
+    }
+    if (id === "d") {
+      Object.assign(gate, {
+        line: { x1: 25, y1: 0, x2: 25, y2: 100 },
+        round: 1,
+        trainingAccuracy: 0,
+        testAccuracy: 0,
+      });
+    }
+    return [id, gate];
+  }));
 }
 
 function createRoadState() {
@@ -80,7 +96,7 @@ function createRoadState() {
 
 export function createInitialRun({ easyMode = false } = {}) {
   return {
-    version: 4,
+    version: 5,
     screen: "title",
     resumeFrom: null,
     interaction: null,
@@ -113,6 +129,7 @@ export function createInitialRun({ easyMode = false } = {}) {
     carriedItem: null,
     zones: createZoneState(),
     gates: createGateState(),
+    zoneCard: null,
     gateNotice: { gateId: null, kind: null, remainingMs: 0 },
     gateHint: { gateId: null, remainingMs: 0 },
     roadGames: createRoadState(),
@@ -137,7 +154,7 @@ function hasBooleans(values) {
 }
 
 export function isValidRun(run) {
-  if (!isRecord(run) || ![2, 3, 4].includes(run.version) || !GAME_STATES.includes(run.screen)) return false;
+  if (!isRecord(run) || ![2, 3, 4, 5].includes(run.version) || !GAME_STATES.includes(run.screen)) return false;
   if (typeof run.easyMode !== "boolean" || typeof run.completed !== "boolean") return false;
   if (run.interaction !== null &&
       ![...STAMPS, ...ACTIVE_GATES.map((id) => `gate-${id}`), "notebook", "zone-card"].includes(run.interaction)) return false;
@@ -175,6 +192,9 @@ export function isValidRun(run) {
     (run.gateHint.gateId !== null && !GATE_IDS.includes(run.gateHint.gateId)) ||
     !Number.isFinite(run.gateHint.remainingMs) || run.gateHint.remainingMs < 0
   )) return false;
+  if (run.version >= 5 && (
+    (run.zoneCard !== null && !["education", "skills"].includes(run.zoneCard))
+  )) return false;
 
   if (!STAMPS.every((stamp) => typeof run.stamps[stamp] === "boolean")) return false;
   if (run.carriedItem !== null && typeof run.carriedItem !== "string") return false;
@@ -196,6 +216,13 @@ export function isValidRun(run) {
       typeof skills.solved !== "boolean") {
     return false;
   }
+  if (run.version >= 5 && (
+    education.trophyIndex > 2 ||
+    !Number.isFinite(skills.wrongBlinkMs) || skills.wrongBlinkMs < 0 ||
+    skills.tokenIndex > 8 || skills.correctTokens > 8 ||
+    skills.tokenIndex !== skills.correctTokens ||
+    Object.values(skills.bins).reduce((total, count) => total + count, 0) !== skills.correctTokens
+  )) return false;
   if (!isRecord(projects) || !isRecord(projects.logic) || !isRecord(projects.hourOfCode) ||
       !isRecord(projects.ev3) || !hasBooleans(projects.logic.switches) ||
       projects.logic.switches.length !== 2 ||
@@ -229,6 +256,26 @@ export function isValidRun(run) {
         typeof gate.seen !== "boolean" ||
         !Number.isFinite(gate.openAnimationMs) || gate.openAnimationMs < 0 ||
         gate.openAnimationMs > 400
+      )) return false;
+      if (run.version >= 5 && id === "b" && (
+        !Array.isArray(gate.labels) || gate.labels.length !== 6 ||
+        !gate.labels.every((label) => label === null || typeof label === "boolean") ||
+        !isNonNegativeInteger(gate.selectedEmail) || gate.selectedEmail > 5
+      )) return false;
+      if (run.version >= 5 && id === "c" && (
+        !isNonNegativeInteger(gate.step) || gate.step > 1 ||
+        !Number.isInteger(gate.w1) || gate.w1 < -2 || gate.w1 > 3 ||
+        !Number.isInteger(gate.w2) || gate.w2 < -2 || gate.w2 > 3 ||
+        !Number.isInteger(gate.threshold) || gate.threshold < 0 || gate.threshold > 4 ||
+        ![0, 1].includes(gate.inputX1) || ![0, 1].includes(gate.inputX2)
+      )) return false;
+      if (run.version >= 5 && id === "d" && (
+        !isRecord(gate.line) ||
+        !["x1", "y1", "x2", "y2"].every((key) =>
+          Number.isFinite(gate.line[key]) && gate.line[key] >= 0 && gate.line[key] <= 100) ||
+        ![1, 2].includes(gate.round) ||
+        !Number.isFinite(gate.trainingAccuracy) || gate.trainingAccuracy < 0 || gate.trainingAccuracy > 100 ||
+        !Number.isFinite(gate.testAccuracy) || gate.testAccuracy < 0 || gate.testAccuracy > 100
       )) return false;
     }
 
@@ -284,6 +331,16 @@ export function upgradeRun(run) {
         seen: false,
         openAnimationMs: 0,
       };
+    }
+  }
+  if (upgraded.version < 5) {
+    const fresh = createInitialRun({ easyMode: upgraded.easyMode });
+    upgraded.version = 5;
+    upgraded.zoneCard = null;
+    upgraded.zones.education.trophyIndex = 0;
+    upgraded.zones.skills.wrongBlinkMs = 0;
+    for (const id of ["b", "c", "d"]) {
+      upgraded.gates[id] = { ...fresh.gates[id], ...upgraded.gates[id] };
     }
   }
   return upgraded;

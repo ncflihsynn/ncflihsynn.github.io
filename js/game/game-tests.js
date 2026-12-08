@@ -4,8 +4,10 @@ import { isAcceptedPuzzleAnswer } from "./answers.js";
 import { COMMAND_SUGGESTIONS, parseGameInput, suggestStation } from "./commands.js";
 import { isWithinOneEdit, normalizeInput } from "./input.js";
 import {
+  continueGame,
   completeGate,
   createInitialRun,
+  startNewGame,
   recordGateFailure,
 } from "./state.js";
 import {
@@ -16,6 +18,26 @@ import {
 } from "./gates.js";
 import { drawCharacter, getCharacterPose } from "./character.js";
 import { checkGateA, GATE_A_FEATURES, GATE_A_LABEL } from "./puzzles/gate-a.js";
+import {
+  GATE_B_EMAILS,
+  checkGateB,
+  getSpamWordList,
+} from "./puzzles/gate-b.js";
+import { checkGateC } from "./puzzles/gate-c.js";
+import {
+  GATE_D_SOLUTION_LINE,
+  GATE_D_TEST_POINTS,
+  GATE_D_TRAINING_POINTS,
+  checkGateD,
+  getLineAccuracy,
+} from "./puzzles/gate-d.js";
+import {
+  labelGateBEmail,
+  renderPhase3Gate,
+  revealPhase3Gate,
+  submitPhase3Gate,
+  updateNeuronDisplay,
+} from "./phase3-gates.js";
 import {
   collideWithSaw,
   getRoadLayout,
@@ -32,6 +54,12 @@ import {
   updatePhysics,
 } from "./physics.js";
 import { clearSavedRun, loadSavedRun, SAVE_KEY, saveRun } from "./storage.js";
+import {
+  interactWithResumeZone,
+  SKILL_TOKENS,
+  shuffleSkillTokens,
+  updateZoneProgress,
+} from "./zones.js";
 
 const normalizationCases = [
   ["uppercase command", "OPEN EDUCATION", "open education"],
@@ -138,8 +166,55 @@ function moveThroughGate(run, road, gate, floorY) {
   return run.player.x > gate.x + 16;
 }
 
+function placeEducationSign(run, stations, signId, padId) {
+  const sign = stations.education.signs.find(({ id }) => id === signId);
+  const pad = stations.education.pads.find(({ id }) => id === padId);
+  run.player.x = sign.x - 16;
+  interactWithResumeZone(run, stations);
+  run.player.x = pad.x - 16;
+  return interactWithResumeZone(run, stations);
+}
+
+function sortEverySkillToken(run, stations) {
+  let finalResult = null;
+  for (const token of SKILL_TOKENS) {
+    run.player.x = stations.skills.chuteX - 16;
+    interactWithResumeZone(run, stations);
+    run.player.x = stations.skills.bins.find(({ id }) => id === token.level).x - 16;
+    finalResult = interactWithResumeZone(run, stations);
+  }
+  return finalResult;
+}
+
+function getNeuronDiagramResult() {
+  const root = document.createElement("div");
+  root.innerHTML = `
+    <p data-gate-kicker></p><h2 data-gate-title></h2><p data-gate-instructions></p>
+    <section data-gate-a-content></section><div data-gate-phase3-content></div>
+    <p data-gate-attempts></p><button data-gate-answer></button><p data-gate-feedback></p>
+    <div data-gate-sidekick><p data-gate-sidekick-text></p></div><p data-gate-hint-text></p>
+    <section data-gate-lesson><strong data-gate-lesson-term></strong><span data-gate-lesson-copy></span></section>
+  `;
+  const run = createInitialRun();
+  renderPhase3Gate(root, run, "c");
+  Object.assign(run.gates.c, { w1: 1, w2: 1, threshold: 2, inputX1: 1, inputX2: 1 });
+  updateNeuronDisplay(root.querySelector("[data-gate-phase3-content]"), run.gates.c);
+  const diagram = root.querySelector(".neuron-diagram");
+  return {
+    rendered: diagram instanceof SVGSVGElement,
+    title: root.querySelector("[data-gate-title]")?.textContent,
+    labels: [...root.querySelectorAll(
+      "[data-neuron-diagram-input], [data-neuron-diagram-weight], [data-neuron-diagram-threshold], [data-neuron-diagram-output]",
+    )].map((element) => element.textContent),
+    lampOn: root.querySelector("[data-neuron-diagram-lamp]")?.classList.contains("is-on"),
+  };
+}
+
+const neuronDiagramResult = getNeuronDiagramResult();
+
 const checks = [
   ...normalizationCases.map(([name, input, expected]) => ({
+    group: "Input normalization",
     name,
     input,
     expected,
@@ -149,6 +224,7 @@ const checks = [
   ...commandCases.map(([name, input, station]) => {
     const parsed = parseGameInput(input);
     return {
+      group: "Command aliases",
       name: `station alias: ${name}`,
       input,
       expected: `go ${station}`,
@@ -157,6 +233,7 @@ const checks = [
     };
   }),
   {
+    group: "Command aliases",
     name: "one-typo station suggestion",
     input: "go educaton",
     expected: "go education",
@@ -164,6 +241,7 @@ const checks = [
     passed: suggestStation("go educaton") === "go education",
   },
   {
+    group: "Command aliases",
     name: "one-typo activity suggestion",
     input: "activites",
     expected: "go activities",
@@ -171,6 +249,7 @@ const checks = [
     passed: suggestStation("activites") === "go activities",
   },
   {
+    group: "Command aliases",
     name: "autocomplete alias",
     input: "open e",
     expected: "open education is available",
@@ -180,6 +259,7 @@ const checks = [
     passed: COMMAND_SUGGESTIONS.some((item) => normalizeInput(item).startsWith("open e")),
   },
   {
+    group: "Answer matching",
     name: "one edit",
     input: "photosop / photoshop",
     expected: "one typo allowed",
@@ -187,6 +267,7 @@ const checks = [
     passed: isWithinOneEdit("photosop", "photoshop"),
   },
   {
+    group: "Answer matching",
     name: "two edits rejected",
     input: "pyhton / python",
     expected: "no match",
@@ -194,6 +275,7 @@ const checks = [
     passed: !isWithinOneEdit("pyhton", "python"),
   },
   ...acceptedCases.map(([puzzle, input]) => ({
+    group: "Accepted answers",
     name: `accepted answer: ${puzzle}`,
     input,
     expected: "accepted",
@@ -201,6 +283,7 @@ const checks = [
     passed: isAcceptedPuzzleAnswer(puzzle, input),
   })),
   ...rejectedCases.map(([puzzle, input]) => ({
+    group: "Rejected answers",
     name: `rejected answer: ${puzzle}`,
     input,
     expected: "rejected",
@@ -390,7 +473,7 @@ const checks = [
       for (const column of GATE_A_FEATURES) setGateAColumn(run, column, "feature");
       submitGateA(run);
       return run.gates.a.openAnimationMs === 400 &&
-        getGateBarriers(run, road, 200).length === 0 &&
+        !getGateBarriers(run, road, 200).some(({ gateId }) => gateId === "a") &&
         moveThroughGate(run, road, gate, 200)
         ? "open animation and clear crossing"
         : "still blocked";
@@ -403,7 +486,7 @@ const checks = [
       for (const column of GATE_A_FEATURES) setGateAColumn(run, column, "feature");
       const result = submitGateA(run);
       return result.passed && run.gates.a.openAnimationMs === 400 &&
-        getGateBarriers(run, road, 200).length === 0 &&
+        !getGateBarriers(run, road, 200).some(({ gateId }) => gateId === "a") &&
         moveThroughGate(run, road, gate, 200);
     })(),
   },
@@ -418,7 +501,8 @@ const checks = [
       const gate = road.gates.find(({ id }) => id === "a");
       for (let count = 0; count < 5; count += 1) recordGateFailure(run.gates.a);
       revealGateA(run);
-      return run.gates.a.answerShown && getGateBarriers(run, road, 200).length === 0 &&
+      return run.gates.a.answerShown &&
+        !getGateBarriers(run, road, 200).some(({ gateId }) => gateId === "a") &&
         moveThroughGate(run, road, gate, 200)
         ? "revealed, marked, and clear crossing"
         : "still blocked";
@@ -429,7 +513,8 @@ const checks = [
       const gate = road.gates.find(({ id }) => id === "a");
       for (let count = 0; count < 5; count += 1) recordGateFailure(run.gates.a);
       revealGateA(run);
-      return run.gates.a.answerShown && getGateBarriers(run, road, 200).length === 0 &&
+      return run.gates.a.answerShown &&
+        !getGateBarriers(run, road, 200).some(({ gateId }) => gateId === "a") &&
         moveThroughGate(run, road, gate, 200);
     })(),
   },
@@ -446,7 +531,8 @@ const checks = [
       saveRun(run);
       const loaded = loadSavedRun();
       clearSavedRun();
-      return loaded?.gates.a.opened && getGateBarriers(loaded, road, 200).length === 0
+      return loaded?.gates.a.opened &&
+        !getGateBarriers(loaded, road, 200).some(({ gateId }) => gateId === "a")
         ? "Gate A remains open and walkable"
         : "gate relocked";
     })(),
@@ -459,7 +545,7 @@ const checks = [
       const loaded = loadSavedRun();
       clearSavedRun();
       return saved && loaded?.gates.a.opened &&
-        getGateBarriers(loaded, road, 200).length === 0;
+        !getGateBarriers(loaded, road, 200).some(({ gateId }) => gateId === "a");
     })(),
   },
   {
@@ -834,7 +920,7 @@ const checks = [
     group: "Save and reset",
     name: "Phase 1 local save upgrades to the Phase 2 schema",
     input: "old version 2 save",
-    expected: "version 4 with fresh gate state",
+    expected: "version 5 with fresh gate state",
     actual: (() => {
       const run = createInitialRun();
       run.version = 2;
@@ -850,8 +936,8 @@ const checks = [
       localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 2, run }));
       const upgraded = loadSavedRun();
       clearSavedRun();
-      return upgraded?.version === 4 && upgraded.gates.a.attempts === 0
-        ? "version 4 with fresh gate state"
+      return upgraded?.version === 5 && upgraded.gates.a.attempts === 0
+        ? "version 5 with fresh gate state"
         : "upgrade failed";
     })(),
     passed: (() => {
@@ -869,7 +955,7 @@ const checks = [
       localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 2, run }));
       const upgraded = loadSavedRun();
       clearSavedRun();
-      return upgraded?.version === 4 && upgraded.gates.a.attempts === 0 &&
+      return upgraded?.version === 5 && upgraded.gates.a.attempts === 0 &&
         upgraded.notebook.length === 0 && !upgraded.player.crouched &&
         upgraded.player.crouchAmount === 0;
     })(),
@@ -878,7 +964,7 @@ const checks = [
     group: "Save and reset",
     name: "Phase 2 version 3 save migrates without relocking Gate A",
     input: "opened Gate A in a version 3 save",
-    expected: "version 4 and Gate A still open",
+    expected: "version 5 and Gate A still open",
     actual: (() => {
       const run = createInitialRun();
       run.version = 3;
@@ -896,8 +982,8 @@ const checks = [
       localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 3, run }));
       const upgraded = loadSavedRun();
       clearSavedRun();
-      return upgraded?.version === 4 && upgraded.gates.a.opened
-        ? "version 4 and Gate A still open"
+      return upgraded?.version === 5 && upgraded.gates.a.opened
+        ? "version 5 and Gate A still open"
         : "gate relocked";
     })(),
     passed: (() => {
@@ -917,8 +1003,430 @@ const checks = [
       localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 3, run }));
       const upgraded = loadSavedRun();
       clearSavedRun();
-      return upgraded?.version === 4 && upgraded.gates.a.opened &&
-        getGateBarriers(upgraded, getRoadLayout(640), 200).length === 0;
+      return upgraded?.version === 5 && upgraded.gates.a.opened &&
+        !getGateBarriers(upgraded, getRoadLayout(640), 200)
+          .some(({ gateId }) => gateId === "a");
+    })(),
+  },
+  {
+    group: "Education",
+    name: "wrong pad returns FRITL sign to its start",
+    input: "drop FRITL on the ADA years pad",
+    expected: "sign returned; no placement",
+    actual: (() => {
+      const run = createInitialRun();
+      const stations = getRoadLayout(320).zoneStations;
+      const result = placeEducationSign(run, stations, "fritl", "2026-2030");
+      return result?.message === "Wrong pad. Sign returned." &&
+        run.carriedItem === null && run.zones.education.placements.fritl === null
+        ? "sign returned; no placement"
+        : "wrong placement";
+    })(),
+    passed: (() => {
+      const run = createInitialRun();
+      const stations = getRoadLayout(320).zoneStations;
+      const result = placeEducationSign(run, stations, "fritl", "2026-2030");
+      return result?.message === "Wrong pad. Sign returned." &&
+        run.carriedItem === null && run.zones.education.placements.fritl === null;
+    })(),
+  },
+  {
+    group: "Education",
+    name: "both correct sign drops earn the stamp and resume card",
+    input: "FRITL and ADA signs on matching years",
+    expected: "education stamp and card",
+    actual: (() => {
+      const run = createInitialRun();
+      const stations = getRoadLayout(320).zoneStations;
+      placeEducationSign(run, stations, "fritl", "2021-2026");
+      const finalResult = placeEducationSign(run, stations, "ada", "2026-2030");
+      return finalResult?.card === "education" && run.stamps.education
+        ? "education stamp and card"
+        : "stamp missing";
+    })(),
+    passed: (() => {
+      const run = createInitialRun();
+      const stations = getRoadLayout(320).zoneStations;
+      const first = placeEducationSign(run, stations, "fritl", "2021-2026");
+      const second = placeEducationSign(run, stations, "ada", "2026-2030");
+      return first?.message === "Sign locked in place." &&
+        second?.card === "education" && run.stamps.education &&
+        run.zones.education.solved;
+    })(),
+  },
+  {
+    group: "Education",
+    name: "trophies light in achievement order",
+    input: "walk past both trophy markers",
+    expected: "two achievements revealed",
+    actual: (() => {
+      const run = createInitialRun();
+      const stations = getRoadLayout(320).zoneStations;
+      for (const trophy of stations.education.trophies) {
+        run.player.x = trophy.x - 16;
+        updateZoneProgress(run, stations, 16);
+      }
+      return run.zones.education.trophyIndex === 2 ? "two achievements revealed" : "not revealed";
+    })(),
+    passed: (() => {
+      const run = createInitialRun();
+      const stations = getRoadLayout(320).zoneStations;
+      for (const trophy of stations.education.trophies) {
+        run.player.x = trophy.x - 16;
+        updateZoneProgress(run, stations, 16);
+      }
+      return run.zones.education.trophyIndex === 2;
+    })(),
+  },
+  {
+    group: "Skills zone",
+    name: "skill tokens use a stable shuffle and include eight technical entries",
+    input: "shuffle with seed 1101",
+    expected: "same eight tokens and levels",
+    actual: JSON.stringify(SKILL_TOKENS) === JSON.stringify(shuffleSkillTokens())
+      ? "same eight tokens and levels"
+      : "shuffle changed",
+    passed: SKILL_TOKENS.length === 8 &&
+      new Set(SKILL_TOKENS.map(({ label }) => label)).size === 8 &&
+      JSON.stringify(SKILL_TOKENS) === JSON.stringify(shuffleSkillTokens()),
+  },
+  {
+    group: "Skills zone",
+    name: "wrong skill bin returns the current token and blinks the sidekick",
+    input: "carry token to a different level",
+    expected: "token returned; count unchanged",
+    actual: (() => {
+      const run = createInitialRun();
+      const stations = getRoadLayout(320).zoneStations;
+      const token = SKILL_TOKENS[0];
+      run.player.x = stations.skills.chuteX - 16;
+      interactWithResumeZone(run, stations);
+      const wrongBin = token.level === "advanced" ? "basic" : "advanced";
+      run.player.x = stations.skills.bins.find(({ id }) => id === wrongBin).x - 16;
+      const result = interactWithResumeZone(run, stations);
+      return result?.message === "Wrong bin. Token bounced back." &&
+        run.zones.skills.correctTokens === 0 && run.carriedItem === null &&
+        run.zones.skills.wrongBlinkMs > 0
+        ? "token returned; count unchanged"
+        : "token was not returned";
+    })(),
+    passed: (() => {
+      const run = createInitialRun();
+      const stations = getRoadLayout(320).zoneStations;
+      const token = SKILL_TOKENS[0];
+      run.player.x = stations.skills.chuteX - 16;
+      interactWithResumeZone(run, stations);
+      const wrongBin = token.level === "advanced" ? "basic" : "advanced";
+      run.player.x = stations.skills.bins.find(({ id }) => id === wrongBin).x - 16;
+      const result = interactWithResumeZone(run, stations);
+      return result?.message === "Wrong bin. Token bounced back." &&
+        run.zones.skills.correctTokens === 0 && run.carriedItem === null &&
+        run.zones.skills.wrongBlinkMs > 0;
+    })(),
+  },
+  {
+    group: "Skills zone",
+    name: "all eight correctly sorted tokens earn the skills stamp",
+    input: "carry each token to its matching level bin",
+    expected: "eight stacked tokens and a resume card",
+    actual: (() => {
+      const run = createInitialRun();
+      const result = sortEverySkillToken(run, getRoadLayout(320).zoneStations);
+      return result?.card === "skills" && run.stamps.skills
+        ? "eight stacked tokens and a resume card"
+        : "sorting incomplete";
+    })(),
+    passed: (() => {
+      const run = createInitialRun();
+      const result = sortEverySkillToken(run, getRoadLayout(320).zoneStations);
+      return result?.card === "skills" && run.stamps.skills &&
+        run.zones.skills.correctTokens === 8 && run.zones.skills.solved &&
+        run.zones.skills.bins.advanced === 4 &&
+        run.zones.skills.bins.intermediate === 2 &&
+        run.zones.skills.bins.basic === 2;
+    })(),
+  },
+  {
+    group: "Gate B",
+    name: "all six fixed email labels pass",
+    input: "spam, not spam, spam, not spam, spam, not spam",
+    expected: "accepted",
+    actual: checkGateB(GATE_B_EMAILS.map(({ spam }) => spam)) ? "accepted" : "rejected",
+    passed: (() => {
+      const run = createInitialRun();
+      GATE_B_EMAILS.forEach(({ spam }, index) => labelGateBEmail(run, index, spam));
+      const result = submitPhase3Gate(run, "b");
+      return result.passed && run.gates.b.opened &&
+        checkGateB(run.gates.b.labels);
+    })(),
+  },
+  {
+    group: "Gate B",
+    name: "a wrong email label fails and changes the tiny model",
+    input: "label the lab report as spam",
+    expected: "wrong answer; lab appears in model words",
+    actual: (() => {
+      const labels = GATE_B_EMAILS.map(({ spam }) => spam);
+      labels[1] = true;
+      return !checkGateB(labels) && getSpamWordList(labels).includes("lab")
+        ? "wrong answer; lab appears in model words"
+        : "model did not reflect labels";
+    })(),
+    passed: (() => {
+      const labels = GATE_B_EMAILS.map(({ spam }) => spam);
+      labels[1] = true;
+      return !checkGateB(labels) && getSpamWordList(labels).includes("lab");
+    })(),
+  },
+  {
+    group: "Gate B",
+    name: "five failed submissions reveal the answer and open the gate",
+    input: "submit five wrong label sets, then Show me the answer",
+    expected: "answer shown; gate and notebook complete",
+    actual: (() => {
+      const run = createInitialRun();
+      const results = Array.from({ length: 5 }, () => submitPhase3Gate(run, "b"));
+      revealPhase3Gate(run, "b");
+      return run.gates.b.opened && run.gates.b.answerShown &&
+        run.notebook.some(({ gateId }) => gateId === "b") &&
+        results[3].canReveal === false && results[4].canReveal
+        ? "answer shown; gate and notebook complete"
+        : "reveal missing";
+    })(),
+    passed: (() => {
+      const run = createInitialRun();
+      const results = Array.from({ length: 5 }, () => submitPhase3Gate(run, "b"));
+      return results[0].canReveal === false &&
+        results[1].canReveal === false &&
+        results[3].canReveal === false &&
+        results[4].canReveal &&
+        revealPhase3Gate(run, "b") &&
+        run.gates.b.opened && run.gates.b.answerShown &&
+        checkGateB(run.gates.b.labels) &&
+        submitPhase3Gate(run, "b").passed;
+    })(),
+  },
+  {
+    group: "Gate C",
+    name: "four valid AND and four valid OR neuron settings pass by behavior",
+    input: "several integer weights and thresholds",
+    expected: "all eight behavior checks pass",
+    actual: (() => {
+      const andSettings = [[1, 1, 2], [2, 2, 3], [3, 3, 4], [2, 3, 4]];
+      const orSettings = [[1, 1, 1], [2, 2, 2], [3, 3, 3], [2, 3, 2]];
+      const valid = [...andSettings.map(([w1, w2, threshold]) =>
+        checkGateC({ w1, w2, threshold, target: "AND" })),
+      ...orSettings.map(([w1, w2, threshold]) =>
+        checkGateC({ w1, w2, threshold, target: "OR" }))];
+      return valid.every(Boolean) ? "all eight behavior checks pass" : `${valid.filter(Boolean).length} pass`;
+    })(),
+    passed: (() => {
+      const andSettings = [[1, 1, 2], [2, 2, 3], [3, 3, 4], [2, 3, 4]];
+      const orSettings = [[1, 1, 1], [2, 2, 2], [3, 3, 3], [2, 3, 2]];
+      return andSettings.every(([w1, w2, threshold]) =>
+        checkGateC({ w1, w2, threshold, target: "AND" })) &&
+        orSettings.every(([w1, w2, threshold]) =>
+          checkGateC({ w1, w2, threshold, target: "OR" }));
+    })(),
+  },
+  {
+    group: "Gate C",
+    name: "drawn neuron updates its input, weight, threshold, and output labels",
+    input: "x1=1, x2=1, weights=1 and 1, threshold=2",
+    expected: "diagram labels show output 1 and lamp is on",
+    actual: neuronDiagramResult.rendered && neuronDiagramResult.labels.join(", ") ===
+      "x1 1, x2 1, w1 1, w2 1, out 1, threshold 2" && neuronDiagramResult.lampOn
+      ? "diagram labels show output 1 and lamp is on"
+      : JSON.stringify(neuronDiagramResult),
+    passed: neuronDiagramResult.rendered &&
+      neuronDiagramResult.title.toLowerCase().includes("neuron") &&
+      neuronDiagramResult.labels.join(", ") ===
+        "x1 1, x2 1, w1 1, w2 1, out 1, threshold 2" &&
+      neuronDiagramResult.lampOn,
+  },
+  {
+    group: "Gate C",
+    name: "a neuron that turns on for one input fails AND",
+    input: "weights 1 and 0, threshold 1",
+    expected: "rejected",
+    actual: checkGateC({ w1: 1, w2: 0, threshold: 1, target: "AND" })
+      ? "accepted"
+      : "rejected",
+    passed: !checkGateC({ w1: 1, w2: 0, threshold: 1, target: "AND" }),
+  },
+  {
+    group: "Gate C",
+    name: "AND then OR completes the gate without a failed attempt",
+    input: "check AND, then check OR",
+    expected: "gate open; zero failed attempts",
+    actual: (() => {
+      const run = createInitialRun();
+      const gate = run.gates.c;
+      Object.assign(gate, { w1: 1, w2: 1, threshold: 2 });
+      const andResult = submitPhase3Gate(run, "c");
+      Object.assign(gate, { w1: 1, w2: 1, threshold: 1 });
+      const orResult = submitPhase3Gate(run, "c");
+      return andResult.phaseAdvanced && orResult.passed && gate.opened &&
+        gate.attempts === 0
+        ? "gate open; zero failed attempts"
+        : "gate incomplete";
+    })(),
+    passed: (() => {
+      const run = createInitialRun();
+      const gate = run.gates.c;
+      Object.assign(gate, { w1: 1, w2: 1, threshold: 2 });
+      const andResult = submitPhase3Gate(run, "c");
+      Object.assign(gate, { w1: 1, w2: 1, threshold: 1 });
+      const orResult = submitPhase3Gate(run, "c");
+      return andResult.phaseAdvanced && orResult.passed && gate.opened &&
+        gate.attempts === 0 && run.notebook.some(({ gateId }) => gateId === "c");
+    })(),
+  },
+  {
+    group: "Gate D",
+    name: "fixed training points contain 30 of each class and accept a good line",
+    input: "vertical line at x = 50",
+    expected: "60 points; at least 90%",
+    actual: `${GATE_D_TRAINING_POINTS.length} points; ${Math.round(getLineAccuracy(GATE_D_TRAINING_POINTS, GATE_D_SOLUTION_LINE))}%`,
+    passed: GATE_D_TRAINING_POINTS.length === 60 &&
+      GATE_D_TRAINING_POINTS.filter(({ label }) => label === "blue").length === 30 &&
+      GATE_D_TRAINING_POINTS.filter(({ label }) => label === "red").length === 30 &&
+      checkGateD(GATE_D_SOLUTION_LINE),
+  },
+  {
+    group: "Gate D",
+    name: "a poor line fails the 90 percent threshold",
+    input: "vertical line at x = 25",
+    expected: "rejected",
+    actual: checkGateD({ x1: 25, y1: 0, x2: 25, y2: 100 }) ? "accepted" : "rejected",
+    passed: !checkGateD({ x1: 25, y1: 0, x2: 25, y2: 100 }),
+  },
+  {
+    group: "Gate D",
+    name: "passing round one shows accuracy on the 20 new square test points",
+    input: "submit a line with at least 90 percent training accuracy",
+    expected: "round two shown; test accuracy calculated",
+    actual: (() => {
+      const run = createInitialRun();
+      run.gates.d.line = { ...GATE_D_SOLUTION_LINE };
+      const result = submitPhase3Gate(run, "d");
+      return result.roundComplete && run.gates.d.round === 2 &&
+        run.gates.d.testAccuracy === 100
+        ? "round two shown; test accuracy calculated"
+        : "test round missing";
+    })(),
+    passed: (() => {
+      const run = createInitialRun();
+      run.gates.d.line = { ...GATE_D_SOLUTION_LINE };
+      const result = submitPhase3Gate(run, "d");
+      return result.passed && result.roundComplete &&
+        GATE_D_TEST_POINTS.length === 20 &&
+        GATE_D_TEST_POINTS.every(({ shape }) => shape === "square") &&
+        run.gates.d.round === 2 && run.gates.d.testAccuracy ===
+          getLineAccuracy(GATE_D_TEST_POINTS, GATE_D_SOLUTION_LINE) &&
+        run.notebook.some(({ gateId }) => gateId === "d");
+    })(),
+  },
+  {
+    group: "Save and reset",
+    name: "version 4 save migrates with Gate A open and fresh Phase 3 gates",
+    input: "load an opened Gate A from Phase 2",
+    expected: "version 5; Gate A open; B, C, D fresh",
+    actual: (() => {
+      const run = createInitialRun();
+      run.version = 4;
+      run.gates.a.opened = true;
+      run.gates.a.completed = true;
+      delete run.zoneCard;
+      delete run.zones.skills.wrongBlinkMs;
+      delete run.gates.b.labels;
+      delete run.gates.b.selectedEmail;
+      for (const key of ["step", "w1", "w2", "threshold", "inputX1", "inputX2"]) delete run.gates.c[key];
+      for (const key of ["line", "round", "trainingAccuracy", "testAccuracy"]) delete run.gates.d[key];
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 4, run }));
+      const upgraded = loadSavedRun();
+      clearSavedRun();
+      return upgraded?.version === 5 && upgraded.gates.a.opened &&
+        upgraded.gates.b.labels.every((label) => label === null) &&
+        upgraded.gates.c.step === 0 && upgraded.gates.d.round === 1
+        ? "version 5; Gate A open; B, C, D fresh"
+        : "migration failed";
+    })(),
+    passed: (() => {
+      const run = createInitialRun();
+      run.version = 4;
+      run.gates.a.opened = true;
+      run.gates.a.completed = true;
+      delete run.zoneCard;
+      delete run.zones.skills.wrongBlinkMs;
+      delete run.gates.b.labels;
+      delete run.gates.b.selectedEmail;
+      for (const key of ["step", "w1", "w2", "threshold", "inputX1", "inputX2"]) delete run.gates.c[key];
+      for (const key of ["line", "round", "trainingAccuracy", "testAccuracy"]) delete run.gates.d[key];
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 4, run }));
+      const upgraded = loadSavedRun();
+      clearSavedRun();
+      return upgraded?.version === 5 && upgraded.gates.a.opened &&
+        upgraded.gates.b.labels.length === 6 &&
+        upgraded.gates.b.labels.every((label) => label === null) &&
+        upgraded.gates.c.step === 0 && upgraded.gates.d.round === 1;
+    })(),
+  },
+  {
+    group: "Save and reset",
+    name: "Continue preserves Phase 3 progress and clears stale interaction state",
+    input: "save, reload, and Continue",
+    expected: "stamp and gate retained; movement resumes",
+    actual: (() => {
+      const run = createInitialRun();
+      run.stamps.education = true;
+      run.gates.b.opened = true;
+      run.interaction = "gate-b";
+      run.screen = "interacting";
+      saveRun(run);
+      const loaded = loadSavedRun();
+      const continued = continueGame(loaded);
+      clearSavedRun();
+      return continued.stamps.education && continued.gates.b.opened &&
+        continued.interaction === null && continued.screen === "playing"
+        ? "stamp and gate retained; movement resumes"
+        : "continue failed";
+    })(),
+    passed: (() => {
+      const run = createInitialRun();
+      run.stamps.education = true;
+      run.gates.b.opened = true;
+      run.interaction = "gate-b";
+      run.screen = "interacting";
+      const saved = saveRun(run);
+      const continued = continueGame(loadSavedRun());
+      clearSavedRun();
+      return saved && continued.stamps.education && continued.gates.b.opened &&
+        continued.interaction === null && continued.screen === "playing";
+    })(),
+  },
+  {
+    group: "Save and reset",
+    name: "New game reset clears Phase 3 stamps, puzzle attempts, and tokens",
+    input: "start a fresh run after Phase 3 progress",
+    expected: "fresh stamps, gates, notebook, zones, and items",
+    actual: (() => {
+      const fresh = startNewGame();
+      return fresh.gates.b.attempts === 0 && fresh.gates.c.step === 0 &&
+        fresh.zones.skills.correctTokens === 0 && fresh.notebook.length === 0
+        ? "fresh stamps, gates, notebook, zones, and items"
+        : "stale Phase 3 data";
+    })(),
+    passed: (() => {
+      const fresh = startNewGame();
+      return Object.values(fresh.stamps).every((stamp) => !stamp) &&
+        Object.values(fresh.gates).every((gate) => gate.attempts === 0 && !gate.opened) &&
+        fresh.zones.education.placements.fritl === null &&
+        fresh.zones.education.placements.ada === null &&
+        fresh.zones.skills.correctTokens === 0 &&
+        fresh.zones.skills.tokenIndex === 0 &&
+        fresh.carriedItem === null && fresh.notebook.length === 0 &&
+        fresh.zoneCard === null;
     })(),
   },
 ];
@@ -953,19 +1461,29 @@ for (const check of checks) {
 const acceptedCount = acceptedCases.length;
 const rejectedCount = rejectedCases.length;
 const phaseGroups = [
+  "Input normalization",
+  "Command aliases",
+  "Answer matching",
+  "Accepted answers",
+  "Rejected answers",
   "Gate A",
   "Gate attempts",
   "Gate doors",
   "Crouch fixes",
   "Road physics",
   "Road games",
+  "Education",
+  "Skills zone",
+  "Gate B",
+  "Gate C",
+  "Gate D",
   "Save and reset",
 ];
 const phaseSummary = phaseGroups.map((group) => {
   const groupChecks = checks.filter((check) => check.group === group);
   const groupPassed = groupChecks.filter((check) => check.passed).length;
-  return `${group}: ${groupPassed}/${groupChecks.length}`;
+  return `${group}: ${groupPassed} pass, ${groupChecks.length - groupPassed} fail`;
 }).join("; ");
-summary.textContent = `${passed} of ${checks.length} checks passed (${acceptedCount} accepted answers, ${rejectedCount} rejected answers). Phase 2 and repair groups: ${phaseSummary}.`;
+summary.textContent = `${passed} of ${checks.length} checks passed (${acceptedCount} accepted answers, ${rejectedCount} rejected answers). Phase 2 repairs and Phase 3 groups: ${phaseSummary}.`;
 summary.classList.toggle("test-fail", passed !== checks.length);
 summary.classList.toggle("test-pass", passed === checks.length);

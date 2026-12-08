@@ -11,6 +11,19 @@ import {
   setGateAColumn,
   submitGateA,
 } from "./gates.js";
+import {
+  labelGateBEmail,
+  moveGateDHandle,
+  renderGateDMovement,
+  renderPhase3Gate,
+  requestPhase3Hint,
+  revealPhase3Gate,
+  selectGateBEmail,
+  submitPhase3Gate,
+  updateNeuronDisplay,
+} from "./phase3-gates.js";
+import { RESUME_DATA } from "./data.js";
+import { GATE_B_EMAILS } from "./puzzles/gate-b.js";
 import { createInputController } from "./input.js";
 import { startFixedLoop } from "./loop.js";
 import {
@@ -35,6 +48,7 @@ import {
 } from "./state.js";
 import { clearSavedRun, loadSavedRun, saveRun } from "./storage.js";
 import { drawDebugWorld, drawWorld, getWorldLayout, updateCamera } from "./world.js";
+import { interactWithResumeZone, updateZoneProgress } from "./zones.js";
 
 const ROOT = document.querySelector("[data-side-scroller]");
 if (ROOT instanceof HTMLElement) initializeSideScroller(ROOT);
@@ -60,6 +74,7 @@ function initializeSideScroller(root) {
   const titleScreen = root.querySelector("[data-title-screen]");
   const pauseScreen = root.querySelector("[data-pause-screen]");
   const gateOverlay = root.querySelector("[data-gate-overlay]");
+  const resumeCardOverlay = root.querySelector("[data-resume-card]");
   const notebookOverlay = root.querySelector("[data-notebook-overlay]");
   const newGameButton = root.querySelector("[data-new-game]");
   const continueButton = root.querySelector("[data-continue-game]");
@@ -75,15 +90,20 @@ function initializeSideScroller(root) {
   const gateSubmitButton = root.querySelector("[data-gate-submit]");
   const gateHintButton = root.querySelector("[data-gate-hint]");
   const gateAnswerButton = root.querySelector("[data-gate-answer]");
+  const phase3GateContent = root.querySelector("[data-gate-phase3-content]");
   const gateTable = root.querySelector("[data-gate-table]");
   const featureDrop = root.querySelector("[data-gate-feature-drop]");
   const notebookOpenButton = root.querySelector("[data-notebook-open]");
   const notebookCloseButton = root.querySelector("[data-notebook-close]");
+  const resumeCardTitle = root.querySelector("[data-resume-card-title]");
+  const resumeCardLines = root.querySelector("[data-resume-card-lines]");
+  const resumeCardDismiss = root.querySelector("[data-resume-card-dismiss]");
   const debug = new URLSearchParams(window.location.search).get("debug") === "1";
 
   if (!(canvas instanceof HTMLCanvasElement) || !context ||
       !(titleScreen instanceof HTMLElement) || !(pauseScreen instanceof HTMLElement) ||
       !(gateOverlay instanceof HTMLElement) || !(notebookOverlay instanceof HTMLElement) ||
+      !(resumeCardOverlay instanceof HTMLElement) ||
       !(newGameButton instanceof HTMLButtonElement) ||
       !(continueButton instanceof HTMLButtonElement) ||
       !(resumeButton instanceof HTMLButtonElement) ||
@@ -98,10 +118,14 @@ function initializeSideScroller(root) {
       !(gateSubmitButton instanceof HTMLButtonElement) ||
       !(gateHintButton instanceof HTMLButtonElement) ||
       !(gateAnswerButton instanceof HTMLButtonElement) ||
+      !(phase3GateContent instanceof HTMLElement) ||
       !(gateTable instanceof HTMLTableElement) ||
       !(featureDrop instanceof HTMLElement) ||
       !(notebookOpenButton instanceof HTMLButtonElement) ||
-      !(notebookCloseButton instanceof HTMLButtonElement)) {
+      !(notebookCloseButton instanceof HTMLButtonElement) ||
+      !(resumeCardTitle instanceof HTMLElement) ||
+      !(resumeCardLines instanceof HTMLElement) ||
+      !(resumeCardDismiss instanceof HTMLButtonElement)) {
     throw new Error("The side-scroller page is missing required controls.");
   }
 
@@ -116,6 +140,7 @@ function initializeSideScroller(root) {
   let saveElapsedMs = 0;
   let currentTimeMs = 0;
   let saveWarningShown = false;
+  let draggingGateDHandle = null;
   const input = createInputController({
     canvas,
     touchDock,
@@ -191,6 +216,8 @@ function initializeSideScroller(root) {
     pauseScreen.hidden = !paused;
     gateOverlay.hidden = !(state.screen === "interacting" &&
       state.interaction?.startsWith("gate-"));
+    resumeCardOverlay.hidden = !(state.screen === "interacting" &&
+      state.interaction === "zone-card");
     newGameButton.disabled = state.screen !== "title";
     easyToggle.disabled = state.screen !== "title";
     pauseButton.hidden = state.screen === "title" || state.screen === "resumeScreen";
@@ -203,6 +230,54 @@ function initializeSideScroller(root) {
     showTitle();
     updateStampTray(root, state);
     controlsLegend.classList.toggle("is-faded", state.player.distanceWalked >= 280);
+  }
+
+  function renderResumeCard() {
+    const cardId = state.zoneCard;
+    const lines = cardId === "education"
+      ? [
+        RESUME_DATA.education[0],
+        `${RESUME_DATA.education[1].split(";")[0]}.`,
+        RESUME_DATA.education[1].split(";")[1].trim().replace(/^./, (letter) => letter.toUpperCase()),
+      ]
+      : cardId === "skills"
+        ? RESUME_DATA.skills.slice(0, 3).map(({ detail }) => detail)
+        : [];
+    resumeCardTitle.textContent = cardId === "education" ? "Education record" : "Skills record";
+    resumeCardLines.replaceChildren();
+    for (const line of lines) {
+      const paragraph = document.createElement("p");
+      paragraph.textContent = line;
+      resumeCardLines.append(paragraph);
+    }
+  }
+
+  function openResumeCard(cardId) {
+    if (!["education", "skills"].includes(cardId) || state.screen !== "playing") return;
+    state.zoneCard = cardId;
+    state.interaction = "zone-card";
+    transition(state, "interacting");
+    renderResumeCard();
+    const saved = persistRun();
+    showInterface();
+    announceSaveResult(`${cardId} stamp earned. Resume note.`, saved);
+    resumeCardDismiss.focus();
+  }
+
+  function closeResumeCard() {
+    if (state.screen !== "interacting" || state.interaction !== "zone-card") return;
+    state.zoneCard = null;
+    transition(state, "playing");
+    persistRun();
+    showInterface();
+    canvas.focus();
+  }
+
+  function renderCurrentGate() {
+    const gateId = state.interaction?.slice("gate-".length);
+    if (!gateId) return;
+    if (gateId === "a") renderGateA(root, state);
+    else renderPhase3Gate(root, state, gateId);
   }
 
   function beginNewGame(easyMode = easyToggle.checked) {
@@ -270,16 +345,13 @@ function initializeSideScroller(root) {
   }
 
   function openGate(gate) {
-    if (gate.id !== "a") {
-      announce(`Gate ${gate.id.toUpperCase()} comes later.`);
-      return;
-    }
-    state.interaction = "gate-a";
+    if (state.gates[gate.id]?.opened) return;
+    state.interaction = `gate-${gate.id}`;
     transition(state, "interacting");
-    renderGateA(root, state);
+    renderCurrentGate();
     const saved = persistRun();
     showInterface();
-    announceSaveResult("Gate A opened.", saved);
+    announceSaveResult(`Gate ${gate.id.toUpperCase()} puzzle opened.`, saved);
     gateCloseButton.focus();
   }
 
@@ -291,7 +363,7 @@ function initializeSideScroller(root) {
   }
 
   function closeGate() {
-    if (state.screen !== "interacting" || state.interaction !== "gate-a") return;
+    if (state.screen !== "interacting" || !state.interaction?.startsWith("gate-")) return;
     transition(state, "playing");
     persistRun();
     showInterface();
@@ -316,6 +388,203 @@ function initializeSideScroller(root) {
       renderGateA(root, state);
     }
     persistRun();
+  }
+
+  function submitActiveGate() {
+    const gateId = state.interaction?.slice("gate-".length);
+    if (!gateId) return;
+    const result = gateId === "a"
+      ? submitGateA(state)
+      : submitPhase3Gate(state, gateId);
+    if (gateId === "a") {
+      const feedback = root.querySelector("[data-gate-feedback]");
+      if (feedback instanceof HTMLElement) feedback.dataset.message = result.feedback ?? "";
+    }
+    renderCurrentGate();
+    persistRun();
+    if (result.passed) {
+      announce(`Gate ${gateId.toUpperCase()} open. Lesson saved.`);
+      updateStampTray(root, state);
+    } else if (result.phaseAdvanced) {
+      announce("AND matched. Now tune the neuron for OR.");
+    } else {
+      announce(result.feedback ?? "Check the puzzle again.");
+    }
+  }
+
+  function requestActiveGateHint() {
+    const gateId = state.interaction?.slice("gate-".length);
+    if (!gateId) return;
+    const result = gateId === "a"
+      ? requestGateAHint(state)
+      : requestPhase3Hint(state, gateId);
+    renderCurrentGate();
+    persistRun();
+    announce(`Hint ${result.level} of 3.`);
+  }
+
+  function revealActiveGateAnswer() {
+    const gateId = state.interaction?.slice("gate-".length);
+    if (!gateId || state.gates[gateId].attempts < 5) return;
+    if (gateId === "a") revealGateA(state);
+    else if (!revealPhase3Gate(state, gateId)) return;
+    gateOverlay.classList.add("is-revealing");
+    renderCurrentGate();
+    persistRun();
+    updateStampTray(root, state);
+    announce(`Gate ${gateId.toUpperCase()} open. Answer shown.`);
+    window.setTimeout(() => gateOverlay.classList.remove("is-revealing"), 900);
+  }
+
+  function renderAfterPhase3Action(focusEmail = null) {
+    renderCurrentGate();
+    if (Number.isInteger(focusEmail)) {
+      phase3GateContent.querySelector(`[data-email-index="${focusEmail}"]`)?.focus();
+    }
+    persistRun();
+  }
+
+  function handlePhase3Click(event) {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const gateId = state.interaction?.slice("gate-".length);
+    if (gateId === "b") {
+      const card = target.closest("[data-email-index]");
+      if (card instanceof HTMLElement) {
+        const index = Number(card.dataset.emailIndex);
+        selectGateBEmail(state, index);
+        renderAfterPhase3Action(index);
+        return;
+      }
+      const bucket = target.closest("[data-email-bucket]");
+      if (bucket instanceof HTMLElement) {
+        const index = state.gates.b.selectedEmail;
+        labelGateBEmail(state, index, bucket.dataset.emailBucket === "true");
+        renderAfterPhase3Action(index);
+        return;
+      }
+    }
+    if (gateId === "c") {
+      const toggle = target.closest("[data-neuron-input]");
+      if (toggle instanceof HTMLElement) {
+        const key = toggle.dataset.neuronInput;
+        if (key === "inputX1" || key === "inputX2") {
+          state.gates.c[key] = 1 - state.gates.c[key];
+          renderAfterPhase3Action();
+          phase3GateContent.querySelector(`[data-neuron-input="${key}"]`)?.focus();
+          updateNeuronDisplay(phase3GateContent, state.gates.c);
+        }
+      }
+    }
+  }
+
+  function handlePhase3Keydown(event) {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const gateId = state.interaction?.slice("gate-".length);
+    if (gateId === "c" && target.matches("[data-neuron-value]") && event.key === "Enter") {
+      event.preventDefault();
+      submitActiveGate();
+      phase3GateContent.querySelector(`[data-neuron-value="${target.dataset.neuronValue}"]`)?.focus();
+      return;
+    }
+    if (gateId === "b") {
+      const card = target.closest("[data-email-index]");
+      if (!(card instanceof HTMLElement)) return;
+      const index = Number(card.dataset.emailIndex);
+      if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        event.preventDefault();
+        const next = (index + (event.key === "ArrowDown" ? 1 : GATE_B_EMAILS.length - 1)) %
+          GATE_B_EMAILS.length;
+        selectGateBEmail(state, next);
+        renderAfterPhase3Action(next);
+      } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        labelGateBEmail(state, index, event.key === "ArrowRight");
+        renderAfterPhase3Action(index);
+      }
+      return;
+    }
+    if (gateId === "d" && target.matches("[data-line-handle]") &&
+        ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+      event.preventDefault();
+      const handleIndex = Number(target.dataset.lineHandle);
+      const line = state.gates.d.line;
+      const x = line[`x${handleIndex}`] + (event.key === "ArrowRight" ? 2 : event.key === "ArrowLeft" ? -2 : 0);
+      const y = line[`y${handleIndex}`] + (event.key === "ArrowUp" ? 2 : event.key === "ArrowDown" ? -2 : 0);
+      moveGateDHandle(state.gates.d, handleIndex, x, y);
+      renderGateDMovement(phase3GateContent, state.gates.d);
+      persistRun();
+    }
+  }
+
+  function handlePhase3Input(event) {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    const gateId = state.interaction?.slice("gate-".length);
+    if (gateId === "c" && target.dataset.neuronValue) {
+      const value = Number(target.value);
+      if (!Number.isInteger(value)) return;
+      state.gates.c[target.dataset.neuronValue] = value;
+      updateNeuronDisplay(phase3GateContent, state.gates.c);
+      persistRun();
+    }
+  }
+
+  function handleEmailDragStart(event) {
+    const card = event.target instanceof Element
+      ? event.target.closest("[data-email-index]")
+      : null;
+    if (!(card instanceof HTMLElement)) return;
+    event.dataTransfer?.setData("text/plain", card.dataset.emailIndex);
+  }
+
+  function handleEmailDrop(event) {
+    const bucket = event.target instanceof Element
+      ? event.target.closest("[data-email-bucket]")
+      : null;
+    if (!(bucket instanceof HTMLElement)) return;
+    event.preventDefault();
+    const draggedIndex = event.dataTransfer?.getData("text/plain");
+    if (draggedIndex === undefined || draggedIndex === "") return;
+    const index = Number(draggedIndex);
+    labelGateBEmail(state, index, bucket.dataset.emailBucket === "true");
+    renderAfterPhase3Action(index);
+  }
+
+  function moveGateDHandleFromPointer(event) {
+    if (draggingGateDHandle === null) return;
+    const svg = phase3GateContent.querySelector("[data-scatter-plot]");
+    if (!(svg instanceof SVGSVGElement)) return;
+    const bounds = svg.getBoundingClientRect();
+    const svgX = ((event.clientX - bounds.left) / bounds.width) * 220;
+    const svgY = ((event.clientY - bounds.top) / bounds.height) * 140;
+    moveGateDHandle(
+      state.gates.d,
+      draggingGateDHandle,
+      (svgX - 10) / 2,
+      110 - svgY,
+    );
+    renderGateDMovement(phase3GateContent, state.gates.d);
+    persistRun();
+  }
+
+  function handleGateDPointerDown(event) {
+    const handle = event.target instanceof Element
+      ? event.target.closest("[data-line-handle]")
+      : null;
+    if (!(handle instanceof SVGCircleElement)) return;
+    event.preventDefault();
+    draggingGateDHandle = Number(handle.dataset.lineHandle);
+    handle.setPointerCapture(event.pointerId);
+    moveGateDHandleFromPointer(event);
+  }
+
+  function handleResumeCardKeydown(event) {
+    if (resumeCardOverlay.hidden) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeResumeCard();
   }
 
   function showNotebook() {
@@ -392,7 +661,7 @@ function initializeSideScroller(root) {
     const controls = input.consume();
 
     if (controls.pausePressed) {
-      if (state.screen === "interacting" && state.interaction === "gate-a") closeGate();
+      if (state.screen === "interacting" && state.interaction?.startsWith("gate-")) closeGate();
       else if (state.screen === "paused") resumeGame();
       else pauseGame();
       return;
@@ -403,7 +672,8 @@ function initializeSideScroller(root) {
     }
 
     if (state.screen === "interacting") {
-      if (state.interaction !== "gate-a" &&
+      if (state.interaction === "zone-card" || state.interaction?.startsWith("gate-")) return;
+      if (
           (controls.interactPressed || controls.jumpPressed)) closeZoneSign();
       return;
     }
@@ -415,11 +685,18 @@ function initializeSideScroller(root) {
       );
       if (nearbyGate) openGate(nearbyGate);
       else {
-        const roadMessage = interactWithRoadObject(state, roadLayout);
-        if (roadMessage) {
-          announce(roadMessage);
+        const zoneResult = interactWithResumeZone(state, roadLayout.zoneStations);
+        if (zoneResult) {
+          announce(zoneResult.message);
           persistRun();
-        } else openZoneSign();
+          if (zoneResult.card) openResumeCard(zoneResult.card);
+        } else {
+          const roadMessage = interactWithRoadObject(state, roadLayout);
+          if (roadMessage) {
+            announce(roadMessage);
+            persistRun();
+          } else openZoneSign();
+        }
       }
       return;
     }
@@ -435,6 +712,10 @@ function initializeSideScroller(root) {
     );
     state.elapsedMs += deltaSeconds * 1000;
     updateRoad(deltaSeconds * 1000);
+    if (updateZoneProgress(state, roadLayout.zoneStations, deltaSeconds * 1000)) {
+      const achievement = RESUME_DATA.achievements[state.zones.education.trophyIndex - 1];
+      if (achievement) announce(`${achievement.name} ${achievement.result}`);
+    }
     updateCamera(state, viewport.width, reducedMotion.matches);
     noteVisibleGates();
     controlsLegend.classList.toggle("is-faded", state.player.distanceWalked >= 280);
@@ -494,38 +775,9 @@ function initializeSideScroller(root) {
 
   newGameButton.addEventListener("click", () => beginNewGame(easyToggle.checked));
   gateCloseButton.addEventListener("click", closeGate);
-  gateSubmitButton.addEventListener("click", () => {
-    const result = submitGateA(state);
-    const feedback = root.querySelector("[data-gate-feedback]");
-    if (feedback instanceof HTMLElement) feedback.dataset.message = result.feedback ?? "";
-    renderGateA(root, state);
-    persistRun();
-    if (result.passed) {
-      announce("Gate A open. Lesson saved.");
-      updateStampTray(root, state);
-    } else {
-      announce(result.feedback);
-    }
-  });
-  gateHintButton.addEventListener("click", () => {
-    const result = requestGateAHint(state);
-    const hint = root.querySelector("[data-gate-hint-text]");
-    if (hint instanceof HTMLElement) {
-      hint.textContent = `Hint ${result.level} of 3: ${result.text}`;
-    }
-    renderGateA(root, state);
-    persistRun();
-    announce(`Hint ${result.level} of 3.`);
-  });
-  gateAnswerButton.addEventListener("click", () => {
-    revealGateA(state);
-    gateOverlay.classList.add("is-revealing");
-    renderGateA(root, state);
-    persistRun();
-    updateStampTray(root, state);
-    announce("Answer shown. Gate open.");
-    window.setTimeout(() => gateOverlay.classList.remove("is-revealing"), 900);
-  });
+  gateSubmitButton.addEventListener("click", submitActiveGate);
+  gateHintButton.addEventListener("click", requestActiveGateHint);
+  gateAnswerButton.addEventListener("click", revealActiveGateAnswer);
   gateTable.addEventListener("dragstart", (event) => {
     const header = event.target.closest("[data-gate-drag-column]");
     if (header instanceof HTMLElement) {
@@ -542,9 +794,29 @@ function initializeSideScroller(root) {
   });
   gateTable.addEventListener("click", handleGateAction);
   featureDrop.addEventListener("click", handleGateAction);
+  phase3GateContent.addEventListener("click", handlePhase3Click);
+  phase3GateContent.addEventListener("keydown", handlePhase3Keydown);
+  phase3GateContent.addEventListener("input", handlePhase3Input);
+  phase3GateContent.addEventListener("dragstart", handleEmailDragStart);
+  phase3GateContent.addEventListener("dragover", (event) => {
+    if (event.target instanceof Element && event.target.closest("[data-email-bucket]")) {
+      event.preventDefault();
+    }
+  });
+  phase3GateContent.addEventListener("drop", handleEmailDrop);
+  phase3GateContent.addEventListener("pointerdown", handleGateDPointerDown);
+  window.addEventListener("pointermove", moveGateDHandleFromPointer);
+  window.addEventListener("pointerup", () => {
+    draggingGateDHandle = null;
+  });
+  resumeCardOverlay.addEventListener("click", closeResumeCard);
+  resumeCardOverlay.addEventListener("keydown", handleResumeCardKeydown);
+  resumeCardDismiss.addEventListener("click", closeResumeCard);
   gateOverlay.addEventListener("keydown", (event) => {
     if (event.key !== "Tab") return;
-    const focusable = [...gateOverlay.querySelectorAll("button:not(:disabled), [href], [tabindex]:not([tabindex='-1'])")];
+    const focusable = [...gateOverlay.querySelectorAll(
+      "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex='-1'])",
+    )];
     if (focusable.length === 0) return;
     const first = focusable[0];
     const last = focusable[focusable.length - 1];

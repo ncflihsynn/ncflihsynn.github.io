@@ -280,6 +280,331 @@
   box-shadow: 7px 7px 0 var(--ink);
 }
 
+.gate-panel [hidden] {
+  display: none;
+}
+
+.phase3-gate-content {
+  display: grid;
+  gap: 0.6rem;
+  margin-block: 0.7rem;
+}
+
+.phase3-gate-content > p,
+.training-set > p {
+  margin: 0;
+}
+
+.gate-data-summary,
+.gate-key-help {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.email-card-list {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.gate-panel .email-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.8rem;
+  padding: 0.4rem 0.55rem;
+  background: var(--paper);
+  text-align: left;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.email-card[aria-pressed="true"] {
+  outline: 3px solid var(--accent);
+  outline-offset: -4px;
+}
+
+.email-subject {
+  overflow-wrap: anywhere;
+}
+
+.email-assignment {
+  flex: 0 0 auto;
+  padding: 0.15rem 0.3rem;
+  border: 1px solid var(--ink);
+  background: var(--paper-dark);
+  font-family: var(--mono);
+  font-size: 0.65rem;
+}
+
+.email-bins {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.gate-panel .email-bin {
+  min-height: 3rem;
+  background: var(--paper-dark);
+}
+
+.training-set {
+  padding: 0.55rem;
+  border: 2px solid var(--ink);
+}
+
+.training-set h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.95rem;
+}
+
+.model-word-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.model-word-list li {
+  padding: 0.15rem 0.3rem;
+  border: 1px solid var(--ink);
+  background: var(--accent);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+}
+
+.neuron-inputs,
+.neuron-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.gate-panel .neuron-input {
+  min-width: 5rem;
+  background: var(--paper-dark);
+}
+
+.neuron-diagram {
+  display: block;
+  width: min(100%, 22rem);
+  max-height: 10rem;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+
+.neuron-diagram line {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+
+.neuron-diagram-input,
+.neuron-diagram-node,
+.neuron-diagram-lamp {
+  fill: var(--paper-dark);
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+
+.neuron-diagram-lamp.is-on {
+  fill: var(--accent);
+}
+
+.neuron-diagram text {
+  fill: var(--ink);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.neuron-diagram-sum {
+  font-size: 20px !important;
+}
+
+.neuron-stepper {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 7rem;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.neuron-stepper input {
+  width: 100%;
+  min-height: 2.6rem;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  padding: 0.3rem;
+  background: var(--paper);
+  color: var(--ink);
+  accent-color: var(--accent);
+  font: inherit;
+}
+
+.neuron-live {
+  font-family: var(--mono);
+  font-weight: 700;
+}
+
+.neuron-table {
+  width: min(100%, 28rem);
+  border-collapse: collapse;
+}
+
+.neuron-table th,
+.neuron-table td {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--ink);
+  text-align: center;
+}
+
+.neuron-table th {
+  background: var(--paper-dark);
+  font-family: var(--mono);
+}
+
+.neuron-lamp {
+  display: inline-block;
+  min-width: 1.65rem;
+  padding: 0.1rem 0.25rem;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  font-family: var(--mono);
+  font-weight: 700;
+}
+
+.neuron-lamp.is-on {
+  background: var(--accent);
+}
+
+.scatter-plot {
+  display: block;
+  width: min(100%, 38rem);
+  max-height: 25rem;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  touch-action: none;
+}
+
+.scatter-backdrop {
+  fill: var(--paper-dark);
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+
+.scatter-grid {
+  stroke: var(--rule);
+  stroke-width: 0.7;
+}
+
+.scatter-point.blue {
+  fill: #236184;
+  stroke: #173c52;
+  stroke-width: 0.5;
+}
+
+.scatter-point.red {
+  fill: #a6432e;
+  stroke: #69291c;
+  stroke-width: 0.5;
+}
+
+.classifier-line {
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-dasharray: 4 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.line-handle {
+  fill: var(--accent);
+  stroke: var(--ink);
+  stroke-width: 1.4;
+  cursor: grab;
+  touch-action: none;
+}
+
+.line-handle:focus {
+  stroke-width: 3;
+  outline: none;
+}
+
+.gate-overlay.is-revealing .classifier-line {
+  animation: gate-line-reveal 360ms steps(4, end) both;
+}
+
+@keyframes gate-line-reveal {
+  from {
+    stroke-dashoffset: 22;
+    opacity: 0.3;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.line-readout {
+  margin: 0;
+  font-family: var(--mono);
+}
+
+.resume-card-overlay {
+  position: fixed;
+  z-index: 45;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(25 31 29 / 74%);
+}
+
+.resume-card-overlay[hidden] {
+  display: none;
+}
+
+.resume-card-panel {
+  width: min(100%, 34rem);
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 3px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 7px 7px 0 var(--ink);
+}
+
+.resume-card-panel h2 {
+  margin: 0.2rem 0 0.8rem;
+  font-size: clamp(1.4rem, 4vw, 2rem);
+}
+
+.resume-card-panel [data-resume-card-lines] p {
+  margin: 0.45rem 0;
+  padding: 0.3rem 0.4rem;
+  border-left: 4px solid var(--accent);
+  background: var(--paper-dark);
+}
+
+.resume-card-panel button {
+  min-height: 2.75rem;
+  margin-top: 0.8rem;
+  padding: 0.5rem 0.8rem;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--accent);
+  box-shadow: 3px 3px 0 var(--ink);
+  font-family: var(--mono);
+  font-weight: 700;
+}
+
+.resume-card-hint {
+  margin: 0.7rem 0 0;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+}
+
 .gate-panel-heading {
   display: flex;
   align-items: start;
@@ -469,6 +794,62 @@
   font-size: 0.75rem;
 }
 
+.gate-sidekick-line {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.35rem 0.5rem;
+  border: 2px solid var(--ink);
+  background: var(--paper-dark);
+}
+
+.gate-sidekick-line[hidden] {
+  display: none;
+}
+
+.gate-sidekick-line p {
+  margin: 0;
+  font-weight: 700;
+}
+
+.gate-sidekick-glyph {
+  position: relative;
+  display: block;
+  flex: 0 0 1.75rem;
+  width: 1.75rem;
+  height: 1.45rem;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+
+.gate-sidekick-glyph::before {
+  position: absolute;
+  right: 0.2rem;
+  bottom: -0.3rem;
+  left: 0.2rem;
+  height: 0.25rem;
+  border: 1px solid var(--ink);
+  background: var(--accent);
+  content: "";
+}
+
+.gate-sidekick-glyph span,
+.gate-sidekick-glyph i {
+  position: absolute;
+  top: 0.35rem;
+  width: 0.2rem;
+  height: 0.2rem;
+  background: var(--ink);
+}
+
+.gate-sidekick-glyph span {
+  left: 0.35rem;
+}
+
+.gate-sidekick-glyph i {
+  right: 0.35rem;
+}
+
 .gate-hint {
   min-height: 1.35rem;
   font-weight: 600;
@@ -612,6 +993,11 @@
   .gate-answer-board {
     grid-template-columns: 1fr;
   }
+
+  .neuron-stepper {
+    flex: 1 1 6rem;
+    min-width: 0;
+  }
 }
 
 @media (max-width: 360px) {
@@ -698,6 +1084,10 @@
   .game-controls-legend,
   .gate-overlay.is-revealing .gate-feature-chip {
     transition: none;
+    animation: none;
+  }
+
+  .gate-overlay.is-revealing .classifier-line {
     animation: none;
   }
 }

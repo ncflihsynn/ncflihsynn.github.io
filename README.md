@@ -18,15 +18,22 @@ Serve the site over HTTP rather than opening the files with `file://`; the JavaS
 - `resume-game.html` — an original side-scrolling canvas resume game with checkpoints, road puzzles, and a plain-resume alternative.
 - `resume-terminal.html` — an unlinked backup of the earlier terminal game.
 - `answer-tests.html` — a browser-run check of the resume game's accepted and rejected answer examples.
-- `game-tests.html` — browser-run checks for input matching, Gate A, road physics, checkpoints, and save/reset behavior.
+- `game-tests.html` — browser-run checks for input matching, gates A–D, the Education and Skills zones, road physics, checkpoints, and save/reset behavior.
 
 ## Resume game
 
-The current build is Phase 2 of the side-scrolling game. Arrow keys or A/D walk, Space jumps, S/Down crouches or drops through one-way platforms, and E interacts. Crouching uses separate pixel-art poses with a 29-pixel hitbox; it does not squash the sprite. A blocked stand-up attempt stays crouched and shows a yellow tick. The world includes checkpoint flags, non-lethal saw hazards, two moving platforms, a crate-and-plate shutter, a timed bridge, and the first working lab gate. Gate A teaches the difference between features and a label with a fixed house-price example. Its full-height door has a lock prompt while closed; solving or revealing it removes the collider immediately, while the door animates open. Its attempts, hint level, answer reveal, and learned lesson are saved; collected lessons appear in the Lab notebook from the pause menu. Touch buttons mirror the movement controls.
+The current build includes Phases 1–3. Arrow keys or A/D walk, Space jumps, S/Down crouches or drops through one-way platforms, and E interacts. Crouching uses separate pixel-art poses with a 29-pixel hitbox; it does not squash the sprite. A blocked stand-up attempt stays crouched and shows a yellow tick. The world includes checkpoint flags, non-lethal saw hazards, two moving platforms, a crate-and-plate shutter, a timed bridge, and four reusable lab gates. Gates A–D teach features and labels, labeled examples, threshold-neuron behavior, and checking a classifier on held-out points. Education and Skills are playable resume zones, with facts, achievements, and the structured skill-token list sourced from `js/game/data.js`. The Skills zone groups the basic and elementary entries in its Basic bin. Gate attempts, hint levels, answer reveals, lessons, zone progress, and stamps are saved; collected lessons appear in the Lab notebook from the pause menu. Touch buttons mirror the movement controls.
 
-Progress is stored locally in the browser. The current save format upgrades both Phase 1 saves and Phase 2 saves made before the crouch and gate repairs. New game resets the run. The later gates, resume zones, final resume screen, and optional code box are still planned phases, not part of this build.
+Progress is stored locally in the browser. The current save format upgrades earlier saves, including Phase 2 saves made before the crouch and gate repairs. New game resets the run. Projects, Activities, later gates, the final resume screen, and optional code box are still planned phases, not part of this build.
 
-Open `game-tests.html` over Live Server for the input, Gate A, checkpoint, hazard, road-puzzle, save, and reset checks. Open `answer-tests.html` to run the earlier terminal-game answer matcher checks.
+Open `game-tests.html` over Live Server for the input, Gate A–D, zone, checkpoint, hazard, road-puzzle, save, and reset checks. The summary reports pass/fail counts for each group. Open `answer-tests.html` to run the earlier terminal-game answer matcher checks.
+
+### AI ideas in the game
+
+- **Features and labels:** Gate A separates model inputs from the value being predicted.
+- **Supervised learning:** Gate B shows how a small word-count teaching model reflects the labels it receives; it is not presented as a practical spam filter.
+- **Threshold neuron:** Gate C applies a weighted sum and threshold to each binary input pair.
+- **Classification and evaluation:** Gate D uses one fixed set of points to tune a boundary, then shows its accuracy on a separate set of points.
 
 ## File structure
 
@@ -68,12 +75,17 @@ Open `game-tests.html` over Live Server for the input, Gate A, checkpoint, hazar
 │       ├── loop.js
 │       ├── main.js
 │       ├── physics.js
+│       ├── phase3-gates.js
 │       ├── road-games.js
 │       ├── state.js
 │       ├── storage.js
 │       ├── world.js
+│       ├── zones.js
 │       └── puzzles/
-│           └── gate-a.js
+│           ├── gate-a.js
+│           ├── gate-b.js
+│           ├── gate-c.js
+│           └── gate-d.js
 ├── assets/
 │   ├── img/
 │   ├── docs/
