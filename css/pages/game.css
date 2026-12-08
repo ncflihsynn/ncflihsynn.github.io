@@ -1,0 +1,361 @@
+.side-scroller-page .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.side-scroller-page .page-shell {
+  min-height: 0;
+  padding-block: var(--space-3) var(--space-5);
+}
+
+.scroller-shell {
+  width: min(100%, 74rem);
+  margin-inline: auto;
+}
+
+.scroller-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: 0.65rem;
+}
+
+.stamp-tray {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.stamp-slot {
+  display: block;
+  width: 2rem;
+  aspect-ratio: 1;
+  border: 2px solid var(--ink);
+  background-color: var(--paper);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.stamp-slot.is-collected {
+  background-color: var(--accent);
+}
+
+.plain-resume-link {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.pause-button,
+.title-actions button,
+.game-pause-screen button {
+  min-height: 2.75rem;
+  padding: 0.55rem 0.85rem;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background-color: var(--accent);
+  color: var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  font-family: var(--mono);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pause-button:hover,
+.title-actions button:hover,
+.game-pause-screen button:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.game-stage {
+  position: relative;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  background-color: var(--paper);
+  box-shadow: 7px 7px 0 var(--ink);
+}
+
+.game-canvas {
+  display: block;
+  width: 100%;
+  height: clamp(15rem, 36vw, 29rem);
+  background-color: var(--paper);
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.game-canvas:focus-visible {
+  outline: 4px solid var(--accent);
+  outline-offset: -7px;
+}
+
+.game-title-screen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+  margin-block: 0.6rem 0.85rem;
+  padding: 0.8rem 1rem;
+  border: 2px solid var(--ink);
+  background-color: var(--paper);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.game-title-kicker {
+  flex-basis: 100%;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+}
+
+.game-title-screen h2 {
+  margin: 0;
+  font-size: clamp(1.5rem, 4vw, 2.25rem);
+}
+
+.game-title-screen > p:not(.game-title-kicker, .completed-badge) {
+  margin: 0;
+  font-weight: 600;
+}
+
+.title-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-left: auto;
+}
+
+.easy-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.75rem;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.easy-toggle input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--ink);
+}
+
+.completed-badge {
+  margin: 0;
+  padding: 0.25rem 0.45rem;
+  border: 2px solid var(--ink);
+  background-color: var(--accent);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.game-controls-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 0.7rem;
+  padding: 0.35rem;
+  border: 2px solid var(--ink);
+  background-color: var(--paper);
+  box-shadow: 3px 3px 0 var(--ink);
+  font-family: var(--mono);
+  font-size: 0.67rem;
+  font-weight: 600;
+  opacity: 1;
+  transition: opacity 180ms steps(3, end);
+}
+
+.game-controls-legend span {
+  padding: 0.12rem 0.25rem;
+  background-color: var(--paper-dark);
+}
+
+.game-controls-legend.is-faded {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.game-pause-screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  background-color: rgb(245 241 229 / 94%);
+}
+
+.game-pause-screen[hidden],
+.game-title-screen[hidden],
+.rotate-hint[hidden],
+.touch-control-dock[hidden] {
+  display: none;
+}
+
+.game-pause-screen h2 {
+  margin: 0;
+}
+
+.touch-control-dock {
+  position: fixed;
+  z-index: 15;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem max(0.75rem, env(safe-area-inset-right)) max(0.65rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+  border-top: 2px solid var(--ink);
+  background-color: var(--paper);
+}
+
+.touch-direction-pad,
+.touch-action-pad {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.touch-control-dock button {
+  min-width: 3.5rem;
+  min-height: 3.5rem;
+  padding: 0.45rem;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background-color: var(--accent);
+  color: var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  font-family: var(--mono);
+  font-size: 1rem;
+  font-weight: 700;
+  touch-action: none;
+}
+
+.touch-control-dock button:active,
+.touch-control-dock button.is-pressed {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+
+.rotate-hint {
+  margin: 0.6rem 0 0;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+}
+
+@media (max-width: 700px) {
+  .scroller-topbar {
+    flex-wrap: wrap;
+  }
+
+  .plain-resume-link {
+    margin-left: auto;
+    text-align: right;
+  }
+
+  .pause-button {
+    order: 2;
+  }
+
+  .game-canvas {
+    height: auto;
+    aspect-ratio: 16 / 10;
+  }
+
+  .game-title-screen {
+    gap: 0.6rem;
+  }
+
+  .title-actions {
+    margin-left: 0;
+  }
+
+  .game-controls-legend {
+    font-size: 0.58rem;
+  }
+}
+
+@media (max-width: 700px) and (orientation: landscape) {
+  .game-canvas {
+    height: clamp(5.5rem, 26svh, 8rem);
+    aspect-ratio: auto;
+  }
+}
+
+@media (max-height: 500px) {
+  .side-scroller-page .page-shell {
+    padding-block: 0.5rem;
+  }
+
+  .scroller-topbar {
+    margin-bottom: 0.35rem;
+  }
+
+  .game-title-screen {
+    margin-block: 0.35rem 0.55rem;
+  }
+
+  .game-canvas {
+    height: min(34vh, 8rem);
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .side-scroller-page .page-shell {
+    padding-block: 0.3rem;
+  }
+
+  .scroller-topbar {
+    margin-bottom: 0.25rem;
+  }
+
+  .stamp-slot {
+    width: 1.5rem;
+  }
+
+  .game-title-screen {
+    gap: 0.35rem 0.7rem;
+    margin-block: 0.25rem 0.4rem;
+    padding: 0.35rem 0.6rem;
+  }
+
+  .game-title-kicker {
+    display: none;
+  }
+
+  .game-title-screen h2 {
+    font-size: 1.2rem;
+  }
+
+  .game-title-screen > p:not(.game-title-kicker, .completed-badge) {
+    font-size: 0.8rem;
+  }
+
+  .title-actions button,
+  .easy-toggle {
+    min-height: 2rem;
+  }
+
+  .game-canvas {
+    height: min(42svh, 9.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-controls-legend {
+    transition: none;
+  }
+}

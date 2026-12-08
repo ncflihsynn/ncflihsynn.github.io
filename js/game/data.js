@@ -1,4 +1,4 @@
-// Resume facts and directory contents used by the terminal game.
+// Resume facts and puzzle data shared by the games.
 
 export const RESUME_DATA = {
   name: "Huseyn Najafli",
@@ -35,7 +35,11 @@ export const RESUME_DATA = {
     "Member of the AI Club at ADA University.",
     "Active volunteer at ADA University.",
     "Volunteer at Formula 1 races, Ironman, Sabah FK football games, the Victory Day Run, and other events.",
-    "Plays tennis and swims; reads about the ancient world and geological periods such as the Carboniferous.",
+    "Plays tennis and swims; reads about the ancient world and periods our world went through.",
+  ],
+  achievements: [
+    { name: "IELTS", result: "7.5" },
+    { name: "DIM exam", result: "680 out of 700" },
   ],
   github: "https://github.com/ncflihsynn",
 };

@@ -1,4 +1,4 @@
-// Shared normalization and one-edit matching for typed game input.
+// Normalize shared answers and connect side-scroller controls.
 
 export function normalizeInput(value) {
   const normalized = String(value ?? "")
@@ -39,4 +39,143 @@ export function isWithinOneEdit(left, right) {
   }
 
   return edits + (leftIndex < left.length || rightIndex < right.length ? 1 : 0) <= 1;
+}
+
+const KEY_ACTIONS = new Map([
+  ["ArrowLeft", "left"],
+  ["KeyA", "left"],
+  ["ArrowRight", "right"],
+  ["KeyD", "right"],
+  ["ArrowUp", "jump"],
+  ["KeyW", "jump"],
+  ["Space", "jump"],
+  ["KeyE", "interact"],
+  ["Enter", "interact"],
+  ["KeyP", "pause"],
+  ["Escape", "pause"],
+  ["KeyH", "hint"],
+  ["ShiftLeft", "run"],
+  ["ShiftRight", "run"],
+]);
+
+export function createInputController({ canvas, touchDock, onGroundClick }) {
+  const held = new Set();
+  const pressed = new Set();
+  const pointerActions = new Map();
+  const touchButtons = new Map();
+  const releaseTimers = new Set();
+
+  function isTypingTarget(target) {
+    return target instanceof HTMLElement &&
+      target.closest("input, textarea, select, button, a, [contenteditable='true']");
+  }
+
+  function keyDown(event) {
+    if (isTypingTarget(event.target)) return;
+    const action = KEY_ACTIONS.get(event.code);
+    if (!action) return;
+    if (["left", "right", "jump", "run"].includes(action)) held.add(action);
+    if (!event.repeat) pressed.add(action);
+    if (["left", "right", "jump", "pause"].includes(action)) event.preventDefault();
+  }
+
+  function keyUp(event) {
+    const action = KEY_ACTIONS.get(event.code);
+    if (action) held.delete(action);
+  }
+
+  function beginTouchAction(event) {
+    const button = event.target.closest("button[data-action]");
+    if (!(button instanceof HTMLButtonElement)) return;
+    event.preventDefault();
+    const action = button.dataset.action;
+    if (["left", "right", "jump"].includes(action)) held.add(action);
+    if (action) pressed.add(action);
+    pointerActions.set(event.pointerId, { action, button });
+    touchButtons.set(event.pointerId, button);
+    button.classList.add("is-pressed");
+    button.setPointerCapture(event.pointerId);
+  }
+
+  function endTouchAction(event) {
+    const active = pointerActions.get(event.pointerId);
+    if (!active) return;
+    held.delete(active.action);
+    active.button.classList.remove("is-pressed");
+    pointerActions.delete(event.pointerId);
+    touchButtons.delete(event.pointerId);
+  }
+
+  function keyboardClickTouchAction(event) {
+    if (event.detail !== 0) return;
+    const button = event.target.closest("button[data-action]");
+    if (!(button instanceof HTMLButtonElement)) return;
+    const action = button.dataset.action;
+    if (!action) return;
+    pressed.add(action);
+    if (!["left", "right", "jump"].includes(action)) return;
+
+    held.add(action);
+    const timer = window.setTimeout(() => {
+      held.delete(action);
+      releaseTimers.delete(timer);
+    }, 180);
+    releaseTimers.add(timer);
+  }
+
+  function groundClick(event) {
+    if (event.button !== 0 || !onGroundClick) return;
+    const bounds = canvas.getBoundingClientRect();
+    onGroundClick(event.clientX - bounds.left, event.clientY - bounds.top);
+  }
+
+  window.addEventListener("keydown", keyDown);
+  window.addEventListener("keyup", keyUp);
+  window.addEventListener("blur", clearHeld);
+  touchDock?.addEventListener("pointerdown", beginTouchAction);
+  touchDock?.addEventListener("click", keyboardClickTouchAction);
+  window.addEventListener("pointerup", endTouchAction);
+  window.addEventListener("pointercancel", endTouchAction);
+  canvas.addEventListener("pointerdown", groundClick);
+
+  function clearHeld() {
+    held.clear();
+    pressed.clear();
+    for (const timer of releaseTimers) window.clearTimeout(timer);
+    releaseTimers.clear();
+    for (const button of touchButtons.values()) button.classList.remove("is-pressed");
+    touchButtons.clear();
+    pointerActions.clear();
+  }
+
+  function consume() {
+    const controls = {
+      left: held.has("left"),
+      right: held.has("right"),
+      leftPressed: pressed.has("left"),
+      rightPressed: pressed.has("right"),
+      jumpHeld: held.has("jump"),
+      run: held.has("run"),
+      jumpPressed: pressed.has("jump"),
+      interactPressed: pressed.has("interact"),
+      pausePressed: pressed.has("pause"),
+      hintPressed: pressed.has("hint"),
+    };
+    pressed.clear();
+    return controls;
+  }
+
+  function destroy() {
+    clearHeld();
+    window.removeEventListener("keydown", keyDown);
+    window.removeEventListener("keyup", keyUp);
+    window.removeEventListener("blur", clearHeld);
+    touchDock?.removeEventListener("pointerdown", beginTouchAction);
+    touchDock?.removeEventListener("click", keyboardClickTouchAction);
+    window.removeEventListener("pointerup", endTouchAction);
+    window.removeEventListener("pointercancel", endTouchAction);
+    canvas.removeEventListener("pointerdown", groundClick);
+  }
+
+  return { consume, clearHeld, destroy };
 }

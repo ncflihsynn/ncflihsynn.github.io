@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Backup of Huseyn Najafli's original resume terminal game.">
+    <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+    <title>Resume terminal backup — Huseyn Najafli</title>
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/layout.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/pages/resume-game.css">
+  </head>
+  <body class="resume-game-page">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="site-header">
+      <a class="site-brand" href="index.html">Huseyn Najafli <span class="index-mark">SITE 1101</span></a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="index.html">Home</a>
+        <a href="about.html">About</a>
+        <a href="projects.html">Projects</a>
+        <a href="resume-game.html">Resume game</a>
+      </nav>
+    </header>
+    <main class="page-shell" id="main-content">
+      <p class="page-kicker">03 / Interactive resume</p>
+      <section class="game-shell" data-game-root aria-labelledby="game-title">
+        <div class="game-topline">
+          <span>Resume field map / HN-01</span>
+          <span>Four stations / four stamps</span>
+        </div>
+        <h1 id="game-title">A route through my resume</h1>
+        <p class="game-objective">Collect four stamps by completing the activity at each station.</p>
+        <details class="how-to-play" open>
+          <summary>How to play</summary>
+          <ol>
+            <li>Goal: collect four stamps by finishing the station activities.</li>
+            <li>Move: choose a station; the robot takes the shortest route.</li>
+            <li>Answer: use the buttons in each activity; typing is optional.</li>
+            <li>Hint: choose Hint in an activity to reveal the next clue.</li>
+          </ol>
+        </details>
+        <div class="game-hud" aria-label="Game progress">
+          <div class="hud-total">
+            <p class="eyebrow">Stamps collected</p>
+            <p class="hud-value" data-stamps-found>0 / 4</p>
+          </div>
+          <div class="hud-total">
+            <p class="eyebrow">Points</p>
+            <p class="hud-value" data-score>0</p>
+          </div>
+          <div class="hud-total">
+            <p class="eyebrow">Time</p>
+            <p class="hud-value" data-timer>00:00</p>
+          </div>
+        </div>
+        <div class="game-layout">
+          <section class="station-map-panel" aria-labelledby="station-map-heading">
+            <div class="panel-heading">
+              <p class="eyebrow">Route / four stops</p>
+              <h2 id="station-map-heading">Choose a station</h2>
+            </div>
+            <div class="station-map" role="group" aria-label="Resume stations">
+              <button class="station-button" type="button" data-station="education">
+                <span class="station-coordinate">A / 01</span>
+                <strong>Education</strong>
+                <span data-station-status>Stamp needed</span>
+                <span class="station-robot" data-station-robot hidden aria-hidden="true">R</span>
+              </button>
+              <button class="station-button" type="button" data-station="skills">
+                <span class="station-coordinate">A / 02</span>
+                <strong>Skills</strong>
+                <span data-station-status>Stamp needed</span>
+                <span class="station-robot" data-station-robot hidden aria-hidden="true">R</span>
+              </button>
+              <button class="station-button" type="button" data-station="projects">
+                <span class="station-coordinate">B / 01</span>
+                <strong>Projects</strong>
+                <span data-station-status>Stamp needed</span>
+                <span class="station-robot" data-station-robot hidden aria-hidden="true">R</span>
+              </button>
+              <button class="station-button" type="button" data-station="activities">
+                <span class="station-coordinate">B / 02</span>
+                <strong>Activities</strong>
+                <span data-station-status>Stamp needed</span>
+                <span class="station-robot" data-station-robot hidden aria-hidden="true">R</span>
+              </button>
+            </div>
+            <p class="map-note">The robot starts at Education.</p>
+          </section>
+          <section class="puzzle-panel" aria-labelledby="puzzle-heading">
+            <p class="eyebrow">Your activity</p>
+            <h2 id="puzzle-heading" data-puzzle-heading>Choose a station</h2>
+            <div class="puzzle-content" data-puzzle-panel role="status" aria-live="polite">
+              <p>Choose any station on the map to begin.</p>
+            </div>
+          </section>
+        </div>
+        <section class="resume-unlocked" data-resume-unlocked aria-labelledby="unlocked-title" aria-live="polite" hidden>
+          <p class="eyebrow">All four stamps collected</p>
+          <h2 id="unlocked-title">Resume unlocked</h2>
+          <p class="unlock-copy">This is the printable summary of my resume.</p>
+          <div class="resume-print-content" data-resume-content></div>
+          <div class="resume-actions">
+            <button type="button" data-print-resume>Print resume</button>
+            <a data-download-resume>Download resume text</a>
+          </div>
+        </section>
+        <a class="plain-resume-link" href="about.html#resume-summary">Skip game, read plain resume</a>
+      </section>
+    </main>
+    <aside class="coder-mode" data-coder-mode aria-label="Optional typing panel">
+      <button class="coder-toggle" type="button" data-coder-toggle aria-expanded="false" aria-controls="coder-panel">
+        <span aria-hidden="true">+</span>
+        <span class="visually-hidden">Open coder mode</span>
+      </button>
+      <div class="mini-terminal" id="coder-panel" data-coder-panel hidden>
+        <div class="mini-terminal-bar">
+          <span>Coder mode [optional typing]</span>
+          <span aria-hidden="true">&gt;_</span>
+        </div>
+        <div class="coder-log" id="terminal-output" role="log" aria-label="Game activity log" aria-live="polite" aria-relevant="additions"></div>
+        <form class="coder-form" data-command-form>
+          <label class="visually-hidden" for="terminal-command">Type an instruction</label>
+          <span aria-hidden="true">&gt;</span>
+          <input id="terminal-command" name="command" type="text" autocomplete="off" spellcheck="false" placeholder="Try typing: help" aria-describedby="command-help">
+          <button type="submit">Send</button>
+        </form>
+        <p class="visually-hidden" id="command-help">Use the optional typed shortcuts; all activities can also be completed with buttons.</p>
+      </div>
+    </aside>
+    <footer class="site-footer">
+      <p>Huseyn Najafli · SITE 1101</p>
+      <div class="footer-links">
+        <a href="https://github.com/ncflihsynn">GitHub profile</a>
+        <a href="https://github.com/ncflihsynn/ncflihsynn.github.io">GitHub repository</a>
+      </div>
+    </footer>
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>
