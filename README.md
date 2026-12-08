@@ -14,12 +14,12 @@ Serve the site over HTTP rather than opening the files with `file://`; the JavaS
 
 - `index.html` — profile and introduction.
 - `about.html` — education, skills, languages, volunteering, and interests.
-- `projects.html` — the breadboard logic-gates project, Hour of AI, and EV3 robotics.
+- `projects.html` — the breadboard logic-gates project, Hour of Code, and EV3 robotics.
 - `resume-game.html` — an interactive terminal adventure with a plain-resume alternative.
 
 ## Resume terminal
 
-The terminal has four resume directories: education, skills, projects, and activities. Explore with `help`, `ls`, `open`, and `inspect`; `ls -a` reveals optional personal notes. Each directory has a small puzzle based on Huseyn's supplied course or resume details. Finding all four keys unlocks a printable summary and a downloadable text version.
+The terminal has four resume directories: education, skills, projects, and activities. Explore with `help`, `ls`, `open`, and `inspect`; `ls -a` reveals optional personal notes. Each directory has a small puzzle based on Huseyn's personal and course details. Finding all four keys unlocks a printable summary and a downloadable text version.
 
 Mouse and touch users can use the on-screen command and puzzle buttons. The timer is optional and starts off; hints do not reduce the score. Progress is stored in this browser under `site1101-huseyn-resume-terminal-v1`. Use `reset` in the terminal to clear the saved game. A **Skip game, read plain resume** link is available without playing.
 
@@ -47,6 +47,8 @@ Mouse and touch users can use the on-screen command and puzzle buttons. The time
 │       └── puzzles.js
 ├── assets/
 │   ├── img/
+│   ├── docs/
+│   │   └── writ-1101-argumentative-essay.pdf
 │   └── fonts/
 └── README.md
 ```
@@ -75,4 +77,4 @@ git push -u origin main
 
 ## AI use
 
-I used an AI coding assistant to help scaffold and refine the HTML, CSS, JavaScript, and browser checks. I supplied the personal details and project materials, reviewed each phase, and did not copy the course example or another student's game.
+I used an AI coding assistant to help scaffold and refine the HTML, CSS, JavaScript, and browser checks. I provided the personal details and project materials, reviewed each phase, and did not copy the course example or another student's game.

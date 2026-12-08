@@ -19,7 +19,7 @@ export const RESUME_DATA = {
       detail: "Built AND, NOT, OR and NOR gates on a breadboard in ADA University’s Makerspace. Learned to work through unfamiliar circuit problems.",
     },
     {
-      title: "Hour of AI",
+      title: "Hour of Code",
       detail: "Taught AI and algorithmics at FRITL. Adapted the activity when some computers did not work by sharing working computers in small groups.",
     },
     {

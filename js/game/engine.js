@@ -326,7 +326,7 @@ export function initializeResumeGame(root) {
         addParagraph(puzzlePanel, "Choose a project directory to start its navigation puzzle.");
         addCommandButton(puzzlePanel, "Open robotics", "open projects/robotics");
       } else if (state.currentDirectory === "activities") {
-        addParagraph(puzzlePanel, "The Hour of AI activity has a small debugging challenge.");
+        addParagraph(puzzlePanel, "The Hour of Code activity has a small debugging challenge.");
         addCommandButton(puzzlePanel, "Open Hour of Code", "open activities/hour-of-code");
       } else {
         addParagraph(puzzlePanel, "Open a resume directory to inspect its files and challenge.");
@@ -605,7 +605,7 @@ export function initializeResumeGame(root) {
       appendOutput("Project 3 route simulator ready. Guide the robot to the exit.");
     } else if (resolved.subdirectory === "hour-of-code") {
       state.currentPuzzle = "activities";
-      appendOutput("Hour of AI debugging challenge ready.");
+      appendOutput("Hour of Code debugging challenge ready.");
     } else if (resolved.directory === "projects") {
       appendOutput("Use open projects/robotics to start the route puzzle.");
     } else if (resolved.directory === "activities") {
