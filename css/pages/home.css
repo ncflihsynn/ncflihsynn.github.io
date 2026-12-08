@@ -73,7 +73,7 @@
 
 .home-portrait {
   margin: 0;
-  transform: translateY(1.5rem);
+  transform: translateY(-0.5rem);
 }
 
 .home-profile {
@@ -115,7 +115,6 @@
 
   .home-portrait {
     max-width: 24rem;
-    transform: none;
   }
 
 }
