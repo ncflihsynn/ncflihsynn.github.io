@@ -58,6 +58,7 @@
           ></canvas>
           <div class="game-pause-screen" data-pause-screen hidden>
             <h2>Paused</h2>
+            <button type="button" data-notebook-open>Lab notebook</button>
             <button type="button" data-resume-game>Keep walking</button>
           </div>
         </div>
@@ -65,6 +66,7 @@
           <span>← → walk</span>
           <span>Shift run</span>
           <span>Space jump</span>
+          <span>S / ↓ crouch or drop</span>
           <span>E interact</span>
           <span>Click ground to walk</span>
         </div>
@@ -72,12 +74,69 @@
           <div class="touch-direction-pad">
             <button type="button" data-action="left" aria-label="Walk left">←</button>
             <button type="button" data-action="right" aria-label="Walk right">→</button>
+            <button type="button" data-action="down" aria-label="Crouch or drop through">↓</button>
           </div>
           <div class="touch-action-pad">
             <button type="button" data-action="jump" aria-label="Jump">Jump</button>
             <button type="button" data-action="interact" aria-label="Interact">E</button>
           </div>
         </div>
+        <section class="gate-overlay" data-gate-overlay role="dialog" aria-modal="true" aria-labelledby="gate-title" aria-describedby="gate-instructions" hidden>
+          <div class="gate-panel">
+            <div class="gate-panel-heading">
+              <div>
+                <p class="game-title-kicker">Gate A / Lab lesson 01</p>
+                <h2 id="gate-title">House price</h2>
+              </div>
+              <button type="button" class="gate-close" data-gate-close aria-label="Close gate">Close</button>
+            </div>
+            <p id="gate-instructions">Choose price as the label [the value to predict]. Move size, rooms, and district into features [the inputs].</p>
+            <p class="gate-table-label">House examples</p>
+            <div class="gate-table-wrap">
+              <table class="gate-table" data-gate-table>
+                <caption class="visually-hidden">Three example houses and their values</caption>
+                <thead><tr data-gate-table-head></tr></thead>
+                <tbody data-gate-table-body></tbody>
+              </table>
+            </div>
+            <div class="gate-answer-board">
+              <div>
+                <h3>Label</h3>
+                <p data-gate-selected-label>No label chosen</p>
+              </div>
+              <div>
+                <h3>Features</h3>
+                <p class="gate-drop-hint">Drag columns here, or use Add feature.</p>
+                <div class="gate-features-box" data-gate-features aria-label="Selected features" data-gate-feature-drop></div>
+              </div>
+            </div>
+            <div class="gate-feedback-row">
+              <p class="gate-feedback" data-gate-feedback role="status" aria-live="polite"></p>
+              <p class="gate-attempt-count" aria-label="Wrong attempts"><span data-gate-attempts>0</span></p>
+            </div>
+            <p class="gate-hint" data-gate-hint-text aria-live="polite"></p>
+            <div class="gate-actions">
+              <button type="button" data-gate-submit>Check</button>
+              <button type="button" data-gate-hint>Hint</button>
+              <button type="button" data-gate-answer hidden>Show me the answer</button>
+            </div>
+            <section class="gate-lesson" data-gate-lesson aria-labelledby="gate-lesson-heading" hidden>
+              <h3 id="gate-lesson-heading">What you learned</h3>
+              <p><strong data-gate-lesson-term></strong>: <span data-gate-lesson-copy></span></p>
+              <p class="notebook-saved">Saved to the Lab notebook.</p>
+            </section>
+          </div>
+        </section>
+        <section class="notebook-overlay" data-notebook-overlay role="dialog" aria-modal="true" aria-labelledby="notebook-title" hidden>
+          <div class="notebook-panel">
+            <div class="gate-panel-heading">
+              <h2 id="notebook-title">Lab notebook</h2>
+              <button type="button" data-notebook-close aria-label="Close Lab notebook">Close</button>
+            </div>
+            <ol data-notebook-entries></ol>
+            <p data-notebook-empty>No lessons saved yet.</p>
+          </div>
+        </section>
         <p class="rotate-hint" data-rotate-hint hidden>Rotate for a bigger view.</p>
         <div class="visually-hidden" data-game-announcer role="status" aria-live="polite" aria-atomic="true"></div>
       </section>

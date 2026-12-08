@@ -2,11 +2,11 @@
 
 export const TILE_SIZE = 48;
 
-const ZONE_NAMES = [
-  ["education", "EDUCATION"],
-  ["skills", "SKILLS"],
-  ["projects", "PROJECTS"],
-  ["activities", "ACTIVITIES"],
+const ZONE_LAYOUT = [
+  ["education", "EDUCATION", 0.9, 2.45],
+  ["skills", "SKILLS", 3.05, 4.55],
+  ["projects", "PROJECTS", 5.55, 8.52],
+  ["activities", "ACTIVITIES", 8.6, 10.2],
 ];
 const BLOCK_MARKS = [
   [0.12, 1, 28],
@@ -21,20 +21,18 @@ const BLOCK_MARKS = [
 
 export function getWorldLayout(viewportWidth) {
   const screenWidth = Math.max(320, viewportWidth);
-  const zoneWidth = screenWidth * 1.5;
-  const corridorWidth = screenWidth * 0.25;
-  const firstZoneStart = screenWidth * 0.25;
-  const zones = ZONE_NAMES.map(([id, label], index) => {
-    const start = firstZoneStart + index * (zoneWidth + corridorWidth);
-    return { id, label, start, end: start + zoneWidth };
-  });
+  const zones = ZONE_LAYOUT.map(([id, label, start, end]) => ({
+    id,
+    label,
+    start: screenWidth * start,
+    end: screenWidth * end,
+  }));
 
   return {
-    worldWidth: screenWidth * 8,
-    zoneWidth,
+    worldWidth: screenWidth * 12,
     zones,
     blocks: BLOCK_MARKS.map(([ratio, tileCount, height]) => ({
-      x: screenWidth * 8 * ratio,
+      x: screenWidth * 12 * ratio,
       width: TILE_SIZE * tileCount,
       height,
     })),
@@ -141,13 +139,14 @@ function drawTennisNet(context, x, floorY, palette) {
 
 function drawProps(context, floorY, cameraX, viewportWidth, layout, reducedMotion, palette) {
   const scale = viewportWidth / 640;
+  const [education, skills, projects, activities] = layout.zones;
   context.save();
   context.translate(-cameraX * (reducedMotion ? 1 : 0.78), 0);
-  drawDimensionMark(context, layout.zones[0].start + layout.zoneWidth * 0.28, floorY, palette);
-  drawGear(context, layout.zones[1].start + layout.zoneWidth * 0.34, floorY, 24 * scale, palette);
-  drawGear(context, layout.zones[1].start + layout.zoneWidth * 0.7, floorY, 17 * scale, palette);
-  drawBreadboard(context, layout.zones[2].start + layout.zoneWidth * 0.26, floorY, palette);
-  drawTennisNet(context, layout.zones[3].start + layout.zoneWidth * 0.32, floorY, palette);
+  drawDimensionMark(context, education.start + (education.end - education.start) * 0.28, floorY, palette);
+  drawGear(context, skills.start + (skills.end - skills.start) * 0.34, floorY, 24 * scale, palette);
+  drawGear(context, skills.start + (skills.end - skills.start) * 0.7, floorY, 17 * scale, palette);
+  drawBreadboard(context, projects.start + (projects.end - projects.start) * 0.26, floorY, palette);
+  drawTennisNet(context, activities.start + (activities.end - activities.start) * 0.32, floorY, palette);
   context.restore();
 }
 
@@ -181,7 +180,7 @@ function drawWorldZones(context, floorY, cameraX, viewportWidth, zones, palette)
   context.restore();
 }
 
-function drawTiles(context, floorY, cameraX, viewportWidth, blocks, palette) {
+function drawTiles(context, floorY, cameraX, viewportWidth, blocks, palette, pits = []) {
   const firstTile = Math.floor(cameraX / TILE_SIZE) * TILE_SIZE;
   const floorBottom = floorY + 120;
   context.fillStyle = palette.paperDark;
@@ -227,6 +226,168 @@ function drawTiles(context, floorY, cameraX, viewportWidth, blocks, palette) {
       context.stroke();
     }
   }
+  for (const pit of pits) {
+    context.fillStyle = palette.paper;
+    context.fillRect(pit.start, floorY + 2, pit.end - pit.start, floorBottom - floorY);
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(pit.start, floorY + 1);
+    context.lineTo(pit.start, floorBottom);
+    context.moveTo(pit.end, floorY + 1);
+    context.lineTo(pit.end, floorBottom);
+    context.stroke();
+  }
+  context.restore();
+}
+
+function drawRoadObjects(
+  context,
+  state,
+  road,
+  elapsedMs,
+  floorY,
+  cameraX,
+  viewport,
+  palette,
+  reducedMotion,
+) {
+  if (!road) return;
+  context.save();
+  context.translate(-cameraX, 0);
+
+  for (const checkpoint of road.checkpoints) {
+    if (checkpoint < cameraX - 30 || checkpoint > cameraX + viewport.width + 30) continue;
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(checkpoint, floorY);
+    context.lineTo(checkpoint, floorY - 44);
+    context.stroke();
+    context.fillStyle = checkpoint <= state.checkpointX + 1 ? palette.accent : palette.paper;
+    context.fillRect(checkpoint, floorY - 44, 18, 12);
+    context.strokeRect(checkpoint, floorY - 44, 18, 12);
+  }
+
+  for (const gate of road.gates) {
+    if (gate.x < cameraX - 70 || gate.x > cameraX + viewport.width + 70) continue;
+    const open = state.gates[gate.id]?.opened === true;
+    context.fillStyle = palette.paperDark;
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 4;
+    context.fillRect(gate.x - 18, floorY - 92, 36, 92);
+    context.strokeRect(gate.x - 18, floorY - 92, 36, 92);
+    context.fillStyle = open ? palette.accent : palette.ink;
+    context.fillRect(gate.x - 11, floorY - 79, 22, 18);
+    context.fillStyle = open ? palette.ink : palette.paper;
+    context.font = `700 10px ${palette.mono}`;
+    context.textAlign = "center";
+    context.fillText(`GATE ${gate.id.toUpperCase()}`, gate.x, floorY - 100);
+    context.textAlign = "start";
+  }
+
+  for (const saw of road.duckCorridor.saws) {
+    const cycle = 4400;
+    const phaseTime = ((elapsedMs + saw.phase * 1000) % cycle + cycle) % cycle;
+    let positionRatio;
+    if (phaseTime < 1000) positionRatio = 0;
+    else if (phaseTime < 2200) positionRatio = (phaseTime - 1000) / 1200;
+    else if (phaseTime < 3200) positionRatio = 1;
+    else positionRatio = 1 - (phaseTime - 3200) / 1200;
+    const sawX = saw.startX + (saw.endX - saw.startX) * positionRatio;
+    if (sawX < cameraX - 30 || sawX > cameraX + viewport.width + 30) continue;
+    const centerY = floorY - saw.yOffset;
+    context.save();
+    context.translate(sawX, centerY);
+    if (!reducedMotion) {
+      context.rotate(elapsedMs / 170);
+    }
+    context.fillStyle = palette.paperDark;
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 2;
+    context.beginPath();
+    for (let point = 0; point < 24; point += 1) {
+      const angle = (point / 24) * Math.PI * 2;
+      const radius = point % 2 === 0 ? saw.radius : saw.radius * 0.68;
+      const px = Math.cos(angle) * radius;
+      const py = Math.sin(angle) * radius;
+      if (point === 0) context.moveTo(px, py);
+      else context.lineTo(px, py);
+    }
+    context.closePath();
+    context.fill();
+    context.stroke();
+    context.restore();
+  }
+
+  const drawWorldTag = (text, x, y) => {
+    context.font = `700 10px ${palette.mono}`;
+    context.textAlign = "left";
+    const width = context.measureText(text).width + 8;
+    context.fillStyle = palette.paper;
+    context.fillRect(x, y - 2, width, 15);
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 1;
+    context.strokeRect(x, y - 2, width, 15);
+    context.fillStyle = palette.ink;
+    context.fillText(text, x + 4, y + 8);
+  };
+  drawWorldTag("CROUCH", road.duckCorridor.start, floorY - 112);
+  drawWorldTag("JUMP", road.platformsPit.start + 8, floorY - 152);
+
+  for (const platform of road.platforms) {
+    const platformX = platform.startX +
+      (Math.sin(elapsedMs / 850 + platform.phase) + 1) / 2 * platform.travel;
+    context.fillStyle = palette.paperDark;
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 3;
+    context.fillRect(platformX, floorY - platform.yOffset, platform.width, 16);
+    context.strokeRect(platformX, floorY - platform.yOffset, platform.width, 16);
+  }
+
+  if (state.carriedItem === "crate") {
+    context.fillStyle = palette.accent;
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 2;
+    context.fillRect(state.player.x + 4, state.player.y - 28, 24, 24);
+    context.strokeRect(state.player.x + 4, state.player.y - 28, 24, 24);
+  }
+
+  context.fillStyle = state.roadGames.cratePlate.carried ? palette.paperDark : palette.accent;
+  context.strokeStyle = palette.ink;
+  context.lineWidth = 3;
+  if (!state.roadGames.cratePlate.carried) {
+    context.fillRect(road.crate, floorY - 28, 28, 28);
+    context.strokeRect(road.crate, floorY - 28, 28, 28);
+  }
+  drawWorldTag("CRATE", road.crate - 2, floorY - 48);
+  context.fillStyle = state.roadGames.cratePlate.platePressed ? palette.accent : palette.paper;
+  context.fillRect(road.plate - 24, floorY - 7, 48, 7);
+  context.strokeRect(road.plate - 24, floorY - 7, 48, 7);
+  drawWorldTag("PLATE", road.plate - 19, floorY - 25);
+  if (!state.roadGames.cratePlate.platePressed) {
+    context.fillStyle = palette.ink;
+    context.fillRect(road.crateShutter - 5, floorY - 68, 10, 68);
+  }
+
+  const bridgeActive = state.roadGames.timedBridge.timerMs > 0;
+  context.fillStyle = palette.paperDark;
+  context.strokeStyle = palette.ink;
+  context.lineWidth = 3;
+  context.fillRect(road.bridge.lever - 9, floorY - 24, 18, 24);
+  context.strokeRect(road.bridge.lever - 9, floorY - 24, 18, 24);
+  context.beginPath();
+  context.moveTo(road.bridge.lever, floorY - 23);
+  context.lineTo(road.bridge.lever + 8, floorY - 42);
+  context.stroke();
+  drawWorldTag("PULL", road.bridge.lever - 12, floorY - 56);
+  if (bridgeActive) {
+    context.fillStyle = palette.accent;
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 3;
+    context.fillRect(road.bridge.start, floorY - 12, road.bridge.end - road.bridge.start, 12);
+    context.strokeRect(road.bridge.start, floorY - 12, road.bridge.end - road.bridge.start, 12);
+  }
   context.restore();
 }
 
@@ -242,7 +403,15 @@ export function updateCamera(state, viewportWidth, reducedMotion = false) {
   state.cameraX = reducedMotion ? target : state.cameraX + (target - state.cameraX) * 0.12;
 }
 
-export function drawWorld(context, state, viewport, floorY, palette, reducedMotion = false) {
+export function drawWorld(
+  context,
+  state,
+  viewport,
+  floorY,
+  palette,
+  reducedMotion = false,
+  road = null,
+) {
   const { width, height } = viewport;
   const layout = getWorldLayout(width);
   context.clearRect(0, 0, width, height);
@@ -251,7 +420,22 @@ export function drawWorld(context, state, viewport, floorY, palette, reducedMoti
   drawGrid(context, width, height, floorY, state.cameraX, reducedMotion, palette);
   drawWorldZones(context, floorY, state.cameraX, width, layout.zones, palette);
   drawProps(context, floorY, state.cameraX, width, layout, reducedMotion, palette);
-  drawTiles(context, floorY, state.cameraX, width, layout.blocks, palette);
+  const pits = road ? [
+    road.platformsPit,
+    ...(state.roadGames.timedBridge.timerMs > 0 ? [] : [road.bridge]),
+  ] : [];
+  drawTiles(context, floorY, state.cameraX, width, layout.blocks, palette, pits);
+  drawRoadObjects(
+    context,
+    state,
+    road,
+    state.elapsedMs,
+    floorY,
+    state.cameraX,
+    viewport,
+    palette,
+    reducedMotion,
+  );
 
   if (state.easyMode) {
     const arrowX = Math.min(state.player.x + 92, layout.worldWidth - 42);
@@ -275,13 +459,13 @@ export function drawWorld(context, state, viewport, floorY, palette, reducedMoti
   }
 }
 
-export function drawDebugWorld(context, state, viewport, floorY, palette, fps) {
+export function drawDebugWorld(context, state, viewport, floorY, palette, fps, playerHeight = 48) {
   const layout = getWorldLayout(viewport.width);
   context.save();
   context.translate(-state.cameraX, 0);
   context.strokeStyle = "#bf1f1f";
   context.lineWidth = 2;
-  context.strokeRect(state.player.x, state.player.y, 32, 48);
+  context.strokeRect(state.player.x, state.player.y, 32, playerHeight);
   for (const block of layout.blocks) {
     context.strokeRect(block.x, floorY - block.height, block.width, block.height);
   }

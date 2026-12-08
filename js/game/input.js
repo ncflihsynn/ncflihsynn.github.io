@@ -49,6 +49,8 @@ const KEY_ACTIONS = new Map([
   ["ArrowUp", "jump"],
   ["KeyW", "jump"],
   ["Space", "jump"],
+  ["ArrowDown", "down"],
+  ["KeyS", "down"],
   ["KeyE", "interact"],
   ["Enter", "interact"],
   ["KeyP", "pause"],
@@ -67,16 +69,16 @@ export function createInputController({ canvas, touchDock, onGroundClick }) {
 
   function isTypingTarget(target) {
     return target instanceof HTMLElement &&
-      target.closest("input, textarea, select, button, a, [contenteditable='true']");
+      target.closest("input, textarea, select, [contenteditable='true']");
   }
 
   function keyDown(event) {
     if (isTypingTarget(event.target)) return;
     const action = KEY_ACTIONS.get(event.code);
     if (!action) return;
-    if (["left", "right", "jump", "run"].includes(action)) held.add(action);
+    if (["left", "right", "jump", "down", "run"].includes(action)) held.add(action);
     if (!event.repeat) pressed.add(action);
-    if (["left", "right", "jump", "pause"].includes(action)) event.preventDefault();
+    if (["left", "right", "jump", "down", "pause"].includes(action)) event.preventDefault();
   }
 
   function keyUp(event) {
@@ -89,7 +91,7 @@ export function createInputController({ canvas, touchDock, onGroundClick }) {
     if (!(button instanceof HTMLButtonElement)) return;
     event.preventDefault();
     const action = button.dataset.action;
-    if (["left", "right", "jump"].includes(action)) held.add(action);
+    if (["left", "right", "jump", "down"].includes(action)) held.add(action);
     if (action) pressed.add(action);
     pointerActions.set(event.pointerId, { action, button });
     touchButtons.set(event.pointerId, button);
@@ -113,7 +115,7 @@ export function createInputController({ canvas, touchDock, onGroundClick }) {
     const action = button.dataset.action;
     if (!action) return;
     pressed.add(action);
-    if (!["left", "right", "jump"].includes(action)) return;
+    if (!["left", "right", "jump", "down"].includes(action)) return;
 
     held.add(action);
     const timer = window.setTimeout(() => {
@@ -156,6 +158,8 @@ export function createInputController({ canvas, touchDock, onGroundClick }) {
       rightPressed: pressed.has("right"),
       jumpHeld: held.has("jump"),
       run: held.has("run"),
+      down: held.has("down"),
+      downPressed: pressed.has("down"),
       jumpPressed: pressed.has("jump"),
       interactPressed: pressed.has("interact"),
       pausePressed: pressed.has("pause"),

@@ -3,14 +3,29 @@
 import "../nav.js";
 import { drawCharacter } from "./character.js";
 import { drawInteractionCard, updateStampTray } from "./hud.js";
+import {
+  renderGateA,
+  removeGateAFeature,
+  requestGateAHint,
+  revealGateA,
+  setGateAColumn,
+  submitGateA,
+} from "./gates.js";
 import { createInputController } from "./input.js";
 import { startFixedLoop } from "./loop.js";
 import {
+  getPlayerHeight,
   PLAYER_HEIGHT,
   PLAYER_WIDTH,
   setPlayerGrounded,
   updatePhysics,
 } from "./physics.js";
+import {
+  collideWithSaw,
+  getRoadLayout,
+  interactWithRoadObject,
+  updateRoadProgress,
+} from "./road-games.js";
 import {
   continueGame,
   createInitialRun,
@@ -43,6 +58,8 @@ function initializeSideScroller(root) {
     : null;
   const titleScreen = root.querySelector("[data-title-screen]");
   const pauseScreen = root.querySelector("[data-pause-screen]");
+  const gateOverlay = root.querySelector("[data-gate-overlay]");
+  const notebookOverlay = root.querySelector("[data-notebook-overlay]");
   const newGameButton = root.querySelector("[data-new-game]");
   const continueButton = root.querySelector("[data-continue-game]");
   const resumeButton = root.querySelector("[data-resume-game]");
@@ -53,10 +70,19 @@ function initializeSideScroller(root) {
   const rotateHint = root.querySelector("[data-rotate-hint]");
   const announcer = root.querySelector("[data-game-announcer]");
   const completedBadge = root.querySelector("[data-completed-badge]");
+  const gateCloseButton = root.querySelector("[data-gate-close]");
+  const gateSubmitButton = root.querySelector("[data-gate-submit]");
+  const gateHintButton = root.querySelector("[data-gate-hint]");
+  const gateAnswerButton = root.querySelector("[data-gate-answer]");
+  const gateTable = root.querySelector("[data-gate-table]");
+  const featureDrop = root.querySelector("[data-gate-feature-drop]");
+  const notebookOpenButton = root.querySelector("[data-notebook-open]");
+  const notebookCloseButton = root.querySelector("[data-notebook-close]");
   const debug = new URLSearchParams(window.location.search).get("debug") === "1";
 
   if (!(canvas instanceof HTMLCanvasElement) || !context ||
       !(titleScreen instanceof HTMLElement) || !(pauseScreen instanceof HTMLElement) ||
+      !(gateOverlay instanceof HTMLElement) || !(notebookOverlay instanceof HTMLElement) ||
       !(newGameButton instanceof HTMLButtonElement) ||
       !(continueButton instanceof HTMLButtonElement) ||
       !(resumeButton instanceof HTMLButtonElement) ||
@@ -66,7 +92,15 @@ function initializeSideScroller(root) {
       !(controlsLegend instanceof HTMLElement) ||
       !(rotateHint instanceof HTMLElement) ||
       !(announcer instanceof HTMLElement) ||
-      !(completedBadge instanceof HTMLElement)) {
+      !(completedBadge instanceof HTMLElement) ||
+      !(gateCloseButton instanceof HTMLButtonElement) ||
+      !(gateSubmitButton instanceof HTMLButtonElement) ||
+      !(gateHintButton instanceof HTMLButtonElement) ||
+      !(gateAnswerButton instanceof HTMLButtonElement) ||
+      !(gateTable instanceof HTMLTableElement) ||
+      !(featureDrop instanceof HTMLElement) ||
+      !(notebookOpenButton instanceof HTMLButtonElement) ||
+      !(notebookCloseButton instanceof HTMLButtonElement)) {
     throw new Error("The side-scroller page is missing required controls.");
   }
 
@@ -76,6 +110,7 @@ function initializeSideScroller(root) {
   let savedRun = loadSavedRun();
   let state = savedRun ? structuredClone(savedRun) : createInitialRun();
   let viewport = { width: 1, height: 1 };
+  let roadLayout = getRoadLayout(1);
   let floorY = 1;
   let saveElapsedMs = 0;
   let currentTimeMs = 0;
@@ -128,10 +163,15 @@ function initializeSideScroller(root) {
       ? Math.max(50, viewport.height - 36)
       : Math.max(112, viewport.height - 46);
     const layout = getWorldLayout(viewport.width);
+    roadLayout = getRoadLayout(viewport.width);
     if (!savedRun && state.screen === "title") {
-      state.player.x = layout.zones[0].start + 48;
+      state.player.x = roadLayout.checkpoints[0] + 24;
+      state.checkpointX = roadLayout.checkpoints[0];
     } else {
       state.player.x = Math.min(state.player.x, layout.worldWidth - PLAYER_WIDTH);
+    }
+    if (state.roadGames.cratePlate.crateX === 0) {
+      state.roadGames.cratePlate.crateX = roadLayout.crate;
     }
     setPlayerGrounded(state, floorY);
     updateCamera(state, viewport.width, reducedMotion.matches);
@@ -148,6 +188,7 @@ function initializeSideScroller(root) {
     const paused = state.screen === "paused";
     titleScreen.hidden = state.screen !== "title";
     pauseScreen.hidden = !paused;
+    gateOverlay.hidden = !(state.screen === "interacting" && state.interaction === "gate-a");
     newGameButton.disabled = state.screen !== "title";
     easyToggle.disabled = state.screen !== "title";
     pauseButton.hidden = state.screen === "title" || state.screen === "resumeScreen";
@@ -166,7 +207,9 @@ function initializeSideScroller(root) {
     if (state.screen !== "title") return;
     clearSavedRun();
     state = createNewGame(easyMode);
-    state.player.x = getWorldLayout(viewport.width).zones[0].start + 48;
+    state.player.x = roadLayout.checkpoints[0] + 24;
+    state.checkpointX = roadLayout.checkpoints[0];
+    state.roadGames.cratePlate.crateX = roadLayout.crate;
     setPlayerGrounded(state, floorY);
     savedRun = null;
     const saved = persistRun();
@@ -201,6 +244,7 @@ function initializeSideScroller(root) {
     const saved = persistRun();
     showInterface();
     announceSaveResult("Paused.", saved);
+    resumeButton.focus();
   }
 
   function resumeGame() {
@@ -223,6 +267,20 @@ function initializeSideScroller(root) {
     announceSaveResult(zone.label, saved);
   }
 
+  function openGate(gate) {
+    if (gate.id !== "a") {
+      announce(`Gate ${gate.id.toUpperCase()} comes later.`);
+      return;
+    }
+    state.interaction = "gate-a";
+    transition(state, "interacting");
+    renderGateA(root, state);
+    const saved = persistRun();
+    showInterface();
+    announceSaveResult("Gate A opened.", saved);
+    gateCloseButton.focus();
+  }
+
   function closeZoneSign() {
     if (state.screen !== "interacting") return;
     transition(state, "playing");
@@ -230,12 +288,77 @@ function initializeSideScroller(root) {
     announce("Walk right. Explore.");
   }
 
+  function closeGate() {
+    if (state.screen !== "interacting" || state.interaction !== "gate-a") return;
+    transition(state, "playing");
+    persistRun();
+    showInterface();
+    canvas.focus();
+    announce("Gate stays ready.");
+  }
+
+  function handleGateAction(event) {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const labelButton = target.closest("[data-gate-label]");
+    const featureButton = target.closest("[data-gate-feature]");
+    const removeButton = target.closest("[data-gate-remove-feature]");
+    if (labelButton instanceof HTMLButtonElement) {
+      setGateAColumn(state, labelButton.dataset.gateLabel, "label");
+      renderGateA(root, state);
+    } else if (featureButton instanceof HTMLButtonElement) {
+      setGateAColumn(state, featureButton.dataset.gateFeature, "feature");
+      renderGateA(root, state);
+    } else if (removeButton instanceof HTMLButtonElement) {
+      removeGateAFeature(state, removeButton.dataset.gateRemoveFeature);
+      renderGateA(root, state);
+    }
+    persistRun();
+  }
+
+  function showNotebook() {
+    const list = root.querySelector("[data-notebook-entries]");
+    const empty = root.querySelector("[data-notebook-empty]");
+    if (!(list instanceof HTMLOListElement) || !(empty instanceof HTMLElement)) {
+      throw new Error("The Lab notebook markup is incomplete.");
+    }
+    list.replaceChildren();
+    for (const entry of state.notebook) {
+      const item = document.createElement("li");
+      const term = document.createElement("strong");
+      const lesson = document.createElement("p");
+      term.textContent = entry.term;
+      lesson.textContent = entry.lesson;
+      item.append(term, lesson);
+      list.append(item);
+    }
+    empty.hidden = state.notebook.length > 0;
+    notebookOverlay.hidden = false;
+    root.querySelector("[data-notebook-close]").focus();
+  }
+
+  function closeNotebook() {
+    notebookOverlay.hidden = true;
+    root.querySelector("[data-notebook-open]").focus();
+  }
+
+  function updateRoad(deltaMs) {
+    const messages = updateRoadProgress(state, roadLayout, deltaMs);
+    if (messages.length) announce(messages.at(-1));
+    state.hazardCooldownMs = Math.max(0, state.hazardCooldownMs - deltaMs);
+    if (collideWithSaw(state, roadLayout, floorY, state.elapsedMs, state.hazardCooldownMs)) {
+      state.hazardCooldownMs = 550;
+      announce("Saw contact. Pushed back.");
+    }
+  }
+
   function update(deltaSeconds) {
     currentTimeMs += deltaSeconds * 1000;
     const controls = input.consume();
 
     if (controls.pausePressed) {
-      if (state.screen === "paused") resumeGame();
+      if (state.screen === "interacting" && state.interaction === "gate-a") closeGate();
+      else if (state.screen === "paused") resumeGame();
       else pauseGame();
       return;
     }
@@ -245,12 +368,22 @@ function initializeSideScroller(root) {
     }
 
     if (state.screen === "interacting") {
-      if (controls.interactPressed || controls.jumpPressed) closeZoneSign();
+      if (state.interaction !== "gate-a" &&
+          (controls.interactPressed || controls.jumpPressed)) closeZoneSign();
       return;
     }
 
     if (controls.interactPressed) {
-      openZoneSign();
+      const playerCenter = state.player.x + PLAYER_WIDTH / 2;
+      const nearbyGate = roadLayout.gates.find((gate) => Math.abs(gate.x - playerCenter) < 70);
+      if (nearbyGate) openGate(nearbyGate);
+      else {
+        const roadMessage = interactWithRoadObject(state, roadLayout);
+        if (roadMessage) {
+          announce(roadMessage);
+          persistRun();
+        } else openZoneSign();
+      }
       return;
     }
 
@@ -261,8 +394,10 @@ function initializeSideScroller(root) {
       floorY,
       viewport.width,
       reducedMotion.matches,
+      roadLayout,
     );
     state.elapsedMs += deltaSeconds * 1000;
+    updateRoad(deltaSeconds * 1000);
     updateCamera(state, viewport.width, reducedMotion.matches);
     controlsLegend.classList.toggle("is-faded", state.player.distanceWalked >= 280);
 
@@ -276,7 +411,7 @@ function initializeSideScroller(root) {
   }
 
   function render(_alpha, fps) {
-    drawWorld(context, state, viewport, floorY, palette, reducedMotion.matches);
+    drawWorld(context, state, viewport, floorY, palette, reducedMotion.matches, roadLayout);
     drawCharacter(
       context,
       state.player,
@@ -286,7 +421,9 @@ function initializeSideScroller(root) {
       reducedMotion.matches,
     );
     drawInteractionCard(context, state, viewport, palette);
-    if (debug) drawDebugWorld(context, state, viewport, floorY, palette, fps);
+    if (debug) {
+      drawDebugWorld(context, state, viewport, floorY, palette, fps, getPlayerHeight(state.player));
+    }
   }
 
   function teleportDebugPlayer(event) {
@@ -318,6 +455,70 @@ function initializeSideScroller(root) {
   }
 
   newGameButton.addEventListener("click", () => beginNewGame(easyToggle.checked));
+  gateCloseButton.addEventListener("click", closeGate);
+  gateSubmitButton.addEventListener("click", () => {
+    const result = submitGateA(state);
+    const feedback = root.querySelector("[data-gate-feedback]");
+    if (feedback instanceof HTMLElement) feedback.dataset.message = result.feedback ?? "";
+    renderGateA(root, state);
+    persistRun();
+    if (result.passed) {
+      announce("Gate A open. Lesson saved.");
+      updateStampTray(root, state);
+    } else {
+      announce(result.feedback);
+    }
+  });
+  gateHintButton.addEventListener("click", () => {
+    const result = requestGateAHint(state);
+    const hint = root.querySelector("[data-gate-hint-text]");
+    if (hint instanceof HTMLElement) {
+      hint.textContent = `Hint ${result.level} of 3: ${result.text}`;
+    }
+    renderGateA(root, state);
+    persistRun();
+    announce(`Hint ${result.level} of 3.`);
+  });
+  gateAnswerButton.addEventListener("click", () => {
+    revealGateA(state);
+    gateOverlay.classList.add("is-revealing");
+    renderGateA(root, state);
+    persistRun();
+    announce("Answer shown. Gate open.");
+    window.setTimeout(() => gateOverlay.classList.remove("is-revealing"), 900);
+  });
+  gateTable.addEventListener("dragstart", (event) => {
+    const header = event.target.closest("[data-gate-drag-column]");
+    if (header instanceof HTMLElement) {
+      event.dataTransfer?.setData("text/plain", header.dataset.gateDragColumn);
+    }
+  });
+  featureDrop.addEventListener("dragover", (event) => event.preventDefault());
+  featureDrop.addEventListener("drop", (event) => {
+    event.preventDefault();
+    const column = event.dataTransfer?.getData("text/plain");
+    setGateAColumn(state, column, "feature");
+    renderGateA(root, state);
+    persistRun();
+  });
+  gateTable.addEventListener("click", handleGateAction);
+  featureDrop.addEventListener("click", handleGateAction);
+  gateOverlay.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab") return;
+    const focusable = [...gateOverlay.querySelectorAll("button:not(:disabled), [href], [tabindex]:not([tabindex='-1'])")];
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+  notebookOpenButton.addEventListener("click", showNotebook);
+  notebookCloseButton.addEventListener("click", closeNotebook);
   continueButton.addEventListener("click", continueSavedGame);
   resumeButton.addEventListener("click", resumeGame);
   pauseButton.addEventListener("click", () => {

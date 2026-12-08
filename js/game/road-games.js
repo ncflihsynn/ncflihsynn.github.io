@@ -1,0 +1,179 @@
+// Deterministic road-game positions, hazard timing, and checkpoint helpers.
+
+import { getWorldLayout } from "./world.js";
+
+const ROAD_MARKS = Object.freeze({
+  gateA: 0.62,
+  gateB: 2.64,
+  gateC: 4.64,
+  duckStart: 4.88,
+  duckEnd: 5.34,
+  gateD: 5.48,
+  platformsStart: 7.42,
+  platformsEnd: 7.9,
+  gateE: 7.97,
+  crate: 8.12,
+  plate: 8.35,
+  gateF: 8.52,
+  bridgeStart: 10.2,
+  bridgeEnd: 10.7,
+  gateG: 10.86,
+  gateH: 11.36,
+  gateI: 11.7,
+  finalDoor: 11.9,
+});
+
+export function getRoadLayout(viewportWidth) {
+  const width = Math.max(320, viewportWidth);
+  const world = getWorldLayout(width);
+  const x = (ratio) => ratio * width;
+  const gates = Object.entries(ROAD_MARKS)
+    .filter(([id]) => id.startsWith("gate"))
+    .map(([id, ratio]) => ({ id: id.slice(4).toLowerCase(), x: x(ratio) }));
+  const checkpoints = [
+    x(0.12), x(0.56), x(2.58), x(4.58), x(4.84), x(5.42),
+    x(7.36), x(7.91), x(8.08), x(8.48), x(10.1), x(10.8),
+    x(11.3), x(11.64), x(11.86),
+  ];
+  const duckSaws = [0, 1, 2].map((index) => ({
+    id: `duck-${index}`,
+    startX: x(ROAD_MARKS.duckStart + index * 0.15),
+    endX: x(ROAD_MARKS.duckStart + index * 0.15 + 0.08),
+    yOffset: 42,
+    radius: 15,
+    phase: index * 1.15,
+    height: "head",
+  }));
+  const pit = { start: x(ROAD_MARKS.platformsStart), end: x(ROAD_MARKS.platformsEnd) };
+  const platforms = [0, 1].map((index) => ({
+    id: `platform-${index}`,
+    startX: pit.start + width * (0.08 + index * 0.3),
+    travel: width * 0.18,
+    yOffset: 76 + index * 40,
+    width: width * 0.18,
+    phase: index * Math.PI,
+  }));
+  const bridge = {
+    start: x(ROAD_MARKS.bridgeStart),
+    end: x(ROAD_MARKS.bridgeEnd),
+    lever: x(ROAD_MARKS.bridgeStart - 0.08),
+  };
+  return {
+    worldWidth: world.worldWidth,
+    zones: world.zones,
+    gates,
+    checkpoints,
+    duckCorridor: { start: x(ROAD_MARKS.duckStart), end: x(ROAD_MARKS.duckEnd), saws: duckSaws },
+    platformsPit: pit,
+    platforms,
+    crate: x(ROAD_MARKS.crate),
+    plate: x(ROAD_MARKS.plate),
+    crateShutter: x(ROAD_MARKS.gateF - 0.04),
+    bridge,
+    finalDoor: x(ROAD_MARKS.finalDoor),
+  };
+}
+
+export function sawPosition(saw, elapsedMs) {
+  const travelMs = 1200;
+  const pauseMs = 1000;
+  const cycleMs = travelMs * 2 + pauseMs * 2;
+  const time = ((elapsedMs + saw.phase * 1000) % cycleMs + cycleMs) % cycleMs;
+  let ratio;
+  if (time < pauseMs) ratio = 0;
+  else if (time < pauseMs + travelMs) ratio = (time - pauseMs) / travelMs;
+  else if (time < pauseMs * 2 + travelMs) ratio = 1;
+  else ratio = 1 - (time - pauseMs * 2 - travelMs) / travelMs;
+  return saw.startX + (saw.endX - saw.startX) * ratio;
+}
+
+export function checkpointBefore(checkpoints, xPosition) {
+  return checkpoints.reduce((checkpoint, x) => x <= xPosition ? x : checkpoint, checkpoints[0] ?? 0);
+}
+
+export function advanceCheckpoint(run, checkpoints) {
+  for (const checkpoint of checkpoints) {
+    if (run.player.x >= checkpoint) run.checkpointX = checkpoint;
+  }
+}
+
+export function updateRoadProgress(run, road, deltaMs) {
+  const previousCheckpoint = run.checkpointX;
+  const previousDuck = run.roadGames.duckCorridor.solved;
+  const previousPlatforms = run.roadGames.movingPlatforms.solved;
+  const previousCrate = run.roadGames.cratePlate.solved;
+  const previousBridge = run.roadGames.timedBridge.solved;
+  advanceCheckpoint(run, road.checkpoints);
+  if (run.player.x >= road.duckCorridor.end) {
+    run.roadGames.duckCorridor.solved = true;
+  }
+  if (run.player.x >= road.platformsPit.end && run.player.grounded) {
+    run.roadGames.movingPlatforms.solved = true;
+  }
+  if (run.roadGames.timedBridge.timerMs > 0) {
+    run.roadGames.timedBridge.timerMs = Math.max(0, run.roadGames.timedBridge.timerMs - deltaMs);
+  }
+  if (run.player.x >= road.bridge.end + 36) {
+    run.roadGames.timedBridge.solved = true;
+  }
+  if (run.roadGames.cratePlate.platePressed) {
+    run.roadGames.cratePlate.solved = true;
+  }
+  return [
+    run.checkpointX !== previousCheckpoint ? "Checkpoint reached." : null,
+    !previousDuck && run.roadGames.duckCorridor.solved ? "Corridor cleared." : null,
+    !previousPlatforms && run.roadGames.movingPlatforms.solved ? "Platforms crossed." : null,
+    !previousCrate && run.roadGames.cratePlate.solved ? "Shutter opened." : null,
+    !previousBridge && run.roadGames.timedBridge.solved ? "Bridge crossed." : null,
+  ].filter(Boolean);
+}
+
+export function interactWithRoadObject(run, road) {
+  const player = run.player;
+  const cratePlate = run.roadGames.cratePlate;
+  if (!cratePlate.solved && player.x + 16 >= road.crate - 56 &&
+      player.x + 16 <= road.plate + 56) {
+    if (!cratePlate.carried && Math.abs(player.x + 16 - cratePlate.crateX) <= 58) {
+      cratePlate.carried = true;
+      run.carriedItem = "crate";
+      return "Crate picked up.";
+    }
+    if (cratePlate.carried) {
+      cratePlate.carried = false;
+      run.carriedItem = null;
+      cratePlate.crateX = player.x + player.facing * 28;
+      if (Math.abs(cratePlate.crateX - road.plate) <= 64) {
+        cratePlate.platePressed = true;
+        return "Plate pressed. Shutter open.";
+      }
+      return "Crate dropped.";
+    }
+  }
+
+  if (Math.abs(player.x + 16 - road.bridge.lever) <= 68) {
+    run.roadGames.timedBridge.timerMs = 6000;
+    return "Bridge extended. Run now.";
+  }
+  return null;
+}
+
+export function collideWithSaw(run, road, floorY, elapsedMs, cooldownMs = 0) {
+  if (cooldownMs > 0 || run.player.crouched) return false;
+  const player = run.player;
+  const height = 48;
+  const centerY = player.y + height / 2;
+  for (const saw of road.duckCorridor.saws) {
+    const sawX = sawPosition(saw, elapsedMs);
+    const sawY = floorY - saw.yOffset;
+    if (Math.abs(player.x + 16 - sawX) < saw.radius + 16 &&
+        Math.abs(centerY - sawY) < saw.radius + height / 2) {
+      const direction = player.facing || 1;
+      player.x = Math.max(0, player.x - direction * 144);
+      player.velocityX = 0;
+      player.velocityY = 0;
+      player.targetX = null;
+      return true;
+    }
+  }
+  return false;
+}

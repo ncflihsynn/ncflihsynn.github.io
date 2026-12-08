@@ -13,6 +13,10 @@
   padding-block: var(--space-3) var(--space-5);
 }
 
+.side-scroller-page {
+  min-width: 0;
+}
+
 .scroller-shell {
   width: min(100%, 74rem);
   margin-inline: auto;
@@ -52,7 +56,9 @@
 
 .pause-button,
 .title-actions button,
-.game-pause-screen button {
+.game-pause-screen button,
+.gate-panel button,
+.notebook-panel button {
   min-height: 2.75rem;
   padding: 0.55rem 0.85rem;
   border: 2px solid var(--ink);
@@ -67,7 +73,9 @@
 
 .pause-button:hover,
 .title-actions button:hover,
-.game-pause-screen button:hover {
+.game-pause-screen button:hover,
+.gate-panel button:hover,
+.notebook-panel button:hover {
   transform: translate(-1px, -1px);
   box-shadow: 4px 4px 0 var(--ink);
 }
@@ -208,6 +216,271 @@
   margin: 0;
 }
 
+.gate-overlay,
+.notebook-overlay {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: clamp(0.5rem, 3vw, 2rem);
+  background-color: rgb(25 31 29 / 74%);
+}
+
+.gate-overlay[hidden],
+.notebook-overlay[hidden] {
+  display: none;
+}
+
+.gate-panel,
+.notebook-panel {
+  width: min(100%, 54rem);
+  max-height: min(90svh, 52rem);
+  overflow: auto;
+  padding: clamp(0.8rem, 3vw, 1.5rem);
+  border: 3px solid var(--ink);
+  background-color: var(--paper);
+  box-shadow: 7px 7px 0 var(--ink);
+}
+
+.gate-panel-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 0.6rem;
+}
+
+.gate-panel-heading h2 {
+  margin: 0;
+  font-size: clamp(1.4rem, 4vw, 2rem);
+}
+
+.gate-panel-heading .game-title-kicker {
+  margin: 0 0 0.3rem;
+}
+
+.gate-panel > p,
+.notebook-panel > p {
+  margin-block: 0.65rem;
+}
+
+.gate-table-label {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.gate-table-wrap {
+  overflow-x: auto;
+  border: 2px solid var(--ink);
+}
+
+.gate-table {
+  width: 100%;
+  min-width: 35rem;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.gate-table th,
+.gate-table td {
+  padding: 0.4rem;
+  border: 1px solid var(--ink);
+}
+
+.gate-table th {
+  background-color: var(--paper-dark);
+  font-family: var(--mono);
+  text-transform: uppercase;
+}
+
+.gate-table .gate-column-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.35rem;
+}
+
+.gate-panel .gate-column-action {
+  min-height: 2rem;
+  padding: 0.25rem 0.35rem;
+  font-size: 0.68rem;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.gate-panel button:disabled {
+  opacity: 0.56;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.gate-answer-board {
+  display: grid;
+  grid-template-columns: minmax(7rem, 0.65fr) minmax(0, 1.8fr);
+  gap: 0.75rem;
+  margin-block: 0.75rem;
+}
+
+.gate-answer-board > div {
+  min-height: 5rem;
+  padding: 0.55rem;
+  border: 2px solid var(--ink);
+  background-color: var(--paper-dark);
+}
+
+.gate-answer-board h3,
+.gate-lesson h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.gate-answer-board p {
+  margin: 0.45rem 0 0;
+}
+
+.gate-drop-hint {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+}
+
+.gate-features-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 0.35rem;
+  min-height: 2rem;
+  margin-top: 0.45rem;
+}
+
+.gate-feature-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.3rem;
+  border: 1px solid var(--ink);
+  background-color: var(--paper);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+}
+
+.gate-overlay.is-revealing .gate-feature-chip {
+  animation: gate-answer-set 180ms steps(3, end) both;
+}
+
+.gate-overlay.is-revealing .gate-feature-chip:nth-child(2) {
+  animation-delay: 180ms;
+}
+
+.gate-overlay.is-revealing .gate-feature-chip:nth-child(3) {
+  animation-delay: 360ms;
+}
+
+@keyframes gate-answer-set {
+  from {
+    transform: translateY(-8px);
+    opacity: 0.35;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.gate-feature-chip button {
+  min-height: 1.6rem;
+  padding: 0.15rem 0.25rem;
+  box-shadow: none;
+  font-size: 0.65rem;
+}
+
+.gate-feedback-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.gate-feedback {
+  flex: 1;
+  min-height: 1.5rem;
+  margin: 0;
+  padding: 0.25rem 0.4rem;
+  border: 2px solid transparent;
+  font-weight: 700;
+}
+
+.gate-feedback.is-error {
+  border-color: #9a321f;
+  color: #752412;
+}
+
+.gate-feedback.is-success {
+  border-color: #315b39;
+  color: #23462a;
+}
+
+.gate-attempt-count {
+  min-width: 1.5rem;
+  margin: 0;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+}
+
+.gate-hint {
+  min-height: 1.35rem;
+  font-weight: 600;
+}
+
+.gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.gate-lesson {
+  margin-top: 0.9rem;
+  padding: 0.7rem;
+  border: 3px solid var(--ink);
+  background-color: var(--accent);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.gate-lesson[hidden] {
+  display: none;
+}
+
+.gate-lesson p {
+  margin: 0.45rem 0 0;
+}
+
+.gate-lesson .notebook-saved {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.notebook-panel ol {
+  padding-left: 1.5rem;
+}
+
+.notebook-panel li {
+  margin-block: 0.8rem;
+  padding: 0.65rem;
+  border: 2px solid var(--ink);
+}
+
+.notebook-panel li p {
+  margin: 0.35rem 0 0;
+}
+
+.notebook-panel [data-notebook-empty][hidden] {
+  display: none;
+}
+
 .touch-control-dock {
   position: fixed;
   z-index: 15;
@@ -286,6 +559,34 @@
   .game-controls-legend {
     font-size: 0.58rem;
   }
+
+  .gate-overlay,
+  .notebook-overlay {
+    padding: 0.35rem;
+  }
+
+  .gate-panel,
+  .notebook-panel {
+    max-height: 92svh;
+  }
+
+  .gate-answer-board {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 360px) {
+  .touch-direction-pad,
+  .touch-action-pad {
+    gap: 0.25rem;
+  }
+
+  .touch-control-dock button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.3rem;
+    font-size: 0.85rem;
+  }
 }
 
 @media (max-width: 700px) and (orientation: landscape) {
@@ -355,7 +656,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .game-controls-legend {
+  .game-controls-legend,
+  .gate-overlay.is-revealing .gate-feature-chip {
     transition: none;
+    animation: none;
   }
 }

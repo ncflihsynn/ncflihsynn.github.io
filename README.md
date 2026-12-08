@@ -15,17 +15,18 @@ Serve the site over HTTP rather than opening the files with `file://`; the JavaS
 - `index.html` — profile and introduction.
 - `about.html` — education, skills, languages, volunteering, and interests.
 - `projects.html` — the breadboard logic-gates project, Hour of Code, and EV3 robotics.
-- `resume-game.html` — a button-first resume game with an optional typing panel and plain-resume alternative.
+- `resume-game.html` — an original side-scrolling canvas resume game with checkpoints, road puzzles, and a plain-resume alternative.
+- `resume-terminal.html` — an unlinked backup of the earlier terminal game.
 - `answer-tests.html` — a browser-run check of the resume game's accepted and rejected answer examples.
-- `game-tests.html` — checks for shared input normalization, command aliases, typo suggestions, and puzzle answers.
+- `game-tests.html` — browser-run checks for input matching, Gate A, road physics, checkpoints, and save/reset behavior.
 
 ## Resume game
 
-Click any of the four stations—Education, Skills, Projects, or Activities—to move the robot along the shortest route. Each station has a small activity based on Huseyn's actual resume details. The game can be completed with buttons; typing is optional. The square coder-mode toggle opens a small terminal at the bottom of the screen. It is open by default on desktop and closed by default on phones.
+The current build is Phase 2 of the side-scrolling game. Arrow keys or A/D walk, Space jumps, S/Down crouches or drops through one-way platforms, and E interacts. The world now includes checkpoint flags, non-lethal saw hazards, two moving platforms, a crate-and-plate shutter, a timed bridge, and the first working lab gate. Gate A teaches the difference between features and a label with a fixed house-price example. Its attempts, hint level, answer reveal, and learned lesson are saved; collected lessons appear in the Lab notebook from the pause menu. Touch buttons mirror the movement controls.
 
-Optional commands include `help`, `go` / `open` / `goto`, `hint`, `map`, `stats`, and `restart`. The `ls`, `ls -a`, `inspect`, `cipher`, and `key` commands provide extra resume details; `whoami` and `sudo hire me` are small easter eggs. A second `restart` confirms a reset. Answers and commands share one normalizer: both ignore case, extra spaces, and punctuation; longer puzzle answers also allow one typo, and a near-miss station name offers a correction. Hints have three levels and cost 0 points. Progress is stored in this browser under `site1101-huseyn-resume-terminal-v1`. Finding all four stamps unlocks a printable summary and a downloadable text version. A **Skip game, read plain resume** link is available without playing.
+Progress is stored locally in the browser and the current save format upgrades earlier Phase 1 saves. New game resets the run. The later gates, resume zones, final resume screen, and optional code box are still planned phases, not part of this build.
 
-Open `answer-tests.html` and `game-tests.html` over Live Server to run the production answer and input checks.
+Open `game-tests.html` over Live Server for the input, Gate A, checkpoint, hazard, road-puzzle, save, and reset checks. Open `answer-tests.html` to run the earlier terminal-game answer matcher checks.
 
 ## File structure
 
@@ -35,6 +36,7 @@ Open `answer-tests.html` and `game-tests.html` over Live Server to run the produ
 ├── about.html
 ├── projects.html
 ├── resume-game.html
+├── resume-terminal.html
 ├── answer-tests.html
 ├── game-tests.html
 ├── .gitignore
@@ -47,6 +49,7 @@ Open `answer-tests.html` and `game-tests.html` over Live Server to run the produ
 │       ├── about.css
 │       ├── projects.css
 │       ├── resume-game.css
+│       ├── game.css
 │       └── answer-tests.css
 ├── js/
 │   ├── main.js
@@ -54,12 +57,23 @@ Open `answer-tests.html` and `game-tests.html` over Live Server to run the produ
 │   └── game/
 │       ├── answers.js
 │       ├── answer-tests.js
+│       ├── character.js
 │       ├── commands.js
 │       ├── data.js
 │       ├── engine.js
 │       ├── game-tests.js
+│       ├── hud.js
 │       ├── input.js
-│       └── puzzles.js
+│       ├── gates.js
+│       ├── loop.js
+│       ├── main.js
+│       ├── physics.js
+│       ├── road-games.js
+│       ├── state.js
+│       ├── storage.js
+│       ├── world.js
+│       └── puzzles/
+│           └── gate-a.js
 ├── assets/
 │   ├── img/
 │   ├── docs/

@@ -22,6 +22,7 @@ export function drawCharacter(
   const moving = Math.abs(player.velocityX) > 0;
   const jumping = !player.grounded;
   const running = Math.abs(player.velocityX) > 280;
+  const crouchFrame = moving ? frame : Math.floor(timeMs / 320) % 4;
   const squash = !reducedMotion && player.landMs > 0 ? 1 + player.landMs / 300 : 1;
   const blink = Math.floor(timeMs / 2400) % 5 === 0 && timeMs % 2400 < 110;
 
@@ -36,16 +37,16 @@ export function drawCharacter(
     context.scale(1, squash);
     context.translate(0, -24);
   }
-  context.scale(2, 2);
+  context.scale(2, player.crouched ? 1 : 2);
 
-  const step = moving ? frame : 0;
+  const step = player.crouched ? crouchFrame : moving ? frame : 0;
   const legSwing = [0, 1, 0, -1][step];
   const armSwing = [0, -1, 0, 1][step];
   const armUp = player.pose === "celebrate" || player.pose === "carry";
 
-  box(context, 0, 12, 4, 8, palette.accent, palette.ink);
-  box(context, 5, 10, 7, 9, palette.ink);
-  box(context, 2, 1, 12, 9, palette.paper, palette.ink);
+  box(context, 0, player.crouched ? 10 : 12, 4, player.crouched ? 8 : 8, palette.accent, palette.ink);
+  box(context, 5, player.crouched ? 9 : 10, 7, 9, palette.ink);
+  box(context, 2, player.crouched ? 1 : 1, 12, 9, palette.paper, palette.ink);
 
   if (blink) {
     box(context, 5, 5, 2, 1, palette.ink);
@@ -55,7 +56,10 @@ export function drawCharacter(
     box(context, 10, 4, 2, 2, palette.ink);
   }
 
-  if (jumping || armUp) {
+  if (player.crouched) {
+    box(context, 2, 12, 3, 4, palette.ink);
+    box(context, 12, 12, 3, 4, palette.ink);
+  } else if (jumping || armUp) {
     box(context, 2, 9, 3, 5, palette.ink);
     box(context, 12, 9, 3, 5, palette.ink);
   } else {
@@ -63,7 +67,10 @@ export function drawCharacter(
     box(context, 12 - armSwing, 12, 3, 6, palette.ink);
   }
 
-  if (jumping) {
+  if (player.crouched) {
+    box(context, 4 + legSwing, 18, 5, 3, palette.ink);
+    box(context, 9 - legSwing, 18, 5, 3, palette.ink);
+  } else if (jumping) {
     box(context, 5, 19, 3, 4, palette.ink);
     box(context, 9, 18, 3, 4, palette.ink);
   } else {

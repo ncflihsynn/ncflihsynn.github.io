@@ -8,7 +8,8 @@ export const GAME_STATES = Object.freeze([
   "resumeScreen",
 ]);
 
-const STAMPS = ["education", "skills", "projects", "activities"];
+export const STAMPS = ["education", "skills", "projects", "activities"];
+const GATE_IDS = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
 const HINT_KEYS = [
   "education",
   "skills",
@@ -53,9 +54,30 @@ function createZoneState() {
   };
 }
 
+function createGateState() {
+  return Object.fromEntries(GATE_IDS.map((id) => [id, {
+    attempts: 0,
+    hintLevel: 0,
+    opened: false,
+    answerShown: false,
+    label: null,
+    features: [],
+    completed: false,
+  }]));
+}
+
+function createRoadState() {
+  return {
+    duckCorridor: { solved: false, checkpointX: 0 },
+    movingPlatforms: { solved: false, checkpointX: 0 },
+    cratePlate: { solved: false, crateX: 0, carried: false, platePressed: false },
+    timedBridge: { solved: false, timerMs: 0, checkpointX: 0 },
+  };
+}
+
 export function createInitialRun({ easyMode = false } = {}) {
   return {
-    version: 2,
+    version: 3,
     screen: "title",
     resumeFrom: null,
     interaction: null,
@@ -74,12 +96,21 @@ export function createInitialRun({ easyMode = false } = {}) {
       frame: 0,
       distanceWalked: 0,
       targetX: null,
+      crouched: false,
+      dropThroughMs: 0,
     },
     cameraX: 0,
+    checkpointX: 0,
+    respawns: 0,
+    hazardCooldownMs: 0,
     stamps: Object.fromEntries(STAMPS.map((stamp) => [stamp, false])),
     carriedItem: null,
     zones: createZoneState(),
+    gates: createGateState(),
+    roadGames: createRoadState(),
+    notebook: [],
     elapsedMs: 0,
+    hintsUsed: 0,
     hints: Object.fromEntries(HINT_KEYS.map((hint) => [hint, 0])),
     moves: 0,
   };
@@ -98,9 +129,10 @@ function hasBooleans(values) {
 }
 
 export function isValidRun(run) {
-  if (!isRecord(run) || run.version !== 2 || !GAME_STATES.includes(run.screen)) return false;
+  if (!isRecord(run) || ![2, 3].includes(run.version) || !GAME_STATES.includes(run.screen)) return false;
   if (typeof run.easyMode !== "boolean" || typeof run.completed !== "boolean") return false;
-  if (run.interaction !== null && !STAMPS.includes(run.interaction)) return false;
+  if (run.interaction !== null &&
+      ![...STAMPS, "gate-a", "notebook"].includes(run.interaction)) return false;
   if (!isRecord(run.player) || !isRecord(run.stamps) || !isRecord(run.zones) || !isRecord(run.hints)) {
     return false;
   }
@@ -114,6 +146,15 @@ export function isValidRun(run) {
   )) return false;
   if (!Number.isFinite(player.frame) || player.frame < 0) return false;
   if (player.targetX !== null && (!Number.isFinite(player.targetX) || player.targetX < 0)) return false;
+  if (run.version >= 3 && (
+    typeof player.crouched !== "boolean" ||
+    !Number.isFinite(player.dropThroughMs) || player.dropThroughMs < 0 ||
+    !Number.isFinite(run.checkpointX) || run.checkpointX < 0 ||
+    !isNonNegativeInteger(run.respawns) ||
+    !Number.isFinite(run.hazardCooldownMs) || run.hazardCooldownMs < 0 ||
+    !isRecord(run.gates) || !isRecord(run.roadGames) || !Array.isArray(run.notebook) ||
+    !isNonNegativeInteger(run.hintsUsed)
+  )) return false;
 
   if (!STAMPS.every((stamp) => typeof run.stamps[stamp] === "boolean")) return false;
   if (run.carriedItem !== null && typeof run.carriedItem !== "string") return false;
@@ -153,7 +194,84 @@ export function isValidRun(run) {
     return false;
   }
 
+  if (run.version >= 3) {
+    for (const id of GATE_IDS) {
+      const gate = run.gates[id];
+      if (!isRecord(gate) || !isNonNegativeInteger(gate.attempts) ||
+          !isNonNegativeInteger(gate.hintLevel) || gate.hintLevel > 3 ||
+          typeof gate.opened !== "boolean" || typeof gate.answerShown !== "boolean" ||
+          typeof gate.completed !== "boolean" ||
+          (gate.label !== null && typeof gate.label !== "string") ||
+          !Array.isArray(gate.features) || !gate.features.every((feature) => typeof feature === "string")) {
+        return false;
+      }
+    }
+
+    const { duckCorridor, movingPlatforms, cratePlate, timedBridge } = run.roadGames;
+    if (!isRecord(duckCorridor) || typeof duckCorridor.solved !== "boolean" ||
+        !Number.isFinite(duckCorridor.checkpointX) ||
+        !isRecord(movingPlatforms) || typeof movingPlatforms.solved !== "boolean" ||
+        !Number.isFinite(movingPlatforms.checkpointX) ||
+        !isRecord(cratePlate) || typeof cratePlate.solved !== "boolean" ||
+        !Number.isFinite(cratePlate.crateX) || typeof cratePlate.carried !== "boolean" ||
+        typeof cratePlate.platePressed !== "boolean" ||
+        !isRecord(timedBridge) || typeof timedBridge.solved !== "boolean" ||
+        !Number.isFinite(timedBridge.timerMs) || timedBridge.timerMs < 0 ||
+        !Number.isFinite(timedBridge.checkpointX) ||
+        !run.notebook.every((entry) => isRecord(entry) &&
+          typeof entry.gateId === "string" &&
+          typeof entry.term === "string" &&
+          typeof entry.lesson === "string")) {
+      return false;
+    }
+  }
+
   return run.resumeFrom === null || ["playing", "interacting"].includes(run.resumeFrom);
+}
+
+export function upgradeRun(run) {
+  if (!isValidRun(run)) return null;
+  const upgraded = structuredClone(run);
+  if (upgraded.version < 3) {
+    const fresh = createInitialRun({ easyMode: upgraded.easyMode });
+    upgraded.version = 3;
+    upgraded.player.crouched = false;
+    upgraded.player.dropThroughMs = 0;
+    upgraded.checkpointX = 0;
+    upgraded.respawns = 0;
+    upgraded.hazardCooldownMs = 0;
+    upgraded.gates = fresh.gates;
+    upgraded.roadGames = fresh.roadGames;
+    upgraded.notebook = [];
+    upgraded.hintsUsed = 0;
+  }
+  return upgraded;
+}
+
+export function recordGateFailure(gate) {
+  gate.attempts += 1;
+  return {
+    attempts: gate.attempts,
+    feedback: gate.attempts >= 4 ? "clue" : gate.attempts >= 2 ? "nudge" : "try-again",
+    canReveal: gate.attempts >= 5,
+  };
+}
+
+export function advanceGateHint(gate) {
+  gate.hintLevel = Math.min(3, gate.hintLevel + 1);
+  return gate.hintLevel;
+}
+
+export function completeGate(run, gateId, { answerShown = false, term, lesson }) {
+  const gate = run.gates[gateId];
+  if (!gate) throw new RangeError(`Unknown gate: ${gateId}`);
+  gate.opened = true;
+  gate.completed = true;
+  gate.answerShown ||= answerShown;
+  if (!run.notebook.some((entry) => entry.gateId === gateId)) {
+    run.notebook.push({ gateId, term, lesson });
+  }
+  return gate;
 }
 
 export function transition(state, nextState) {

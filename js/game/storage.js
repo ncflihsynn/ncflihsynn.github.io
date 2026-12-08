@@ -1,9 +1,9 @@
 // Safely persist and restore versioned side-scroller progress.
 
-import { isValidRun } from "./state.js";
+import { isValidRun, upgradeRun } from "./state.js";
 
 export const SAVE_KEY = "resume-game-v2";
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 
 export function loadSavedRun() {
   let serialized;
@@ -17,14 +17,19 @@ export function loadSavedRun() {
 
   try {
     const saved = JSON.parse(serialized);
-    if (saved?.version !== SAVE_VERSION || !isValidRun(saved.run)) {
+    if (![2, SAVE_VERSION].includes(saved?.version) || !isValidRun(saved.run)) {
       window.localStorage.removeItem(SAVE_KEY);
       return null;
     }
 
-    saved.run.screen = "title";
-    saved.run.resumeFrom = null;
-    return saved.run;
+    const upgraded = upgradeRun(saved.run);
+    if (!upgraded) {
+      window.localStorage.removeItem(SAVE_KEY);
+      return null;
+    }
+    upgraded.screen = "title";
+    upgraded.resumeFrom = null;
+    return upgraded;
   } catch {
     try {
       window.localStorage.removeItem(SAVE_KEY);
