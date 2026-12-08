@@ -85,11 +85,6 @@
   box-shadow: var(--shadow-hard);
 }
 
-.home-portrait figcaption {
-  margin-top: 0.75rem;
-  text-align: right;
-}
-
 @keyframes headline-write {
   from {
     clip-path: inset(0 100% 0 0);
