@@ -1,4 +1,4 @@
-// Page entry point for navigation and the optional resume-terminal game.
+// Page entry point for navigation and the optional resume-game scripts.
 
 import "./nav.js";
 import { initializeResumeGame } from "./game/engine.js";

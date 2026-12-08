@@ -15,16 +15,17 @@ Serve the site over HTTP rather than opening the files with `file://`; the JavaS
 - `index.html` — profile and introduction.
 - `about.html` — education, skills, languages, volunteering, and interests.
 - `projects.html` — the breadboard logic-gates project, Hour of Code, and EV3 robotics.
-- `resume-game.html` — an interactive terminal adventure with a plain-resume alternative.
+- `resume-game.html` — a button-first resume game with an optional typing panel and plain-resume alternative.
 - `answer-tests.html` — a browser-run check of the resume game's accepted and rejected answer examples.
+- `game-tests.html` — checks for shared input normalization, command aliases, typo suggestions, and puzzle answers.
 
-## Resume terminal
+## Resume game
 
-The terminal has four resume directories: education, skills, projects, and activities. Explore with `help`, `ls`, `open`, and `inspect`; `ls -a` reveals optional personal notes. Each directory has a small puzzle based on Huseyn's personal and course details. Finding all four keys unlocks a printable summary and a downloadable text version.
+Click any of the four stations—Education, Skills, Projects, or Activities—to move the robot along the shortest route. Each station has a small activity based on Huseyn's actual resume details. The game can be completed with buttons; typing is optional. The square coder-mode toggle opens a small terminal at the bottom of the screen. It is open by default on desktop and closed by default on phones.
 
-Mouse and touch users can use the on-screen command and puzzle buttons. Typed answers ignore capitalization, extra spaces, punctuation, and a leading “the”; longer answers allow one typo. Three hint levels cost 0 points each. Progress is stored in this browser under `site1101-huseyn-resume-terminal-v1`. Use `reset` in the terminal to clear the saved game. A **Skip game, read plain resume** link is available without playing.
+Optional commands include `help`, `go` / `open` / `goto`, `hint`, `map`, `stats`, and `restart`. The `ls`, `ls -a`, `inspect`, `cipher`, and `key` commands provide extra resume details; `whoami` and `sudo hire me` are small easter eggs. A second `restart` confirms a reset. Answers and commands share one normalizer: both ignore case, extra spaces, and punctuation; longer puzzle answers also allow one typo, and a near-miss station name offers a correction. Hints have three levels and cost 0 points. Progress is stored in this browser under `site1101-huseyn-resume-terminal-v1`. Finding all four stamps unlocks a printable summary and a downloadable text version. A **Skip game, read plain resume** link is available without playing.
 
-Open `answer-tests.html` over Live Server to run the 74 accepted and rejected answer examples against the production matcher.
+Open `answer-tests.html` and `game-tests.html` over Live Server to run the production answer and input checks.
 
 ## File structure
 
@@ -35,6 +36,7 @@ Open `answer-tests.html` over Live Server to run the 74 accepted and rejected an
 ├── projects.html
 ├── resume-game.html
 ├── answer-tests.html
+├── game-tests.html
 ├── .gitignore
 ├── css/
 │   ├── base.css
@@ -55,6 +57,8 @@ Open `answer-tests.html` over Live Server to run the 74 accepted and rejected an
 │       ├── commands.js
 │       ├── data.js
 │       ├── engine.js
+│       ├── game-tests.js
+│       ├── input.js
 │       └── puzzles.js
 ├── assets/
 │   ├── img/
