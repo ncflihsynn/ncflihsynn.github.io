@@ -40,6 +40,63 @@ export const RESUME_DATA = {
   github: "https://github.com/ncflihsynn",
 };
 
+export const PUZZLE_ANSWERS = {
+  education: [
+    "bsit",
+    "it",
+    "i.t.",
+    "information technology",
+    "bs it",
+    "bachelor of science in information technology",
+    "bsit at ada",
+    "it at ada",
+    "bsit ada university",
+  ],
+  skills: [
+    "c++",
+    "cpp",
+    "python",
+    "java",
+    "haskell",
+    "html",
+    "css",
+    "javascript",
+    "js",
+    "java script",
+    "photoshop",
+    "adobe photoshop",
+    "illustrator",
+    "adobe illustrator",
+    "sketch",
+    "figma",
+    "azerbaijani",
+    "turkish",
+    "english",
+    "russian",
+    "spanish",
+    "french",
+  ],
+  projects: [
+    "forward left forward right forward forward left forward",
+    "f l f r f f l f",
+    "forward, left, forward, right, forward, forward, left, forward",
+  ],
+  activities: [
+    "4",
+    "line 4",
+    "line four",
+    "line number 4",
+    "line number four",
+    "fourth line",
+    "4th line",
+    "line 4 ends the activity",
+    "fix line 4",
+    "number four",
+  ],
+};
+
+export const QUICK_SKILL_ANSWERS = ["C++", "Python", "JavaScript", "Photoshop"];
+
 export const DIRECTORIES = {
   education: {
     label: "Education",

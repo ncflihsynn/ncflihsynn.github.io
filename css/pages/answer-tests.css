@@ -1,0 +1,41 @@
+.answer-test-summary {
+  margin-block: var(--space-3);
+  padding: 0.75rem;
+  border: 2px solid var(--ink);
+  font-family: var(--mono);
+}
+
+.answer-test-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 2px solid var(--ink);
+}
+
+.answer-test-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.answer-test-table th,
+.answer-test-table td {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.answer-test-table th {
+  background: var(--paper-dark);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+}
+
+.test-pass {
+  color: #15552b;
+  font-weight: 700;
+}
+
+.test-fail {
+  color: #8d1b14;
+  font-weight: 700;
+}

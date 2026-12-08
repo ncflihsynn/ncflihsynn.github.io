@@ -16,12 +16,15 @@ Serve the site over HTTP rather than opening the files with `file://`; the JavaS
 - `about.html` — education, skills, languages, volunteering, and interests.
 - `projects.html` — the breadboard logic-gates project, Hour of Code, and EV3 robotics.
 - `resume-game.html` — an interactive terminal adventure with a plain-resume alternative.
+- `answer-tests.html` — a browser-run check of the resume game's accepted and rejected answer examples.
 
 ## Resume terminal
 
 The terminal has four resume directories: education, skills, projects, and activities. Explore with `help`, `ls`, `open`, and `inspect`; `ls -a` reveals optional personal notes. Each directory has a small puzzle based on Huseyn's personal and course details. Finding all four keys unlocks a printable summary and a downloadable text version.
 
-Mouse and touch users can use the on-screen command and puzzle buttons. The timer is optional and starts off; hints do not reduce the score. Progress is stored in this browser under `site1101-huseyn-resume-terminal-v1`. Use `reset` in the terminal to clear the saved game. A **Skip game, read plain resume** link is available without playing.
+Mouse and touch users can use the on-screen command and puzzle buttons. Typed answers ignore capitalization, extra spaces, punctuation, and a leading “the”; longer answers allow one typo. Three hint levels cost 0 points each. Progress is stored in this browser under `site1101-huseyn-resume-terminal-v1`. Use `reset` in the terminal to clear the saved game. A **Skip game, read plain resume** link is available without playing.
+
+Open `answer-tests.html` over Live Server to run the 74 accepted and rejected answer examples against the production matcher.
 
 ## File structure
 
@@ -31,16 +34,24 @@ Mouse and touch users can use the on-screen command and puzzle buttons. The time
 ├── about.html
 ├── projects.html
 ├── resume-game.html
+├── answer-tests.html
 ├── .gitignore
 ├── css/
 │   ├── base.css
 │   ├── layout.css
 │   ├── components.css
 │   └── pages/
+│       ├── home.css
+│       ├── about.css
+│       ├── projects.css
+│       ├── resume-game.css
+│       └── answer-tests.css
 ├── js/
 │   ├── main.js
 │   ├── nav.js
 │   └── game/
+│       ├── answers.js
+│       ├── answer-tests.js
 │       ├── commands.js
 │       ├── data.js
 │       ├── engine.js
