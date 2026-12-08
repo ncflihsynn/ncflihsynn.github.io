@@ -39,7 +39,7 @@ export function getRoadLayout(viewportWidth) {
     id: `duck-${index}`,
     startX: x(ROAD_MARKS.duckStart + index * 0.15),
     endX: x(ROAD_MARKS.duckStart + index * 0.15 + 0.08),
-    yOffset: 42,
+    yOffset: 52,
     radius: 15,
     phase: index * 1.15,
     height: "head",
@@ -158,15 +158,18 @@ export function interactWithRoadObject(run, road) {
 }
 
 export function collideWithSaw(run, road, floorY, elapsedMs, cooldownMs = 0) {
-  if (cooldownMs > 0 || run.player.crouched) return false;
+  if (cooldownMs > 0) return false;
   const player = run.player;
-  const height = 48;
-  const centerY = player.y + height / 2;
+  const crouchAmount = Number.isFinite(player.crouchAmount)
+    ? Math.max(0, Math.min(1, player.crouchAmount))
+    : Number(player.crouched);
+  const height = 48 - (48 - 29) * crouchAmount;
   for (const saw of road.duckCorridor.saws) {
     const sawX = sawPosition(saw, elapsedMs);
     const sawY = floorY - saw.yOffset;
     if (Math.abs(player.x + 16 - sawX) < saw.radius + 16 &&
-        Math.abs(centerY - sawY) < saw.radius + height / 2) {
+        player.y < sawY + saw.radius &&
+        player.y + height > sawY - saw.radius) {
       const direction = player.facing || 1;
       player.x = Math.max(0, player.x - direction * 144);
       player.velocityX = 0;

@@ -8,7 +8,13 @@ import {
   createInitialRun,
   recordGateFailure,
 } from "./state.js";
-import { requestGateAHint, revealGateA } from "./gates.js";
+import {
+  requestGateAHint,
+  revealGateA,
+  setGateAColumn,
+  submitGateA,
+} from "./gates.js";
+import { drawCharacter, getCharacterPose } from "./character.js";
 import { checkGateA, GATE_A_FEATURES, GATE_A_LABEL } from "./puzzles/gate-a.js";
 import {
   collideWithSaw,
@@ -16,7 +22,15 @@ import {
   interactWithRoadObject,
   updateRoadProgress,
 } from "./road-games.js";
-import { PLAYER_HEIGHT, updatePhysics } from "./physics.js";
+import {
+  canStand,
+  CROUCH_HEIGHT,
+  getGateBarriers,
+  getPlayerHeight,
+  PLAYER_HEIGHT,
+  PLAYER_WIDTH,
+  updatePhysics,
+} from "./physics.js";
 import { clearSavedRun, loadSavedRun, SAVE_KEY, saveRun } from "./storage.js";
 
 const normalizationCases = [
@@ -103,6 +117,26 @@ const rejectedCases = [
   ["activities", "line six"],
   ["activities", "wait for computers"],
 ];
+
+function moveThroughGate(run, road, gate, floorY) {
+  run.player.x = gate.x - PLAYER_WIDTH - 1;
+  run.player.y = floorY - PLAYER_HEIGHT;
+  run.player.grounded = true;
+  run.player.crouched = false;
+  run.player.crouchAmount = 0;
+  for (let frame = 0; frame < 25; frame += 1) {
+    updatePhysics(
+      run,
+      { left: false, right: true, run: false },
+      1 / 60,
+      floorY,
+      640,
+      false,
+      road,
+    );
+  }
+  return run.player.x > gate.x + 16;
+}
 
 const checks = [
   ...normalizationCases.map(([name, input, expected]) => ({
@@ -290,24 +324,250 @@ const checks = [
     })(),
   },
   {
+    group: "Gate doors",
+    name: "locked gate blocks walking and jumping with a full-height collider",
+    input: "push and jump into Gate A",
+    expected: "blocked at the door with a lock notice",
+    actual: (() => {
+      const run = createInitialRun();
+      const road = getRoadLayout(640);
+      const floor = 200;
+      const gate = road.gates.find(({ id }) => id === "a");
+      const barrier = getGateBarriers(run, road, floor)[0];
+      run.player.x = gate.x - PLAYER_WIDTH - 1;
+      run.player.y = floor - PLAYER_HEIGHT;
+      run.player.grounded = true;
+      for (let frame = 0; frame < 60; frame += 1) {
+        updatePhysics(
+          run,
+          { left: false, right: true, jumpPressed: frame === 0, jumpHeld: true, run: false },
+          1 / 60,
+          floor,
+          640,
+          false,
+          road,
+        );
+      }
+      return barrier.y === 0 && barrier.height === floor &&
+        run.player.x <= gate.x - PLAYER_WIDTH - 1 && run.gateNotice.kind === "locked"
+        ? "blocked at the door with a lock notice"
+        : "door crossed";
+    })(),
+    passed: (() => {
+      const run = createInitialRun();
+      const road = getRoadLayout(640);
+      const floor = 200;
+      const gate = road.gates.find(({ id }) => id === "a");
+      const barrier = getGateBarriers(run, road, floor)[0];
+      run.player.x = gate.x - PLAYER_WIDTH - 1;
+      run.player.y = floor - PLAYER_HEIGHT;
+      run.player.grounded = true;
+      for (let frame = 0; frame < 60; frame += 1) {
+        updatePhysics(
+          run,
+          { left: false, right: true, jumpPressed: frame === 0, jumpHeld: true, run: false },
+          1 / 60,
+          floor,
+          640,
+          false,
+          road,
+        );
+      }
+      return barrier?.y === 0 && barrier.height === floor &&
+        run.player.x <= gate.x - PLAYER_WIDTH - 1 && run.gateNotice.kind === "locked";
+    })(),
+  },
+  {
+    group: "Gate doors",
+    name: "solving removes the collider before the open animation ends",
+    input: "solve Gate A and walk through",
+    expected: "open animation and clear crossing",
+    actual: (() => {
+      const run = createInitialRun();
+      const road = getRoadLayout(640);
+      const gate = road.gates.find(({ id }) => id === "a");
+      setGateAColumn(run, "price", "label");
+      for (const column of GATE_A_FEATURES) setGateAColumn(run, column, "feature");
+      submitGateA(run);
+      return run.gates.a.openAnimationMs === 400 &&
+        getGateBarriers(run, road, 200).length === 0 &&
+        moveThroughGate(run, road, gate, 200)
+        ? "open animation and clear crossing"
+        : "still blocked";
+    })(),
+    passed: (() => {
+      const run = createInitialRun();
+      const road = getRoadLayout(640);
+      const gate = road.gates.find(({ id }) => id === "a");
+      setGateAColumn(run, "price", "label");
+      for (const column of GATE_A_FEATURES) setGateAColumn(run, column, "feature");
+      const result = submitGateA(run);
+      return result.passed && run.gates.a.openAnimationMs === 400 &&
+        getGateBarriers(run, road, 200).length === 0 &&
+        moveThroughGate(run, road, gate, 200);
+    })(),
+  },
+  {
+    group: "Gate doors",
+    name: "revealing removes the collider before the open animation ends",
+    input: "show Gate A answer and walk through",
+    expected: "revealed, marked, and clear crossing",
+    actual: (() => {
+      const run = createInitialRun();
+      const road = getRoadLayout(640);
+      const gate = road.gates.find(({ id }) => id === "a");
+      for (let count = 0; count < 5; count += 1) recordGateFailure(run.gates.a);
+      revealGateA(run);
+      return run.gates.a.answerShown && getGateBarriers(run, road, 200).length === 0 &&
+        moveThroughGate(run, road, gate, 200)
+        ? "revealed, marked, and clear crossing"
+        : "still blocked";
+    })(),
+    passed: (() => {
+      const run = createInitialRun();
+      const road = getRoadLayout(640);
+      const gate = road.gates.find(({ id }) => id === "a");
+      for (let count = 0; count < 5; count += 1) recordGateFailure(run.gates.a);
+      revealGateA(run);
+      return run.gates.a.answerShown && getGateBarriers(run, road, 200).length === 0 &&
+        moveThroughGate(run, road, gate, 200);
+    })(),
+  },
+  {
+    group: "Gate doors",
+    name: "reloading an opened gate keeps its collider removed",
+    input: "save, reload, and continue",
+    expected: "Gate A remains open and walkable",
+    actual: (() => {
+      const run = createInitialRun();
+      const road = getRoadLayout(640);
+      for (let count = 0; count < 5; count += 1) recordGateFailure(run.gates.a);
+      revealGateA(run);
+      saveRun(run);
+      const loaded = loadSavedRun();
+      clearSavedRun();
+      return loaded?.gates.a.opened && getGateBarriers(loaded, road, 200).length === 0
+        ? "Gate A remains open and walkable"
+        : "gate relocked";
+    })(),
+    passed: (() => {
+      const run = createInitialRun();
+      const road = getRoadLayout(640);
+      for (let count = 0; count < 5; count += 1) recordGateFailure(run.gates.a);
+      revealGateA(run);
+      const saved = saveRun(run);
+      const loaded = loadSavedRun();
+      clearSavedRun();
+      return saved && loaded?.gates.a.opened &&
+        getGateBarriers(loaded, road, 200).length === 0;
+    })(),
+  },
+  {
     group: "Road physics",
     name: "crouch reduces the collision height",
     input: "hold Down",
-    expected: "height 24",
+    expected: `height ${CROUCH_HEIGHT}`,
     actual: (() => {
       const run = createInitialRun();
       run.screen = "playing";
       const floor = 200;
       run.player.y = floor - PLAYER_HEIGHT;
-      updatePhysics(run, { down: true, downPressed: true, left: false, right: false, run: false }, 1 / 60, floor, 640);
-      return run.player.crouched && Math.round(floor - run.player.y) === 24 ? "height 24" : "standing";
+      for (let frame = 0; frame < 5; frame += 1) {
+        updatePhysics(run, { down: true, downPressed: frame === 0, left: false, right: false, run: false }, 1 / 60, floor, 640);
+      }
+      return run.player.crouched && Math.round(getPlayerHeight(run.player)) === CROUCH_HEIGHT
+        ? `height ${CROUCH_HEIGHT}`
+        : "standing";
     })(),
     passed: (() => {
       const run = createInitialRun();
       const floor = 200;
       run.player.y = floor - PLAYER_HEIGHT;
-      updatePhysics(run, { down: true, downPressed: true, left: false, right: false, run: false }, 1 / 60, floor, 640);
-      return run.player.crouched && Math.round(floor - run.player.y) === 24;
+      for (let frame = 0; frame < 5; frame += 1) {
+        updatePhysics(run, { down: true, downPressed: frame === 0, left: false, right: false, run: false }, 1 / 60, floor, 640);
+      }
+      return run.player.crouched && Math.round(getPlayerHeight(run.player)) === CROUCH_HEIGHT &&
+        Math.round(floor - run.player.y) === CROUCH_HEIGHT;
+    })(),
+  },
+  {
+    group: "Crouch fixes",
+    name: "crouching keeps the standing sprite scale",
+    input: "draw standing and crouched frames",
+    expected: "same canvas scale calls",
+    actual: (() => {
+      const scales = (player) => {
+        const context = {
+          calls: [],
+          save() {},
+          restore() {},
+          translate() {},
+          scale(...values) { this.calls.push(values); },
+          fillRect() {},
+          strokeRect() {},
+        };
+        drawCharacter(context, player, 0, {
+          paper: "#fff",
+          ink: "#000",
+          accent: "#ff0",
+        }, 500);
+        return JSON.stringify(context.calls);
+      };
+      const standing = { x: 0, y: 0, facing: 1, grounded: true, crouched: false, crouchAmount: 0, stepDownMs: 0, velocityX: 0, frame: 0 };
+      const crouching = { ...standing, crouched: true, crouchAmount: 1, velocityX: 110 };
+      return scales(standing) === scales(crouching) ? "same canvas scale calls" : "sprite scaled";
+    })(),
+    passed: (() => {
+      const scales = (player) => {
+        const context = {
+          calls: [],
+          save() {},
+          restore() {},
+          translate() {},
+          scale(...values) { this.calls.push(values); },
+          fillRect() {},
+          strokeRect() {},
+        };
+        drawCharacter(context, player, 0, {
+          paper: "#fff",
+          ink: "#000",
+          accent: "#ff0",
+        }, 500);
+        return JSON.stringify(context.calls);
+      };
+      const standing = { x: 0, y: 0, facing: 1, grounded: true, crouched: false, crouchAmount: 0, stepDownMs: 0, velocityX: 0, frame: 0 };
+      const crouching = { ...standing, crouched: true, crouchAmount: 1, velocityX: 110 };
+      return getCharacterPose(crouching, 500).startsWith("crouch-walk") &&
+        scales(standing) === scales(crouching);
+    })(),
+  },
+  {
+    group: "Crouch fixes",
+    name: "standing is blocked until a low ceiling clears",
+    input: "release Down under a ceiling",
+    expected: "stay crouched with tick",
+    actual: (() => {
+      const run = createInitialRun();
+      const floor = 200;
+      run.player.crouchAmount = 1;
+      run.player.crouched = true;
+      run.player.y = floor - CROUCH_HEIGHT;
+      const ceiling = { x: run.player.x - 4, y: floor - 50, width: 48, height: 18 };
+      updatePhysics(run, { down: false, left: false, right: false, run: false }, 1 / 60, floor, 640, false, null, [ceiling]);
+      return run.player.crouchAmount === 1 && run.player.standBlocked
+        ? "stay crouched with tick"
+        : "stood up";
+    })(),
+    passed: (() => {
+      const run = createInitialRun();
+      const floor = 200;
+      run.player.crouchAmount = 1;
+      run.player.crouched = true;
+      run.player.y = floor - CROUCH_HEIGHT;
+      const ceiling = { x: run.player.x - 4, y: floor - 50, width: 48, height: 18 };
+      return !canStand(run.player, floor, [ceiling]) &&
+        (updatePhysics(run, { down: false, left: false, right: false, run: false }, 1 / 60, floor, 640, false, null, [ceiling]),
+        run.player.crouchAmount === 1 && run.player.standBlocked);
     })(),
   },
   {
@@ -350,16 +610,18 @@ const checks = [
       const run = createInitialRun();
       const road = getRoadLayout(640);
       run.player.x = road.duckCorridor.saws[0].startX - 16;
-      run.player.y = 176;
+      run.player.y = 200 - CROUCH_HEIGHT;
       run.player.crouched = true;
+      run.player.crouchAmount = 1;
       return collideWithSaw(run, road, 200, 0) ? "hit" : "no hit";
     })(),
     passed: (() => {
       const run = createInitialRun();
       const road = getRoadLayout(640);
       run.player.x = road.duckCorridor.saws[0].startX - 16;
-      run.player.y = 176;
+      run.player.y = 200 - CROUCH_HEIGHT;
       run.player.crouched = true;
+      run.player.crouchAmount = 1;
       return !collideWithSaw(run, road, 200, 0);
     })(),
   },
@@ -376,7 +638,9 @@ const checks = [
       run.player.y = 200 - platform.yOffset - PLAYER_HEIGHT;
       run.player.grounded = true;
       updatePhysics(run, { down: true, downPressed: true, left: false, right: false, run: false }, 1 / 60, 200, 640, false, road);
-      return run.player.dropThroughMs > 0 && !run.player.grounded && run.player.y > 200 - platform.yOffset - PLAYER_HEIGHT
+      return run.player.dropThroughMs > 0 && !run.player.grounded &&
+        run.player.stepDownMs > 0 && getCharacterPose(run.player) === "step-down" &&
+        run.player.y > 200 - platform.yOffset - PLAYER_HEIGHT
         ? "falling below platform"
         : "still supported";
     })(),
@@ -389,6 +653,7 @@ const checks = [
       run.player.grounded = true;
       updatePhysics(run, { down: true, downPressed: true, left: false, right: false, run: false }, 1 / 60, 200, 640, false, road);
       return run.player.dropThroughMs > 0 && !run.player.grounded &&
+        run.player.stepDownMs > 0 && getCharacterPose(run.player) === "step-down" &&
         run.player.y > 200 - platform.yOffset - PLAYER_HEIGHT;
     })(),
   },
@@ -569,7 +834,7 @@ const checks = [
     group: "Save and reset",
     name: "Phase 1 local save upgrades to the Phase 2 schema",
     input: "old version 2 save",
-    expected: "version 3 with fresh gate state",
+    expected: "version 4 with fresh gate state",
     actual: (() => {
       const run = createInitialRun();
       run.version = 2;
@@ -585,8 +850,8 @@ const checks = [
       localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 2, run }));
       const upgraded = loadSavedRun();
       clearSavedRun();
-      return upgraded?.version === 3 && upgraded.gates.a.attempts === 0
-        ? "version 3 with fresh gate state"
+      return upgraded?.version === 4 && upgraded.gates.a.attempts === 0
+        ? "version 4 with fresh gate state"
         : "upgrade failed";
     })(),
     passed: (() => {
@@ -604,8 +869,56 @@ const checks = [
       localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 2, run }));
       const upgraded = loadSavedRun();
       clearSavedRun();
-      return upgraded?.version === 3 && upgraded.gates.a.attempts === 0 &&
-        upgraded.notebook.length === 0 && !upgraded.player.crouched;
+      return upgraded?.version === 4 && upgraded.gates.a.attempts === 0 &&
+        upgraded.notebook.length === 0 && !upgraded.player.crouched &&
+        upgraded.player.crouchAmount === 0;
+    })(),
+  },
+  {
+    group: "Save and reset",
+    name: "Phase 2 version 3 save migrates without relocking Gate A",
+    input: "opened Gate A in a version 3 save",
+    expected: "version 4 and Gate A still open",
+    actual: (() => {
+      const run = createInitialRun();
+      run.version = 3;
+      run.gates.a.opened = true;
+      run.gates.a.completed = true;
+      for (const gate of Object.values(run.gates)) {
+        delete gate.seen;
+        delete gate.openAnimationMs;
+      }
+      delete run.player.crouchAmount;
+      delete run.player.standBlocked;
+      delete run.player.stepDownMs;
+      delete run.gateNotice;
+      delete run.gateHint;
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 3, run }));
+      const upgraded = loadSavedRun();
+      clearSavedRun();
+      return upgraded?.version === 4 && upgraded.gates.a.opened
+        ? "version 4 and Gate A still open"
+        : "gate relocked";
+    })(),
+    passed: (() => {
+      const run = createInitialRun();
+      run.version = 3;
+      run.gates.a.opened = true;
+      run.gates.a.completed = true;
+      for (const gate of Object.values(run.gates)) {
+        delete gate.seen;
+        delete gate.openAnimationMs;
+      }
+      delete run.player.crouchAmount;
+      delete run.player.standBlocked;
+      delete run.player.stepDownMs;
+      delete run.gateNotice;
+      delete run.gateHint;
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 3, run }));
+      const upgraded = loadSavedRun();
+      clearSavedRun();
+      return upgraded?.version === 4 && upgraded.gates.a.opened &&
+        getGateBarriers(upgraded, getRoadLayout(640), 200).length === 0;
     })(),
   },
 ];
@@ -639,12 +952,20 @@ for (const check of checks) {
 
 const acceptedCount = acceptedCases.length;
 const rejectedCount = rejectedCases.length;
-const phaseGroups = ["Gate A", "Gate attempts", "Road physics", "Road games", "Save and reset"];
+const phaseGroups = [
+  "Gate A",
+  "Gate attempts",
+  "Gate doors",
+  "Crouch fixes",
+  "Road physics",
+  "Road games",
+  "Save and reset",
+];
 const phaseSummary = phaseGroups.map((group) => {
   const groupChecks = checks.filter((check) => check.group === group);
   const groupPassed = groupChecks.filter((check) => check.passed).length;
   return `${group}: ${groupPassed}/${groupChecks.length}`;
 }).join("; ");
-summary.textContent = `${passed} of ${checks.length} checks passed (${acceptedCount} accepted answers, ${rejectedCount} rejected answers). Phase 2 groups: ${phaseSummary}.`;
+summary.textContent = `${passed} of ${checks.length} checks passed (${acceptedCount} accepted answers, ${rejectedCount} rejected answers). Phase 2 and repair groups: ${phaseSummary}.`;
 summary.classList.toggle("test-fail", passed !== checks.length);
 summary.classList.toggle("test-pass", passed === checks.length);

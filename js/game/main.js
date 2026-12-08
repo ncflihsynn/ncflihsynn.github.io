@@ -27,6 +27,7 @@ import {
   updateRoadProgress,
 } from "./road-games.js";
 import {
+  ACTIVE_GATES,
   continueGame,
   createInitialRun,
   startNewGame as createNewGame,
@@ -188,7 +189,8 @@ function initializeSideScroller(root) {
     const paused = state.screen === "paused";
     titleScreen.hidden = state.screen !== "title";
     pauseScreen.hidden = !paused;
-    gateOverlay.hidden = !(state.screen === "interacting" && state.interaction === "gate-a");
+    gateOverlay.hidden = !(state.screen === "interacting" &&
+      state.interaction?.startsWith("gate-"));
     newGameButton.disabled = state.screen !== "title";
     easyToggle.disabled = state.screen !== "title";
     pauseButton.hidden = state.screen === "title" || state.screen === "resumeScreen";
@@ -352,8 +354,41 @@ function initializeSideScroller(root) {
     }
   }
 
+  function advanceGateEffects(deltaMs) {
+    for (const gate of Object.values(state.gates)) {
+      if (gate.opened) {
+        gate.openAnimationMs = reducedMotion.matches
+          ? 0
+          : Math.max(0, gate.openAnimationMs - deltaMs);
+      }
+    }
+
+    if (state.gateNotice.remainingMs > 0) {
+      state.gateNotice.remainingMs = Math.max(0, state.gateNotice.remainingMs - deltaMs);
+      if (state.gateNotice.remainingMs === 0) {
+        state.gateNotice.gateId = null;
+        state.gateNotice.kind = null;
+      }
+    }
+    if (state.gateHint.remainingMs > 0) {
+      state.gateHint.remainingMs = Math.max(0, state.gateHint.remainingMs - deltaMs);
+      if (state.gateHint.remainingMs === 0) state.gateHint.gateId = null;
+    }
+  }
+
+  function noteVisibleGates() {
+    for (const gate of roadLayout.gates) {
+      if (!ACTIVE_GATES.includes(gate.id) || state.gates[gate.id].seen) continue;
+      if (gate.x < state.cameraX - 24 || gate.x > state.cameraX + viewport.width + 24) continue;
+      state.gates[gate.id].seen = true;
+      state.gateHint = { gateId: gate.id, remainingMs: 2400 };
+      persistRun();
+    }
+  }
+
   function update(deltaSeconds) {
     currentTimeMs += deltaSeconds * 1000;
+    advanceGateEffects(deltaSeconds * 1000);
     const controls = input.consume();
 
     if (controls.pausePressed) {
@@ -375,7 +410,9 @@ function initializeSideScroller(root) {
 
     if (controls.interactPressed) {
       const playerCenter = state.player.x + PLAYER_WIDTH / 2;
-      const nearbyGate = roadLayout.gates.find((gate) => Math.abs(gate.x - playerCenter) < 70);
+      const nearbyGate = roadLayout.gates.find((gate) =>
+        ACTIVE_GATES.includes(gate.id) && Math.abs(gate.x - playerCenter) < 70,
+      );
       if (nearbyGate) openGate(nearbyGate);
       else {
         const roadMessage = interactWithRoadObject(state, roadLayout);
@@ -399,6 +436,7 @@ function initializeSideScroller(root) {
     state.elapsedMs += deltaSeconds * 1000;
     updateRoad(deltaSeconds * 1000);
     updateCamera(state, viewport.width, reducedMotion.matches);
+    noteVisibleGates();
     controlsLegend.classList.toggle("is-faded", state.player.distanceWalked >= 280);
 
     saveElapsedMs += deltaSeconds * 1000;
@@ -484,6 +522,7 @@ function initializeSideScroller(root) {
     gateOverlay.classList.add("is-revealing");
     renderGateA(root, state);
     persistRun();
+    updateStampTray(root, state);
     announce("Answer shown. Gate open.");
     window.setTimeout(() => gateOverlay.classList.remove("is-revealing"), 900);
   });

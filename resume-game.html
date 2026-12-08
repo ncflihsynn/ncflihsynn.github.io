@@ -26,11 +26,19 @@
       <section class="scroller-shell" data-side-scroller aria-label="Resume side-scrolling game">
         <h1 class="visually-hidden">Walk through my resume</h1>
         <div class="scroller-topbar">
-          <div class="stamp-tray" role="group" aria-label="Resume stamps">
-            <span class="stamp-slot" role="img" aria-label="Education stamp, not collected" data-stamp="education"></span>
-            <span class="stamp-slot" role="img" aria-label="Skills stamp, not collected" data-stamp="skills"></span>
-            <span class="stamp-slot" role="img" aria-label="Projects stamp, not collected" data-stamp="projects"></span>
-            <span class="stamp-slot" role="img" aria-label="Activities stamp, not collected" data-stamp="activities"></span>
+          <div class="progress-tray">
+            <div class="stamp-tray" role="group" aria-label="Resume stamps">
+              <span class="stamp-slot" role="img" aria-label="Education stamp, not collected" data-stamp="education"></span>
+              <span class="stamp-slot" role="img" aria-label="Skills stamp, not collected" data-stamp="skills"></span>
+              <span class="stamp-slot" role="img" aria-label="Projects stamp, not collected" data-stamp="projects"></span>
+              <span class="stamp-slot" role="img" aria-label="Activities stamp, not collected" data-stamp="activities"></span>
+            </div>
+            <div class="gate-counter" role="group" aria-label="Gate progress">
+              <span class="gate-counter-label" data-gate-count>0 / 1</span>
+              <span class="gate-counter-slots">
+                <span class="gate-slot" role="img" aria-label="Gate A, closed" data-gate-slot="a"></span>
+              </span>
+            </div>
           </div>
           <a class="plain-resume-link" href="about.html#resume-summary">Skip game, read plain resume</a>
           <button class="pause-button" type="button" data-pause-game aria-label="Pause game">Pause</button>

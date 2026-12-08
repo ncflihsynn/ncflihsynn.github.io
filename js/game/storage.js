@@ -3,7 +3,7 @@
 import { isValidRun, upgradeRun } from "./state.js";
 
 export const SAVE_KEY = "resume-game-v2";
-const SAVE_VERSION = 3;
+const SAVE_VERSION = 4;
 
 export function loadSavedRun() {
   let serialized;
@@ -17,7 +17,7 @@ export function loadSavedRun() {
 
   try {
     const saved = JSON.parse(serialized);
-    if (![2, SAVE_VERSION].includes(saved?.version) || !isValidRun(saved.run)) {
+    if (![2, 3, SAVE_VERSION].includes(saved?.version) || !isValidRun(saved.run)) {
       window.localStorage.removeItem(SAVE_KEY);
       return null;
     }

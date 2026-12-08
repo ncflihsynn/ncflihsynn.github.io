@@ -22,9 +22,9 @@ Serve the site over HTTP rather than opening the files with `file://`; the JavaS
 
 ## Resume game
 
-The current build is Phase 2 of the side-scrolling game. Arrow keys or A/D walk, Space jumps, S/Down crouches or drops through one-way platforms, and E interacts. The world now includes checkpoint flags, non-lethal saw hazards, two moving platforms, a crate-and-plate shutter, a timed bridge, and the first working lab gate. Gate A teaches the difference between features and a label with a fixed house-price example. Its attempts, hint level, answer reveal, and learned lesson are saved; collected lessons appear in the Lab notebook from the pause menu. Touch buttons mirror the movement controls.
+The current build is Phase 2 of the side-scrolling game. Arrow keys or A/D walk, Space jumps, S/Down crouches or drops through one-way platforms, and E interacts. Crouching uses separate pixel-art poses with a 29-pixel hitbox; it does not squash the sprite. A blocked stand-up attempt stays crouched and shows a yellow tick. The world includes checkpoint flags, non-lethal saw hazards, two moving platforms, a crate-and-plate shutter, a timed bridge, and the first working lab gate. Gate A teaches the difference between features and a label with a fixed house-price example. Its full-height door has a lock prompt while closed; solving or revealing it removes the collider immediately, while the door animates open. Its attempts, hint level, answer reveal, and learned lesson are saved; collected lessons appear in the Lab notebook from the pause menu. Touch buttons mirror the movement controls.
 
-Progress is stored locally in the browser and the current save format upgrades earlier Phase 1 saves. New game resets the run. The later gates, resume zones, final resume screen, and optional code box are still planned phases, not part of this build.
+Progress is stored locally in the browser. The current save format upgrades both Phase 1 saves and Phase 2 saves made before the crouch and gate repairs. New game resets the run. The later gates, resume zones, final resume screen, and optional code box are still planned phases, not part of this build.
 
 Open `game-tests.html` over Live Server for the input, Gate A, checkpoint, hazard, road-puzzle, save, and reset checks. Open `answer-tests.html` to run the earlier terminal-game answer matcher checks.
 

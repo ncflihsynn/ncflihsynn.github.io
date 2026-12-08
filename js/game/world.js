@@ -1,5 +1,7 @@
 // Draw the continuous blueprint world, zone props, tile floor, and camera.
 
+import { ACTIVE_GATES } from "./state.js";
+
 export const TILE_SIZE = 48;
 
 const ZONE_LAYOUT = [
@@ -270,20 +272,75 @@ function drawRoadObjects(
   }
 
   for (const gate of road.gates) {
+    if (!ACTIVE_GATES.includes(gate.id)) continue;
     if (gate.x < cameraX - 70 || gate.x > cameraX + viewport.width + 70) continue;
-    const open = state.gates[gate.id]?.opened === true;
-    context.fillStyle = palette.paperDark;
+    const gateState = state.gates[gate.id];
+    const open = gateState?.opened === true;
+    const opening = open
+      ? 1 - Math.max(0, gateState.openAnimationMs) / 400
+      : 0;
+    const doorX = gate.x - 20;
     context.strokeStyle = palette.ink;
     context.lineWidth = 4;
-    context.fillRect(gate.x - 18, floorY - 92, 36, 92);
-    context.strokeRect(gate.x - 18, floorY - 92, 36, 92);
-    context.fillStyle = open ? palette.accent : palette.ink;
-    context.fillRect(gate.x - 11, floorY - 79, 22, 18);
-    context.fillStyle = open ? palette.ink : palette.paper;
+    if (open) {
+      context.fillStyle = palette.accent;
+      context.fillRect(gate.x - 4, 0, 8, floorY);
+      context.strokeRect(doorX, 0, 40, floorY);
+    } else {
+      context.fillStyle = palette.paperDark;
+      context.fillRect(doorX, 0, 40, floorY);
+      context.strokeRect(doorX, 0, 40, floorY);
+    }
+
+    if (!open || opening < 1) {
+      const barYs = [floorY * 0.25, floorY * 0.5, floorY * 0.75];
+      context.fillStyle = palette.ink;
+      for (const barY of barYs) {
+        context.fillRect(gate.x - 16, barY - 4 - opening * (barY + 24), 32, 8);
+      }
+
+      const lockCenterY = floorY * 0.5 + opening * 64;
+      context.globalAlpha = 1 - opening;
+      context.strokeStyle = palette.ink;
+      context.lineWidth = 3;
+      context.strokeRect(gate.x - 7, lockCenterY - 17, 14, 14);
+      context.fillStyle = palette.ink;
+      context.fillRect(gate.x - 10, lockCenterY - 7, 20, 17);
+      context.fillStyle = palette.paper;
+      context.fillRect(gate.x - 2, lockCenterY - 1, 4, 6);
+      context.globalAlpha = 1;
+    }
+
+    context.fillStyle = palette.ink;
     context.font = `700 10px ${palette.mono}`;
     context.textAlign = "center";
-    context.fillText(`GATE ${gate.id.toUpperCase()}`, gate.x, floorY - 100);
+    context.textBaseline = "top";
+    context.fillText(`GATE ${gate.id.toUpperCase()}`, gate.x, 10);
     context.textAlign = "start";
+
+    if (state.gateHint?.gateId === gate.id && state.gateHint.remainingMs > 0) {
+      drawGateSidekick(context, gate.x + 26, floorY, palette);
+      context.strokeStyle = palette.ink;
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(gate.x + 22, floorY - 43);
+      context.lineTo(gate.x + 6, floorY - 56);
+      context.lineTo(gate.x + 14, floorY - 56);
+      context.moveTo(gate.x + 6, floorY - 56);
+      context.lineTo(gate.x + 8, floorY - 48);
+      context.stroke();
+    }
+
+    const playerDistance = Math.abs(state.player.x + 16 - gate.x);
+    const notice = state.gateNotice?.gateId === gate.id &&
+      state.gateNotice.remainingMs > 0;
+    if (!open && (notice || playerDistance <= TILE_SIZE * 2)) {
+      const message = notice ? "Locked. Press E." : "Solve it";
+      const pulse = reducedMotion
+        ? 1
+        : 0.86 + Math.sin(elapsedMs / 700) * 0.1;
+      drawGateBubble(context, gate.x, 62, message, notice, palette, pulse);
+    }
   }
 
   for (const saw of road.duckCorridor.saws) {
@@ -318,6 +375,48 @@ function drawRoadObjects(
     context.fill();
     context.stroke();
     context.restore();
+  }
+
+  function drawGateBubble(context, x, y, message, locked, palette, alpha) {
+    const width = locked ? 112 : 82;
+    const left = x - width / 2;
+    context.save();
+    context.globalAlpha = alpha;
+    context.fillStyle = palette.paper;
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 2;
+    context.fillRect(left, y, width, 27);
+    context.strokeRect(left, y, width, 27);
+    if (!locked) {
+      context.fillStyle = palette.accent;
+      context.fillRect(left + 4, y + 4, 18, 19);
+      context.strokeRect(left + 4, y + 4, 18, 19);
+      context.fillStyle = palette.ink;
+      context.font = `700 10px ${palette.mono}`;
+      context.textAlign = "center";
+      context.fillText("E", left + 13, y + 9);
+      context.textAlign = "left";
+    }
+    context.fillStyle = palette.ink;
+    context.font = `700 10px ${palette.mono}`;
+    context.textBaseline = "middle";
+    context.fillText(message, left + (locked ? 6 : 27), y + 14);
+    context.restore();
+  }
+
+  function drawGateSidekick(context, x, floorY, palette) {
+    const y = floorY - 23;
+    context.fillStyle = palette.paperDark;
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 2;
+    context.fillRect(x, y, 22, 18);
+    context.strokeRect(x, y, 22, 18);
+    context.fillStyle = palette.accent;
+    context.fillRect(x + 5, y - 10, 12, 10);
+    context.strokeRect(x + 5, y - 10, 12, 10);
+    context.fillStyle = palette.ink;
+    context.fillRect(x + 8, y - 6, 2, 2);
+    context.fillRect(x + 13, y - 6, 2, 2);
   }
 
   const drawWorldTag = (text, x, y) => {

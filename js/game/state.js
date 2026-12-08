@@ -9,6 +9,7 @@ export const GAME_STATES = Object.freeze([
 ]);
 
 export const STAMPS = ["education", "skills", "projects", "activities"];
+export const ACTIVE_GATES = ["a"];
 const GATE_IDS = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
 const HINT_KEYS = [
   "education",
@@ -60,6 +61,8 @@ function createGateState() {
     hintLevel: 0,
     opened: false,
     answerShown: false,
+    seen: false,
+    openAnimationMs: 0,
     label: null,
     features: [],
     completed: false,
@@ -77,7 +80,7 @@ function createRoadState() {
 
 export function createInitialRun({ easyMode = false } = {}) {
   return {
-    version: 3,
+    version: 4,
     screen: "title",
     resumeFrom: null,
     interaction: null,
@@ -97,6 +100,9 @@ export function createInitialRun({ easyMode = false } = {}) {
       distanceWalked: 0,
       targetX: null,
       crouched: false,
+      crouchAmount: 0,
+      standBlocked: false,
+      stepDownMs: 0,
       dropThroughMs: 0,
     },
     cameraX: 0,
@@ -107,6 +113,8 @@ export function createInitialRun({ easyMode = false } = {}) {
     carriedItem: null,
     zones: createZoneState(),
     gates: createGateState(),
+    gateNotice: { gateId: null, kind: null, remainingMs: 0 },
+    gateHint: { gateId: null, remainingMs: 0 },
     roadGames: createRoadState(),
     notebook: [],
     elapsedMs: 0,
@@ -129,10 +137,10 @@ function hasBooleans(values) {
 }
 
 export function isValidRun(run) {
-  if (!isRecord(run) || ![2, 3].includes(run.version) || !GAME_STATES.includes(run.screen)) return false;
+  if (!isRecord(run) || ![2, 3, 4].includes(run.version) || !GAME_STATES.includes(run.screen)) return false;
   if (typeof run.easyMode !== "boolean" || typeof run.completed !== "boolean") return false;
   if (run.interaction !== null &&
-      ![...STAMPS, "gate-a", "notebook"].includes(run.interaction)) return false;
+      ![...STAMPS, ...ACTIVE_GATES.map((id) => `gate-${id}`), "notebook", "zone-card"].includes(run.interaction)) return false;
   if (!isRecord(run.player) || !isRecord(run.stamps) || !isRecord(run.zones) || !isRecord(run.hints)) {
     return false;
   }
@@ -154,6 +162,18 @@ export function isValidRun(run) {
     !Number.isFinite(run.hazardCooldownMs) || run.hazardCooldownMs < 0 ||
     !isRecord(run.gates) || !isRecord(run.roadGames) || !Array.isArray(run.notebook) ||
     !isNonNegativeInteger(run.hintsUsed)
+  )) return false;
+  if (run.version >= 4 && (
+    !Number.isFinite(player.crouchAmount) || player.crouchAmount < 0 ||
+    player.crouchAmount > 1 || typeof player.standBlocked !== "boolean" ||
+    !Number.isFinite(player.stepDownMs) || player.stepDownMs < 0 ||
+    !isRecord(run.gateNotice) ||
+    (run.gateNotice.gateId !== null && !GATE_IDS.includes(run.gateNotice.gateId)) ||
+    (run.gateNotice.kind !== null && !["solve", "locked"].includes(run.gateNotice.kind)) ||
+    !Number.isFinite(run.gateNotice.remainingMs) || run.gateNotice.remainingMs < 0 ||
+    !isRecord(run.gateHint) ||
+    (run.gateHint.gateId !== null && !GATE_IDS.includes(run.gateHint.gateId)) ||
+    !Number.isFinite(run.gateHint.remainingMs) || run.gateHint.remainingMs < 0
   )) return false;
 
   if (!STAMPS.every((stamp) => typeof run.stamps[stamp] === "boolean")) return false;
@@ -205,6 +225,11 @@ export function isValidRun(run) {
           !Array.isArray(gate.features) || !gate.features.every((feature) => typeof feature === "string")) {
         return false;
       }
+      if (run.version >= 4 && (
+        typeof gate.seen !== "boolean" ||
+        !Number.isFinite(gate.openAnimationMs) || gate.openAnimationMs < 0 ||
+        gate.openAnimationMs > 400
+      )) return false;
     }
 
     const { duckCorridor, movingPlatforms, cratePlate, timedBridge } = run.roadGames;
@@ -245,6 +270,22 @@ export function upgradeRun(run) {
     upgraded.notebook = [];
     upgraded.hintsUsed = 0;
   }
+  if (upgraded.version < 4) {
+    upgraded.version = 4;
+    upgraded.player.crouchAmount = upgraded.player.crouched ? 1 : 0;
+    upgraded.player.standBlocked = false;
+    upgraded.player.stepDownMs = 0;
+    upgraded.gateNotice = { gateId: null, kind: null, remainingMs: 0 };
+    upgraded.gateHint = { gateId: null, remainingMs: 0 };
+    for (const id of GATE_IDS) {
+      upgraded.gates[id] = {
+        ...createGateState()[id],
+        ...upgraded.gates[id],
+        seen: false,
+        openAnimationMs: 0,
+      };
+    }
+  }
   return upgraded;
 }
 
@@ -265,6 +306,7 @@ export function advanceGateHint(gate) {
 export function completeGate(run, gateId, { answerShown = false, term, lesson }) {
   const gate = run.gates[gateId];
   if (!gate) throw new RangeError(`Unknown gate: ${gateId}`);
+  if (!gate.opened) gate.openAnimationMs = 400;
   gate.opened = true;
   gate.completed = true;
   gate.answerShown ||= answerShown;

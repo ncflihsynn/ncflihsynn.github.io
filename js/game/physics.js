@@ -1,21 +1,28 @@
 // Fixed-step gravity, jumping, and AABB collision for the side-scroller.
 
 import { getWorldLayout } from "./world.js";
+import { ACTIVE_GATES } from "./state.js";
+import { sawPosition } from "./road-games.js";
 
 export const PLAYER_WIDTH = 32;
 export const PLAYER_HEIGHT = 48;
-export const CROUCH_HEIGHT = 24;
+export const CROUCH_HEIGHT = 29;
 export const TILE_SIZE = 48;
 export const COYOTE_TIME_MS = 80;
 export const JUMP_BUFFER_MS = 100;
 
 const GRAVITY = 1800;
+const CROUCH_TRANSITION_MS = 80;
 const WALK_SPEED = 220;
 const RUN_SPEED = 330;
 const JUMP_SPEED = 590;
+const CROUCH_SPEED = WALK_SPEED / 2;
 
 function currentHeight(player) {
-  return player.crouched ? CROUCH_HEIGHT : PLAYER_HEIGHT;
+  const amount = Number.isFinite(player.crouchAmount)
+    ? Math.max(0, Math.min(1, player.crouchAmount))
+    : Number(player.crouched);
+  return PLAYER_HEIGHT - (PLAYER_HEIGHT - CROUCH_HEIGHT) * amount;
 }
 
 function overlapsVertically(player, block) {
@@ -27,14 +34,47 @@ function overlapsHorizontally(player, block) {
   return player.x < block.x + block.width && player.x + PLAYER_WIDTH > block.x;
 }
 
-function resolveHorizontal(player, nextX, solids, worldWidth) {
+export function canStand(player, floorY, solids, saws = [], elapsedMs = 0) {
+  const bottom = player.y + currentHeight(player);
+  const standingTop = bottom - PLAYER_HEIGHT;
+  for (const block of solids) {
+    const overlapsX = player.x < block.x + block.width &&
+      player.x + PLAYER_WIDTH > block.x;
+    const overlapsY = standingTop < block.y + block.height && bottom > block.y;
+    if (overlapsX && overlapsY) return false;
+  }
+
+  for (const saw of saws) {
+    const sawX = sawPosition(saw, elapsedMs);
+    const sawY = floorY - saw.yOffset;
+    if (player.x < sawX + saw.radius &&
+        player.x + PLAYER_WIDTH > sawX - saw.radius &&
+        standingTop < sawY + saw.radius &&
+        bottom > sawY - saw.radius) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function getGateBarriers(state, road, floorY) {
+  if (!road) return [];
+  return road.gates
+    .filter(({ id }) => ACTIVE_GATES.includes(id) && !state.gates[id]?.opened)
+    .map(({ id, x }) => ({ gateId: id, x: x - 16, y: 0, width: 32, height: floorY }));
+}
+
+function resolveHorizontal(player, nextX, solids, worldWidth, state) {
   const previousX = player.x;
   player.x = nextX;
 
   for (const block of solids) {
     if (!overlapsHorizontally(player, block) || !overlapsVertically(player, block)) continue;
-    if (nextX > previousX) player.x = block.x - PLAYER_WIDTH;
-    else if (nextX < previousX) player.x = block.x + block.width;
+    if (nextX > previousX) player.x = block.x - PLAYER_WIDTH - (block.gateId ? 1 : 0);
+    else if (nextX < previousX) player.x = block.x + block.width + (block.gateId ? 1 : 0);
+    if (block.gateId) {
+      state.gateNotice = { gateId: block.gateId, kind: "locked", remainingMs: 1500 };
+    }
   }
 
   player.x = Math.max(0, Math.min(worldWidth - PLAYER_WIDTH, player.x));
@@ -90,16 +130,20 @@ export function updatePhysics(
   viewportWidth,
   reducedMotion = false,
   road = null,
+  extraSolids = [],
 ) {
   const player = state.player;
   const deltaMs = deltaSeconds * 1000;
   const layout = getWorldLayout(viewportWidth);
-  const staticSolids = layout.blocks.map((block) => ({
-    x: block.x,
-    y: floorY - block.height,
-    width: block.width,
-    height: block.height,
-  }));
+  const staticSolids = [
+    ...layout.blocks.map((block) => ({
+      x: block.x,
+      y: floorY - block.height,
+      width: block.width,
+      height: block.height,
+    })),
+    ...extraSolids,
+  ];
   const movingPlatforms = (road?.platforms ?? []).map((platform) => ({
     x: platform.startX +
       (Math.sin(state.elapsedMs / 850 + platform.phase) + 1) / 2 * platform.travel,
@@ -108,14 +152,7 @@ export function updatePhysics(
     height: 16,
     oneWay: true,
   }));
-  const gateBarriers = road && !state.gates.a.opened
-    ? road.gates.filter(({ id }) => id === "a").map(({ x }) => ({
-      x: x - 16,
-      y: floorY - 92,
-      width: 32,
-      height: 92,
-    }))
-    : [];
+  const gateBarriers = getGateBarriers(state, road, floorY);
   const shutterBarriers = road && !state.roadGames.cratePlate.platePressed
     ? [{
       x: road.crateShutter - 5,
@@ -136,19 +173,40 @@ export function updatePhysics(
   const wasCrouched = player.crouched;
   const wasGrounded = player.grounded;
   const moveDirection = Number(controls.right) - Number(controls.left);
-  if (controls.downPressed && wasGrounded && movingPlatforms.some((platform) =>
+  const droppingThrough = controls.downPressed && wasGrounded && movingPlatforms.some((platform) =>
     player.x + PLAYER_WIDTH > platform.x &&
     player.x < platform.x + platform.width &&
     Math.abs(player.y + currentHeight(player) - platform.y) < 3,
-  )) {
+  );
+  if (droppingThrough) {
     player.dropThroughMs = 320;
+    player.stepDownMs = 100;
   } else {
     player.dropThroughMs = Math.max(0, player.dropThroughMs - deltaMs);
   }
 
-  player.crouched = Boolean(controls.down);
-  if (player.crouched && !wasCrouched) player.y += PLAYER_HEIGHT - CROUCH_HEIGHT;
-  else if (!player.crouched && wasCrouched) player.y -= PLAYER_HEIGHT - CROUCH_HEIGHT;
+  player.stepDownMs = Math.max(0, (player.stepDownMs ?? 0) - deltaMs);
+  const oldHeight = currentHeight(player);
+  const wantsCrouch = Boolean(controls.down && player.dropThroughMs <= 0);
+  const currentAmount = Number.isFinite(player.crouchAmount)
+    ? player.crouchAmount
+    : Number(wasCrouched);
+  const targetAmount = wantsCrouch
+    ? Math.min(1, currentAmount + deltaMs / CROUCH_TRANSITION_MS)
+    : Math.max(0, currentAmount - deltaMs / CROUCH_TRANSITION_MS);
+  const canExpand = targetAmount >= currentAmount ||
+    canStand(player, floorY, [
+      ...staticSolids,
+      ...movingPlatforms,
+      ...timedBridgePlatform,
+      ...gateBarriers,
+      ...shutterBarriers,
+    ], road?.duckCorridor.saws ?? [], state.elapsedMs);
+  player.standBlocked = !wantsCrouch && currentAmount > 0 && !canExpand;
+  player.crouchAmount = canExpand ? targetAmount : currentAmount;
+  const newHeight = currentHeight(player);
+  player.y += oldHeight - newHeight;
+  player.crouched = player.crouchAmount > 0;
 
   if (controls.jumpPressed) {
     player.jumpBufferMs = state.easyMode ? JUMP_BUFFER_MS * 1.6 : JUMP_BUFFER_MS;
@@ -175,7 +233,7 @@ export function updatePhysics(
 
   if (direction) {
     player.facing = direction;
-    player.velocityX = direction * (player.crouched ? 126 : controls.run ? RUN_SPEED : WALK_SPEED);
+    player.velocityX = direction * (player.crouched ? CROUCH_SPEED : controls.run ? RUN_SPEED : WALK_SPEED);
   } else {
     player.velocityX = 0;
   }
@@ -193,6 +251,7 @@ export function updatePhysics(
     player.x + player.velocityX * deltaSeconds,
     allSolids,
     layout.worldWidth,
+    state,
   );
   player.distanceWalked += Math.abs(player.x - previousX);
 
@@ -226,6 +285,9 @@ export function updatePhysics(
     player.velocityY = 0;
     player.targetX = null;
     player.crouched = false;
+    player.crouchAmount = 0;
+    player.standBlocked = false;
+    player.stepDownMs = 0;
     state.respawns += 1;
   }
 

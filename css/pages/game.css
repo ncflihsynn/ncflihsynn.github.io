@@ -30,9 +30,46 @@
   margin-bottom: 0.65rem;
 }
 
+.progress-tray {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+}
+
 .stamp-tray {
   display: flex;
   gap: 0.4rem;
+}
+
+.gate-counter {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.gate-counter-label {
+  white-space: nowrap;
+}
+
+.gate-counter-slots {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.gate-slot {
+  display: block;
+  width: 1.15rem;
+  aspect-ratio: 1;
+  border: 2px solid var(--ink);
+  background-color: var(--paper);
+}
+
+.gate-slot.is-opened {
+  background-color: var(--accent);
 }
 
 .stamp-slot {
@@ -413,13 +450,15 @@
 }
 
 .gate-feedback.is-error {
-  border-color: #9a321f;
-  color: #752412;
+  border-color: var(--ink);
+  background-color: var(--paper-dark);
+  color: var(--ink);
 }
 
 .gate-feedback.is-success {
-  border-color: #315b39;
-  color: #23462a;
+  border-color: var(--ink);
+  background-color: var(--accent);
+  color: var(--ink);
 }
 
 .gate-attempt-count {
