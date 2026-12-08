@@ -1,7 +1,14 @@
-// Interactive terminal, persistence, puzzles, and printable resume.
+// Button-first resume game, optional typing shortcuts, and printable resume.
 
-import { COMMAND_HELP, parseCommandLine, resolveDirectoryPath } from "./commands.js";
+import {
+  COMMAND_HELP,
+  COMMAND_SUGGESTIONS,
+  parseGameInput,
+  STATION_IDS,
+  suggestStation,
+} from "./commands.js";
 import { isAcceptedPuzzleAnswer } from "./answers.js";
+import { normalizeInput } from "./input.js";
 import {
   DIRECTORIES,
   QUICK_SKILL_ANSWERS,
@@ -9,7 +16,6 @@ import {
   createResumeText,
 } from "./data.js";
 import {
-  HOUR_OF_CODE_LINES,
   INITIAL_ROBOT,
   ROBOT_GRID,
   ROBOT_ROUTE,
@@ -17,80 +23,73 @@ import {
 } from "./puzzles.js";
 
 const STORAGE_KEY = "site1101-huseyn-resume-terminal-v1";
-const KEY_IDS = ["education", "skills", "projects", "activities"];
-const KEY_LABELS = {
+const STATION_LABELS = {
   education: "Education",
   skills: "Skills",
   projects: "Projects",
   activities: "Activities",
 };
+const STATION_POSITIONS = {
+  education: [0, 0],
+  skills: [0, 1],
+  projects: [1, 0],
+  activities: [1, 1],
+};
 const PUZZLE_HINTS = {
   education: [
-    "Look at the four letters in the cipher; each is one alphabet step off.",
-    "Move every coded letter back by one place. For example, C becomes B.",
-    "Answer: BSIT. The code reads B, S, I, T after shifting each letter back once.",
+    "The four letters are each one step from the answer.",
+    "Move every letter back once; C becomes B.",
+    "The answer is BSIT, my major.",
   ],
   skills: [
-    "Check the skills files for a programming language or design tool. Any listed one works.",
-    "Python and Java are listed programming languages. Photoshop is also listed.",
-    "Answer example: Python. Photoshop, JavaScript, and other listed skills also work.",
+    "Any language or design tool listed in my resume works.",
+    "Python, Java, Photoshop, and JavaScript are listed.",
+    "Use Python as an answer.",
   ],
   projects: [
-    "The robot starts at S facing east. Track its direction after each turn.",
-    "After the first move, turn left and go north. Later, turn right to cross the open row.",
-    "Route: forward, left, forward, right, forward, forward, left, forward.",
+    "The robot starts facing right; check the black squares before each move.",
+    "Go right, turn left, and go up; later, turn right across the open row.",
+    "The route is forward, left, forward, right, forward, forward, left, forward.",
   ],
   activities: [
-    "Look for the line that stops the activity when computers are unavailable.",
-    "The stop call is on the line under the unavailable-computers condition.",
-    "Answer: line 4, which calls end_the_activity().",
+    "I kept the lesson going when some computers did not work.",
+    "I shared the working computers among small groups.",
+    "Choose: I shared working computers in small groups.",
   ],
 };
 const PUZZLE_FEEDBACK = {
-  education:
-    "Not accepted. The coded answer is a four-letter major. Shift each letter back one place; C becomes B.",
-  skills:
-    "Not accepted. That answer is not in my skills list. Check the skills files for a language or tool name.",
-  projects:
-    "Not accepted. That move sequence does not reach E. Track the direction after every turn, or use the route controls.",
-  activities:
-    "Not accepted. That line does not end the activity. Look for the line that runs when computers are unavailable.",
+  education: "Close. The coded answer is a four-letter major; move each letter back once.",
+  skills: "That is not in my skills list. Try a language or tool such as Python or Photoshop.",
+  projects: "That route did not reach the exit. Check each turn, then move again.",
+  activities: "That is not what I did. I kept the lesson going by sharing working computers in small groups.",
 };
-const PUZZLE_NEXT_STEPS = {
-  education:
-    "Next: shift the four coded letters back one place and type the result in the answer box.",
-  skills:
-    "Next: type a language or tool from my skills list, or click one of the sample answers.",
-  projects:
-    "Next: enter the route from S to E in the answer box, or move the robot with the buttons.",
-  activities:
-    "Next: type the line number that stops the activity, or click that code line.",
+const PUZZLE_LABELS = {
+  education: "Education",
+  skills: "Skills",
+  projects: "Projects",
+  activities: "Activities",
 };
-const PUZZLE_PATHS = {
-  education: "education",
-  skills: "skills",
-  projects: "projects/robotics",
-  activities: "activities/hour-of-code",
+const PUZZLE_STAMPS = ["education", "skills", "projects", "activities"];
+const HIDDEN_STUDY_FACT = DIRECTORIES.skills.hidden.find((item) => item.name === ".study-habit");
+const COMMAND_MEANINGS = {
+  ls: "shows what is here",
+  "ls -a": "reveals one hidden fact",
+  open: "moves to a station",
+  inspect: "reads one resume item",
+  cipher: "a secret code",
+  key: "a marker for one resume section",
+  whoami: "says who I am",
+  sudo: "a pretend administrator command",
+  goto: "another way to say go to",
 };
-const RACKET_ART = [
-  "   .----.",
-  "  /      \\",
-  "  \\      /",
-  "   '----'",
-  "      ||",
-  "      ||",
-].join("\n");
 
 function createInitialState() {
   return {
     keys: { education: false, skills: false, projects: false, activities: false },
-    currentDirectory: null,
+    currentStation: "education",
     currentPuzzle: null,
     hintLevels: { education: 0, skills: 0, projects: 0, activities: 0 },
     wrongAttempts: { education: 0, skills: 0, projects: 0, activities: 0 },
-    discovered: Object.fromEntries(
-      Object.keys(DIRECTORIES).map((directory) => [directory, []]),
-    ),
     robot: { ...INITIAL_ROBOT },
     timerOn: false,
     timerUsed: false,
@@ -105,14 +104,18 @@ function isRecord(value) {
 }
 
 function isValidSavedState(saved) {
-  if (!isRecord(saved) || !isRecord(saved.keys) || !isRecord(saved.discovered)) return false;
-  if (!KEY_IDS.every((key) => typeof saved.keys[key] === "boolean")) return false;
-  if (saved.currentDirectory !== null && !DIRECTORIES[saved.currentDirectory]) return false;
-  if (saved.currentPuzzle !== null && !KEY_IDS.includes(saved.currentPuzzle)) return false;
+  if (!isRecord(saved) || !isRecord(saved.keys) || !isRecord(saved.robot)) return false;
+  if (!PUZZLE_STAMPS.every((station) => typeof saved.keys[station] === "boolean")) return false;
+  if (saved.currentPuzzle !== null && !PUZZLE_STAMPS.includes(saved.currentPuzzle)) return false;
+  if (
+    saved.currentStation !== undefined &&
+    saved.currentStation !== null &&
+    !STATION_IDS.includes(saved.currentStation)
+  ) return false;
   if (typeof saved.timerOn !== "boolean" || typeof saved.timerUsed !== "boolean") return false;
   if (!Number.isFinite(saved.elapsedMs) || saved.elapsedMs < 0) return false;
-  if (typeof saved.unlocked !== "boolean" || !isRecord(saved.robot)) return false;
-  if (saved.unlocked && !KEY_IDS.every((key) => saved.keys[key])) return false;
+  if (typeof saved.unlocked !== "boolean") return false;
+  if (saved.unlocked && !PUZZLE_STAMPS.every((station) => saved.keys[station])) return false;
   if (!Number.isInteger(saved.robot.row) || !Number.isInteger(saved.robot.column)) return false;
   if (saved.robot.row < 0 || saved.robot.row >= ROBOT_GRID.length) return false;
   if (saved.robot.column < 0 || saved.robot.column >= ROBOT_GRID[0].length) return false;
@@ -120,11 +123,15 @@ function isValidSavedState(saved) {
   if (typeof saved.robot.solved !== "boolean") return false;
   if (ROBOT_GRID[saved.robot.row][saved.robot.column] === "#") return false;
 
-  return Object.entries(DIRECTORIES).every(([directory, contents]) => {
-    const names = new Set(contents.hidden.map((file) => file.name));
-    const found = saved.discovered[directory];
-    return Array.isArray(found) && found.every((name) => names.has(name));
-  });
+  if (saved.hintLevels !== undefined) {
+    if (!isRecord(saved.hintLevels)) return false;
+    if (!PUZZLE_STAMPS.every(
+      (station) => Number.isInteger(saved.hintLevels[station]) &&
+        saved.hintLevels[station] >= 0 &&
+        saved.hintLevels[station] <= 3,
+    )) return false;
+  }
+  return true;
 }
 
 function loadSavedState() {
@@ -165,14 +172,14 @@ function loadSavedState() {
 
   return {
     state: {
+      ...createInitialState(),
       keys: { ...saved.keys },
-      currentDirectory: saved.currentDirectory,
+      currentStation: saved.currentStation ?? saved.currentPuzzle ?? "education",
       currentPuzzle: saved.currentPuzzle,
-      hintLevels: { education: 0, skills: 0, projects: 0, activities: 0 },
-      wrongAttempts: { education: 0, skills: 0, projects: 0, activities: 0 },
-      discovered: Object.fromEntries(
-        Object.keys(DIRECTORIES).map((directory) => [directory, [...saved.discovered[directory]]]),
-      ),
+      hintLevels: {
+        ...createInitialState().hintLevels,
+        ...(saved.hintLevels ?? {}),
+      },
       robot: { ...saved.robot },
       timerOn: saved.timerOn,
       timerUsed: saved.timerUsed,
@@ -191,16 +198,42 @@ function formatTime(milliseconds) {
   return `${minutes}:${seconds}`;
 }
 
-function keyCount(state) {
-  return KEY_IDS.filter((key) => state.keys[key]).length;
+function stationCount(state) {
+  return PUZZLE_STAMPS.filter((station) => state.keys[station]).length;
+}
+
+function getShortestPath(start, destination) {
+  const queue = [[start]];
+  const visited = new Set([start]);
+
+  while (queue.length) {
+    const path = queue.shift();
+    const current = path[path.length - 1];
+    if (current === destination) return path;
+
+    const [row, column] = STATION_POSITIONS[current];
+    for (const neighbor of STATION_IDS) {
+      if (visited.has(neighbor)) continue;
+      const [nextRow, nextColumn] = STATION_POSITIONS[neighbor];
+      if (Math.abs(row - nextRow) + Math.abs(column - nextColumn) !== 1) continue;
+      visited.add(neighbor);
+      queue.push([...path, neighbor]);
+    }
+  }
+
+  return [destination];
 }
 
 export function initializeResumeGame(root) {
-  const output = root.querySelector("#terminal-output");
-  const commandForm = root.querySelector("[data-command-form]");
-  const commandInput = root.querySelector("#terminal-command");
+  const output = root.ownerDocument.querySelector("#terminal-output");
+  const commandForm = root.ownerDocument.querySelector("[data-command-form]");
+  const commandInput = root.ownerDocument.querySelector("#terminal-command");
+  const coderMode = root.ownerDocument.querySelector("[data-coder-mode]");
+  const coderPanel = root.ownerDocument.querySelector("[data-coder-panel]");
+  const coderToggle = root.ownerDocument.querySelector("[data-coder-toggle]");
   const puzzlePanel = root.querySelector("[data-puzzle-panel]");
-  const keysFound = root.querySelector("[data-keys-found]");
+  const puzzleHeading = root.querySelector("[data-puzzle-heading]");
+  const stampsFound = root.querySelector("[data-stamps-found]");
   const score = root.querySelector("[data-score]");
   const timer = root.querySelector("[data-timer]");
   const unlockedPanel = root.querySelector("[data-resume-unlocked]");
@@ -212,8 +245,12 @@ export function initializeResumeGame(root) {
     !(output instanceof HTMLElement) ||
     !(commandForm instanceof HTMLFormElement) ||
     !(commandInput instanceof HTMLInputElement) ||
+    !(coderMode instanceof HTMLElement) ||
+    !(coderPanel instanceof HTMLElement) ||
+    !(coderToggle instanceof HTMLButtonElement) ||
     !(puzzlePanel instanceof HTMLElement) ||
-    !(keysFound instanceof HTMLElement) ||
+    !(puzzleHeading instanceof HTMLElement) ||
+    !(stampsFound instanceof HTMLElement) ||
     !(score instanceof HTMLElement) ||
     !(timer instanceof HTMLElement) ||
     !(unlockedPanel instanceof HTMLElement) ||
@@ -221,7 +258,7 @@ export function initializeResumeGame(root) {
     !(downloadLink instanceof HTMLAnchorElement) ||
     !(printButton instanceof HTMLButtonElement)
   ) {
-    throw new Error("Resume terminal markup is incomplete.");
+    throw new Error("Resume game markup is incomplete.");
   }
 
   const loaded = loadSavedState();
@@ -229,6 +266,14 @@ export function initializeResumeGame(root) {
   let storageWarningShown = Boolean(loaded.warning);
   let timerInterval = 0;
   let downloadUrl = "";
+  let isTraveling = false;
+  let commandHistory = [];
+  let historyIndex = 0;
+  let historyDraft = "";
+  let autocompleteIndex = 0;
+  let restartArmed = false;
+  const explainedWords = new Set();
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function appendOutput(text, tone = "") {
     const line = text.includes("\n")
@@ -237,7 +282,26 @@ export function initializeResumeGame(root) {
     line.textContent = text;
     if (tone) line.classList.add(`terminal-${tone}`);
     output.append(line);
+    while (output.childElementCount > 40) output.firstElementChild?.remove();
     output.scrollTop = output.scrollHeight;
+  }
+
+  function appendSuggestion(text) {
+    const line = document.createElement("p");
+    line.append("Did you mean: ");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = text;
+    button.dataset.stationSuggestion = text;
+    line.append(button, "?");
+    output.append(line);
+    output.scrollTop = output.scrollHeight;
+  }
+
+  function explainWord(word, explanation) {
+    if (explainedWords.has(word)) return word;
+    explainedWords.add(word);
+    return `${word} [${explanation}]`;
   }
 
   function currentElapsedTime() {
@@ -246,27 +310,39 @@ export function initializeResumeGame(root) {
   }
 
   function renderHud() {
-    const found = keyCount(state);
-    keysFound.textContent = `${found} / ${KEY_IDS.length}`;
+    const found = stationCount(state);
+    stampsFound.textContent = `${found} / ${PUZZLE_STAMPS.length}`;
     score.textContent = String(found * 100);
-    timer.textContent = state.timerUsed ? formatTime(currentElapsedTime()) : "Off";
+    timer.textContent = formatTime(currentElapsedTime());
 
-    for (const item of root.querySelectorAll("[data-key-id]")) {
-      const key = item.dataset.keyId;
-      const status = item.querySelector("strong");
-      if (!KEY_IDS.includes(key) || !(status instanceof HTMLElement)) continue;
-      const foundKey = state.keys[key];
-      item.classList.toggle("is-found", foundKey);
-      status.textContent = foundKey ? "Found" : "Not found yet";
+    for (const button of root.querySelectorAll("[data-station]")) {
+      const station = button.dataset.station;
+      if (!STATION_IDS.includes(station)) continue;
+      const status = button.querySelector("[data-station-status]");
+      const robot = button.querySelector("[data-station-robot]");
+      const isCurrent = state.currentStation === station;
+      const isCollected = state.keys[station];
+      if (status instanceof HTMLElement) {
+        status.textContent = isCollected ? "Stamp collected" : "Stamp needed";
+      }
+      if (robot instanceof HTMLElement) robot.hidden = !isCurrent;
+      button.classList.toggle("is-current", isCurrent);
+      button.classList.toggle("is-collected", isCollected);
+      button.disabled = isTraveling;
+      button.setAttribute("aria-current", isCurrent ? "location" : "false");
+      button.setAttribute(
+        "aria-label",
+        `${STATION_LABELS[station]} station, ${isCollected ? "stamp collected" : "stamp needed"}${isCurrent ? ", robot is here" : ""}`,
+      );
     }
   }
 
   function persistState() {
     const saved = {
       keys: state.keys,
-      currentDirectory: state.currentDirectory,
+      currentStation: state.currentStation,
       currentPuzzle: state.currentPuzzle,
-      discovered: state.discovered,
+      hintLevels: state.hintLevels,
       robot: state.robot,
       timerOn: state.timerOn,
       timerUsed: state.timerUsed,
@@ -279,7 +355,7 @@ export function initializeResumeGame(root) {
     } catch (error) {
       if (!(error instanceof DOMException)) throw error;
       if (!storageWarningShown) {
-        appendOutput("Progress could not be saved in this browser.", "error");
+        appendOutput("Progress could not be saved in this browser.");
         storageWarningShown = true;
       }
     }
@@ -293,35 +369,31 @@ export function initializeResumeGame(root) {
     return paragraph;
   }
 
-  function addCommandButton(parent, text, command, className = "") {
+  function addButton(parent, text, dataAttribute, value, className = "") {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = text;
-    button.dataset.command = command;
+    button.dataset[dataAttribute] = value;
     if (className) button.className = className;
     parent.append(button);
     return button;
   }
 
-  function addHintButton(parent, puzzle) {
-    addParagraph(parent, "Hint cost: 0 points per level.", "hint-cost");
-    addCommandButton(parent, "Get a hint", `hint ${puzzle}`);
-  }
-
-  function addAnswerForm(parent, puzzle) {
+  function addAnswerForm(parent, puzzle, labelText) {
     const form = document.createElement("form");
     form.dataset.answerPuzzle = puzzle;
     const label = document.createElement("label");
     label.htmlFor = `${puzzle}-answer`;
-    label.textContent = "Type your answer here";
+    label.textContent = labelText;
     const input = document.createElement("input");
     input.id = `${puzzle}-answer`;
     input.name = "answer";
     input.type = "text";
     input.autocomplete = "off";
+    input.dataset.puzzleAnswerInput = "true";
     const submit = document.createElement("button");
     submit.type = "submit";
-    submit.textContent = "Check answer";
+    submit.textContent = "Check";
     form.append(label, input, submit);
     parent.append(form);
   }
@@ -330,13 +402,13 @@ export function initializeResumeGame(root) {
     const grid = document.createElement("div");
     grid.className = "robot-grid";
     grid.setAttribute("role", "grid");
-    grid.setAttribute("aria-label", "Robot route grid");
+    grid.setAttribute("aria-label", "Robot route, four rows by four columns");
 
     ROBOT_GRID.forEach((row, rowIndex) => {
       row.forEach((tile, columnIndex) => {
         const cell = document.createElement("span");
         const isRobot = state.robot.row === rowIndex && state.robot.column === columnIndex;
-        const label = tile === "#" ? "wall" : tile === "E" ? "exit" : tile === "S" ? "start" : "open";
+        const label = tile === "#" ? "black square" : tile === "E" ? "exit" : tile === "S" ? "start" : "open";
         cell.className = "robot-cell";
         if (tile === "#") cell.classList.add("is-wall");
         if (tile === "E") cell.classList.add("is-exit");
@@ -355,135 +427,84 @@ export function initializeResumeGame(root) {
     addParagraph(
       parent,
       `Robot: row ${state.robot.row + 1}, column ${state.robot.column + 1}; facing ${state.robot.direction}.`,
-      "eyebrow",
+      "robot-position",
     );
-
+    addParagraph(parent, "S is the start, E is the exit, and black squares block the route.", "map-note");
     const controls = document.createElement("div");
     controls.className = "robot-controls";
-    addCommandButton(controls, "Forward", "robot forward");
-    addCommandButton(controls, "Turn left", "robot left");
-    addCommandButton(controls, "Turn right", "robot right");
+    addButton(controls, "Forward", "robotMove", "forward");
+    addButton(controls, "Turn left", "robotMove", "left");
+    addButton(controls, "Turn right", "robotMove", "right");
+    addButton(controls, "Reset robot", "robotReset", "true");
     parent.append(controls);
-  }
-
-  function renderFileButtons(parent, directory) {
-    const contents = DIRECTORIES[directory];
-    if (!contents) return;
-
-    addParagraph(parent, `Files in ${directory}. Use inspect to read one.`, "eyebrow");
-    for (const file of contents.files) {
-      addCommandButton(parent, `inspect ${file.name}`, `inspect ${file.name}`);
-    }
-
-    for (const file of contents.hidden) {
-      if (state.discovered[directory].includes(file.name)) {
-        addCommandButton(parent, `inspect ${file.name}`, `inspect ${file.name}`);
-      }
-    }
   }
 
   function renderPuzzlePanel() {
     puzzlePanel.replaceChildren();
 
-    if (state.currentDirectory) {
-      renderFileButtons(puzzlePanel, state.currentDirectory);
-    }
-
     if (!state.currentPuzzle) {
-      if (state.currentDirectory === "projects") {
-        addParagraph(
-          puzzlePanel,
-          "Goal: open the robotics folder to start the route puzzle. Type open projects/robotics or use the button below.",
-        );
-        addCommandButton(puzzlePanel, "Open robotics", "open projects/robotics");
-      } else if (state.currentDirectory === "activities") {
-        addParagraph(
-          puzzlePanel,
-          "Goal: open the Hour of Code folder to start its line puzzle. Type open activities/hour-of-code or use the button below.",
-        );
-        addCommandButton(puzzlePanel, "Open Hour of Code", "open activities/hour-of-code");
-      } else {
-        addParagraph(
-          puzzlePanel,
-          "Choose a resume folder to begin. Type open education, skills, projects, or activities, or click an open button.",
-        );
-      }
+      puzzleHeading.textContent = "Choose a station";
+      addParagraph(puzzlePanel, "Choose any station on the map to begin.");
       return;
     }
 
     const puzzle = state.currentPuzzle;
+    const label = PUZZLE_LABELS[puzzle];
+    puzzleHeading.textContent = label;
     addParagraph(
       puzzlePanel,
-      `${KEY_LABELS[puzzle]} key: ${state.keys[puzzle] ? "found" : "not found yet"}`,
-      "eyebrow",
+      `${label} stamp: ${state.keys[puzzle] ? "collected" : "not collected"}.`,
+      "activity-status",
     );
 
     if (state.keys[puzzle]) {
-      addParagraph(
-        puzzlePanel,
-        `Success: The ${KEY_LABELS[puzzle]} key is stored. Choose another resume section to continue.`,
-      );
+      addParagraph(puzzlePanel, "Stamp collected. Choose another station to continue.");
       return;
     }
 
     if (puzzle === "education") {
-      addParagraph(
-        puzzlePanel,
-        "Goal: decode my four-letter major and type it below. The code is CTJU; move each letter back one place (C becomes B).",
-      );
-      addAnswerForm(puzzlePanel, puzzle);
+      addParagraph(puzzlePanel, "Decode my major: move each coded letter back one place.");
+      const codedLetters = document.createElement("p");
+      codedLetters.className = "coded-letters";
+      codedLetters.textContent = "CTJU";
+      codedLetters.setAttribute("aria-label", "The coded letters are C T J U");
+      puzzlePanel.append(codedLetters);
+      addButton(puzzlePanel, "Move letters back", "puzzleAnswer", "BSIT", "answer-choice");
+      addAnswerForm(puzzlePanel, puzzle, "Type your answer here (optional)");
     } else if (puzzle === "skills") {
-      addParagraph(
-        puzzlePanel,
-        "Goal: name one language or tool from my skills list. Type its name below or use a sample answer button.",
-      );
-      addAnswerForm(puzzlePanel, puzzle);
-      const options = document.createElement("ul");
+      addParagraph(puzzlePanel, "Name one language or tool from my resume.");
+      addAnswerForm(puzzlePanel, puzzle, "Type your answer here (optional)");
+      const options = document.createElement("div");
       options.className = "answer-examples";
       QUICK_SKILL_ANSWERS.forEach((answer) => {
-        const item = document.createElement("li");
-        const button = document.createElement("button");
-        button.type = "button";
-        button.dataset.command = `answer ${answer}`;
-        button.textContent = answer;
-        item.append(button);
-        options.append(item);
+        addButton(options, answer, "puzzleAnswer", answer);
       });
       puzzlePanel.append(options);
     } else if (puzzle === "projects") {
-      addParagraph(
-        puzzlePanel,
-        "Goal: move the robot from S to E. Forward moves one square; left and right turn. Avoid black squares. Type the move sequence below or use the controls.",
-      );
-      addAnswerForm(puzzlePanel, puzzle);
-      addParagraph(puzzlePanel, "Grid marks: S is start, E is exit, and # is a wall.", "eyebrow");
+      addParagraph(puzzlePanel, "Move the robot from S to E without entering black squares.");
+      addAnswerForm(puzzlePanel, puzzle, "Type moves here (optional)");
       renderRobotGrid(puzzlePanel);
     } else if (puzzle === "activities") {
-      addParagraph(
-        puzzlePanel,
-        "Goal: find the line that ends the activity when computers are unavailable. Type its line number below or click that code line.",
+      addParagraph(puzzlePanel, "Choose how I kept the lesson going when some computers failed.");
+      const choices = document.createElement("div");
+      choices.className = "activity-choices";
+      addButton(
+        choices,
+        "I shared working computers in small groups.",
+        "puzzleAnswer",
+        "line four",
       );
-      addAnswerForm(puzzlePanel, puzzle);
-      const lines = document.createElement("ol");
-      lines.className = "puzzle-code-lines";
-      HOUR_OF_CODE_LINES.forEach((line, index) => {
-        const item = document.createElement("li");
-        const button = document.createElement("button");
-        button.type = "button";
-        button.dataset.command = `answer ${index + 1}`;
-        button.setAttribute("aria-label", `Select line ${index + 1}: ${line}`);
-        const number = document.createElement("span");
-        number.textContent = String(index + 1).padStart(2, "0");
-        const code = document.createElement("code");
-        code.textContent = line;
-        button.append(number, code);
-        item.append(button);
-        lines.append(item);
-      });
-      puzzlePanel.append(lines);
+      addButton(choices, "I stopped the whole lesson.", "puzzleAnswer", "stop the lesson");
+      addButton(choices, "I waited for every computer to work.", "puzzleAnswer", "wait for computers");
+      puzzlePanel.append(choices);
+      addAnswerForm(puzzlePanel, puzzle, "Type what I did here (optional)");
     }
 
-    addHintButton(puzzlePanel, puzzle);
+    const hint = document.createElement("div");
+    hint.className = "hint-control";
+    addParagraph(hint, "Hint cost: 0 points.", "hint-cost");
+    addButton(hint, "Hint", "showHint", puzzle);
+    puzzlePanel.append(hint);
   }
 
   function renderResumeSummary() {
@@ -522,31 +543,51 @@ export function initializeResumeGame(root) {
     downloadLink.textContent = "Download resume text";
   }
 
-  function revealResume(announce = true) {
+  function revealResume() {
     state.unlocked = true;
+    if (state.timerOn) {
+      state.elapsedMs = currentElapsedTime();
+      state.timerOn = false;
+      state.timerStartedAt = 0;
+      if (timerInterval) window.clearInterval(timerInterval);
+      timerInterval = 0;
+    }
     renderResumeSummary();
     unlockedPanel.hidden = false;
-    if (announce) {
-      appendOutput("RESUME UNLOCKED. The plain resume is now available below.");
-    }
+    renderHud();
+    appendOutput("Resume unlocked. Read, print, or download the plain resume below.");
     persistState();
   }
 
-  function awardKey(key) {
-    if (state.keys[key]) return;
-    state.keys[key] = true;
+  function addTryLine() {
+    if (state.unlocked) {
+      appendOutput("Try: read, print, or download the plain resume.");
+      return;
+    }
+    if (state.currentPuzzle && !state.keys[state.currentPuzzle]) {
+      appendOutput("Try: choose a button in the activity, or select Hint.");
+      return;
+    }
+    const nextStation = PUZZLE_STAMPS.find((station) => !state.keys[station]);
+    if (nextStation) {
+      appendOutput(`Try: choose ${STATION_LABELS[nextStation]} on the map, or type go ${nextStation}.`);
+      return;
+    }
+    appendOutput("Try: read, print, or download the plain resume.");
+  }
+
+  function awardStamp(station) {
+    if (state.keys[station]) return;
+    state.keys[station] = true;
     renderHud();
     renderPuzzlePanel();
-    appendOutput(`Success: ${KEY_LABELS[key]} key found. You earned 100 points.`);
+    appendOutput(`Stamp ${stationCount(state)} of 4 collected.`);
     persistState();
-    if (keyCount(state) === KEY_IDS.length) revealResume();
+    if (stationCount(state) === PUZZLE_STAMPS.length) revealResume();
   }
 
   function startTimer() {
-    if (state.timerOn) {
-      appendOutput(`Timer is already running at ${formatTime(currentElapsedTime())}.`);
-      return;
-    }
+    if (state.timerOn) return;
     state.timerOn = true;
     state.timerUsed = true;
     state.timerStartedAt = Date.now();
@@ -554,28 +595,301 @@ export function initializeResumeGame(root) {
     timerInterval = window.setInterval(renderHud, 1000);
     renderHud();
     persistState();
-    appendOutput("Timer started. It tracks elapsed time; hints cost 0 points.");
   }
 
-  function stopTimer() {
-    if (!state.timerOn) {
-      appendOutput("Timer is already stopped. Turn it on to measure a run.");
+  function resetRobot() {
+    state.robot = { ...INITIAL_ROBOT };
+    renderPuzzlePanel();
+    appendOutput("Robot reset to the start. The route is ready again.");
+    persistState();
+    addTryLine();
+  }
+
+  function showHint(puzzle = state.currentPuzzle) {
+    if (!puzzle || !PUZZLE_HINTS[puzzle]) {
+      appendOutput("No activity is open yet.");
       return;
     }
-    state.elapsedMs = currentElapsedTime();
-    state.timerOn = false;
-    state.timerStartedAt = 0;
-    if (timerInterval) window.clearInterval(timerInterval);
-    timerInterval = 0;
-    renderHud();
+    if (state.keys[puzzle]) {
+      appendOutput(`${PUZZLE_LABELS[puzzle]} stamp is already collected.`);
+      return;
+    }
+
+    const level = Math.min(state.hintLevels[puzzle] + 1, 3);
+    if (state.hintLevels[puzzle] >= 3) {
+      appendOutput("All three hint levels are shown. Use the final clue above.");
+      return;
+    }
+    state.hintLevels[puzzle] = level;
+    appendOutput(`Hint level ${level} of 3: ${PUZZLE_HINTS[puzzle][level - 1]}`);
     persistState();
-    appendOutput(`Timer stopped at ${formatTime(state.elapsedMs)}.`);
+    persistState();
   }
 
-  function resetGame() {
+  function submitAnswer(value) {
+    const puzzle = state.currentPuzzle;
+    const answer = String(value ?? "");
+
+    if (!puzzle) {
+      appendOutput("No activity is open. Choose a station on the map first.");
+      return false;
+    }
+    if (!normalizeInput(answer)) {
+      appendOutput("No answer entered. Choose an answer button or type one in the box.");
+      return false;
+    }
+
+    if (!isAcceptedPuzzleAnswer(puzzle, answer)) {
+      state.wrongAttempts[puzzle] += 1;
+      appendOutput(`Not yet. ${PUZZLE_FEEDBACK[puzzle]}`);
+      if (state.wrongAttempts[puzzle] >= 2) {
+        appendOutput("You have tried twice. Here is the next clue.");
+        showHint(puzzle);
+      }
+      renderPuzzlePanel();
+      const input = puzzlePanel.querySelector("[data-puzzle-answer-input]");
+      if (input instanceof HTMLInputElement) {
+        input.value = answer;
+        input.focus();
+      }
+      return false;
+    }
+
+    state.wrongAttempts[puzzle] = 0;
+    if (puzzle === "education") {
+      appendOutput("Success: my major is Information Technology (BSIT).");
+    } else if (puzzle === "skills") {
+      appendOutput("Success: that language or tool is in my resume.");
+    } else if (puzzle === "activities") {
+      appendOutput("Success: I shared working computers in small groups.");
+    }
+
+    if (puzzle === "projects") {
+      state.robot = { ...INITIAL_ROBOT };
+      renderPuzzlePanel();
+      for (const move of ROBOT_ROUTE) {
+        const result = moveRobot(state.robot, move);
+        state.robot = result.robot;
+        appendOutput(result.message);
+        renderPuzzlePanel();
+      }
+      appendOutput("Success: the robot reached E.");
+    }
+    awardStamp(puzzle);
+    return true;
+  }
+
+  function moveProjectRobot(command) {
+    if (state.currentPuzzle !== "projects" || state.keys.projects) {
+      appendOutput("The robot activity is not open. Choose Projects on the map.");
+      return;
+    }
+    const result = moveRobot(state.robot, command);
+    state.robot = result.robot;
+    appendOutput(result.error ? `Not yet. ${result.message}` : result.message);
+    renderPuzzlePanel();
+    if (state.robot.solved) awardStamp("projects");
+    else persistState();
+  }
+
+  function renderMapOutput() {
+    const mark = (station) => state.keys[station] ? "[x]" : "[ ]";
+    appendOutput(
+      `${mark("education")} Education -- ${mark("skills")} Skills\n` +
+      `      |                       |\n` +
+      `${mark("projects")} Projects -- ${mark("activities")} Activities`,
+    );
+  }
+
+  function showKeyStatus(station, prefix = "") {
+    const stations = station ? [station] : PUZZLE_STAMPS;
+    stations.forEach((id, index) => {
+      const status = `${STATION_LABELS[id]} key: ${state.keys[id] ? "found" : "not found yet"}.`;
+      appendOutput(index === 0 && prefix ? `${prefix}: ${status}` : status);
+    });
+  }
+
+  function inspectItem(rawItem) {
+    const prefix = explainWord("inspect", COMMAND_MEANINGS.inspect);
+    const item = normalizeInput(rawItem);
+    if (!item) {
+      appendOutput(`${prefix}: choose an item such as major, skills, projects, or activities.`);
+      return;
+    }
+
+    const aliases = {
+      major: "education/major",
+      education: "education/ada",
+      skills: "skills/programming",
+      projects: "projects/project 1 logic gates",
+      activities: "activities/volunteering",
+      "hour of code": "projects/project 2 hour of code",
+      robotics: "projects/project 3 ev3 robotics",
+    };
+    const selected = aliases[item] ?? item;
+    const [stationName, fileName] = selected.includes("/")
+      ? selected.split("/")
+      : [state.currentStation, selected];
+    const directory = DIRECTORIES[stationName];
+    const file = directory?.files.find((entry) => {
+      const name = normalizeInput(entry.name.replace(/\.txt$/i, ""));
+      return name === fileName || name.endsWith(` ${fileName}`);
+    });
+
+    if (!file) {
+      appendOutput(`${prefix}: I could not find that item. Try inspect major, skills, projects, or activities.`);
+      return;
+    }
+    appendOutput(`${prefix}: ${file.content}`);
+  }
+
+  async function visitStation(station, commandWord = "") {
+    if (!STATION_IDS.includes(station)) return;
+    if (isTraveling) {
+      appendOutput("Robot is moving. Wait for it to arrive.");
+      addTryLine();
+      return;
+    }
+    startTimer();
+    restartArmed = false;
+    let aliasPrefix = commandWord === "open" || commandWord === "goto"
+      ? `${explainWord(commandWord, COMMAND_MEANINGS[commandWord])}: `
+      : "";
+
+    if (state.currentStation === station) {
+      state.currentPuzzle = station;
+      renderPuzzlePanel();
+      renderHud();
+      appendOutput(`${aliasPrefix}Robot is already at ${STATION_LABELS[station]}. The activity is open.`);
+      persistState();
+      addTryLine();
+      return;
+    }
+
+    const path = getShortestPath(state.currentStation, station);
+    isTraveling = true;
+    state.currentPuzzle = null;
+    renderPuzzlePanel();
+    renderHud();
+
+    for (const step of path.slice(1)) {
+      if (!reducedMotion) {
+        await new Promise((resolve) => window.setTimeout(resolve, 220));
+      }
+      state.currentStation = step;
+      renderHud();
+      appendOutput(`${aliasPrefix}Moved to ${STATION_LABELS[step]}.`);
+      aliasPrefix = "";
+      persistState();
+    }
+
+    state.currentPuzzle = station;
+    isTraveling = false;
+    renderPuzzlePanel();
+    renderHud();
+    persistState();
+    addTryLine();
+  }
+
+  function findInspectItemCommand(command) {
+    const [name, ...args] = command.normalized.split(" ");
+    if (name !== "inspect") return null;
+    return args.join(" ");
+  }
+
+  async function processInput(raw) {
+    const input = String(raw ?? "").trim();
+    if (!input) return;
+
+    const parsed = parseGameInput(input);
+    appendOutput(`> ${input}`, "terminal-command");
+    commandHistory.push(input);
+    if (commandHistory.length > 50) commandHistory.shift();
+    historyIndex = commandHistory.length;
+    historyDraft = "";
+    autocompleteIndex = 0;
+    restartArmed = parsed.name === "restart" ? restartArmed : false;
+
+    if (parsed.name === "go") {
+      if (parsed.station) {
+        const commandWord = parsed.normalized.split(" ")[0];
+        await visitStation(parsed.station, commandWord);
+        return;
+      }
+      const suggestion = suggestStation(input);
+      if (suggestion) {
+        appendSuggestion(suggestion);
+        addTryLine();
+        return;
+      }
+      appendOutput("I don't know that one. Type help to see what works.");
+    } else if (parsed.name === "help") {
+      COMMAND_HELP.forEach((line) => appendOutput(line));
+      Object.keys(COMMAND_MEANINGS).forEach((word) => explainedWords.add(word));
+    } else if (parsed.name === "hint") {
+      appendOutput("Hint cost: 0 points.");
+      showHint();
+    } else if (parsed.name === "map") {
+      renderMapOutput();
+    } else if (parsed.name === "stats") {
+      const hintsUsed = Object.values(state.hintLevels).reduce((total, value) => total + value, 0);
+      appendOutput(`Time: ${formatTime(currentElapsedTime())}. Hints used: ${hintsUsed}.`);
+    } else if (parsed.name === "restart") {
+      if (!restartArmed) {
+        restartArmed = true;
+        appendOutput("Restart is ready. Type restart again to confirm; this clears saved stamps.");
+        addTryLine();
+        return;
+      }
+      restartGame();
+      addTryLine();
+      return;
+    } else if (parsed.name === "ls") {
+      appendOutput(`${explainWord("ls", COMMAND_MEANINGS.ls)}: Education, Skills, Projects, Activities.`);
+    } else if (parsed.name === "ls -a") {
+      if (HIDDEN_STUDY_FACT) {
+        appendOutput(`${explainWord("ls -a", COMMAND_MEANINGS["ls -a"])}: ${HIDDEN_STUDY_FACT.content}`);
+      } else {
+        appendOutput("No hidden fact is available.");
+      }
+    } else if (parsed.name === "whoami") {
+      appendOutput(`${explainWord("whoami", COMMAND_MEANINGS.whoami)}: ${RESUME_DATA.name} — ${RESUME_DATA.profile}`);
+    } else if (parsed.normalized === "sudo hire me") {
+      appendOutput(`${explainWord("sudo", COMMAND_MEANINGS.sudo)}: I cannot approve my own application. Nice try.`);
+    } else if (parsed.name === "cipher") {
+      appendOutput(`${explainWord("cipher", COMMAND_MEANINGS.cipher)}: the letters are CTJU; move each one back once.`);
+    } else if (parsed.name === "key") {
+      const prefix = explainWord("key", COMMAND_MEANINGS.key);
+      const station = parsed.args.find((item) => STATION_IDS.includes(item));
+      showKeyStatus(station, prefix === "key" ? "" : prefix);
+    } else if (parsed.name === "inspect") {
+      const item = findInspectItemCommand(parsed);
+      inspectItem(item ?? "");
+    } else {
+      const suggestion = suggestStation(input);
+      if (suggestion) {
+        appendSuggestion(suggestion);
+        addTryLine();
+        return;
+      }
+      appendOutput("I don't know that one. Type help to see what works.");
+      appendOutput("Try: type help to see the available commands.");
+      renderHud();
+      persistState();
+      return;
+    }
+
+    renderHud();
+    persistState();
+    addTryLine();
+  }
+
+  function restartGame() {
     if (timerInterval) window.clearInterval(timerInterval);
     timerInterval = 0;
     state = createInitialState();
+    restartArmed = false;
+    isTraveling = false;
     unlockedPanel.hidden = true;
     resumeContent.replaceChildren();
     if (downloadUrl) URL.revokeObjectURL(downloadUrl);
@@ -585,329 +899,114 @@ export function initializeResumeGame(root) {
 
     try {
       window.localStorage.removeItem(STORAGE_KEY);
-      appendOutput("Game reset. The keys, score, and timer are back to zero.");
+      appendOutput("Game restarted. All four stamps are available again.");
     } catch (error) {
       if (!(error instanceof DOMException)) throw error;
-      appendOutput("Reset failed: this browser would not clear the saved game.", "error");
+      appendOutput("Game restarted, but this browser could not clear its saved copy.");
     }
   }
 
-  function showHint(requestedPuzzle, automatic = false) {
-    const puzzle = requestedPuzzle || state.currentPuzzle;
-    if (!puzzle || !PUZZLE_HINTS[puzzle]) {
-      appendOutput(
-        "No active puzzle to hint. Open education, skills, projects/robotics, or activities/hour-of-code first.",
-        "error",
+  function setCoderModeOpen(open) {
+    coderMode.classList.toggle("is-open", open);
+    coderPanel.hidden = !open;
+    coderToggle.setAttribute("aria-expanded", String(open));
+    coderToggle.setAttribute("aria-label", open ? "Close coder mode" : "Open coder mode");
+    const icon = coderToggle.querySelector("span[aria-hidden='true']");
+    if (icon instanceof HTMLElement) icon.textContent = open ? "−" : "+";
+    const hiddenLabel = coderToggle.querySelector(".visually-hidden");
+    if (hiddenLabel instanceof HTMLElement) {
+      hiddenLabel.textContent = open ? "Close coder mode" : "Open coder mode";
+    }
+  }
+
+  function completeCommand(event) {
+    if (event.key === "Tab") {
+      event.preventDefault();
+      const current = normalizeInput(commandInput.value);
+      const matches = COMMAND_SUGGESTIONS.filter((suggestion) =>
+        normalizeInput(suggestion).startsWith(current),
       );
-      return;
-    }
-    if (state.keys[puzzle]) {
-      appendOutput(`Success: The ${KEY_LABELS[puzzle]} key is already found; no hint is needed.`);
-      return;
-    }
-
-    if (state.hintLevels[puzzle] >= PUZZLE_HINTS[puzzle].length) {
-      appendOutput(
-        `All three ${KEY_LABELS[puzzle]} hint levels are used. Try the answer shown in the puzzle panel.`,
-      );
-      return;
-    }
-
-    const hintNumber = Math.min(state.hintLevels[puzzle] + 1, PUZZLE_HINTS[puzzle].length);
-    state.hintLevels[puzzle] = hintNumber;
-    const label = automatic ? "AUTOMATIC HINT" : "HINT";
-    appendOutput(
-      `${label} LEVEL ${hintNumber}/3 / ${KEY_LABELS[puzzle]} / COST 0 POINTS: ${PUZZLE_HINTS[puzzle][hintNumber - 1]}`,
-    );
-    if (hintNumber === PUZZLE_HINTS[puzzle].length) {
-      appendOutput("You have seen all three hint levels. Try your answer in the puzzle box.");
-    }
-  }
-
-  function listDirectory(args) {
-    const includeHidden = args[0] === "-a";
-    const path = includeHidden ? args[1] : args[0];
-    const resolved = path ? resolveDirectoryPath(path) : null;
-    if (path && !resolved) {
-      appendOutput("Folder not found. Use ls to see the available folders.", "error");
-      return;
-    }
-
-    const directory = resolved?.directory ?? state.currentDirectory;
-    if (!directory) {
-      appendOutput("Resume folders: education/  skills/  projects/  activities/");
-      appendOutput("Choose one with open education, skills, projects, or activities.");
-      return;
-    }
-
-    const contents = DIRECTORIES[directory];
-    appendOutput(`${directory}/`);
-    contents.files.forEach(({ name }) => appendOutput(`  ${name}`));
-
-    if (directory === "projects") {
-      appendOutput("  robotics/  (open projects/robotics)");
-    }
-    if (directory === "activities") {
-      appendOutput("  hour-of-code/  (open activities/hour-of-code)");
-    }
-
-    if (includeHidden) {
-      const found = state.discovered[directory];
-      for (const file of contents.hidden) {
-        if (!found.includes(file.name)) found.push(file.name);
+      if (matches.length) {
+        commandInput.value = matches[autocompleteIndex % matches.length];
+        autocompleteIndex += 1;
       }
-      contents.hidden.forEach(({ name }) => appendOutput(`  ${name}`));
-      appendOutput("Hidden files are now listed. Use inspect <filename> to read one.");
-      renderPuzzlePanel();
-      persistState();
-    }
-  }
-
-  function inspectFile(name) {
-    if (!state.currentDirectory) {
-      appendOutput("No folder is open. Use open education, skills, projects, or activities first.", "error");
       return;
     }
 
-    const contents = DIRECTORIES[state.currentDirectory];
-    const visible = contents.files.find((file) => file.name === name);
-    if (visible) {
-      appendOutput(`${name}: ${visible.content}`);
-      return;
-    }
-
-    const hidden = contents.hidden.find((file) => file.name === name);
-    if (hidden && state.discovered[state.currentDirectory].includes(name)) {
-      appendOutput(`${name}: ${hidden.content}`);
-      return;
-    }
-    if (hidden) {
-      appendOutput("That file is hidden. Use ls -a in this folder first, then inspect it again.", "error");
-      return;
-    }
-    appendOutput("File not found in this folder. Use ls to list files, or ls -a to include hidden files.", "error");
-  }
-
-  function openDirectory(value) {
-    const resolved = resolveDirectoryPath(value);
-    if (!resolved) {
-      appendOutput("Folder not found. Use open education, skills, projects, or activities.", "error");
-      return;
-    }
-
-    state.currentDirectory = resolved.directory;
-    state.currentPuzzle = null;
-    appendOutput(`${DIRECTORIES[resolved.directory].label} folder opened.`);
-    DIRECTORIES[resolved.directory].files.forEach(({ name }) => appendOutput(`  ${name}`));
-
-    if (resolved.directory === "education") {
-      state.currentPuzzle = "education";
-      state.wrongAttempts.education = 0;
-      appendOutput("The coded major puzzle is ready. Decode the letters and enter your answer in the panel.");
-    } else if (resolved.directory === "skills") {
-      state.currentPuzzle = "skills";
-      state.wrongAttempts.skills = 0;
-      appendOutput("The skills puzzle is ready. Name one language or tool listed in my resume.");
-    } else if (resolved.subdirectory === "robotics") {
-      state.currentPuzzle = "projects";
-      state.wrongAttempts.projects = 0;
-      appendOutput("The robot puzzle is ready. Move the robot from S to E and avoid the black squares.");
-    } else if (resolved.subdirectory === "hour-of-code") {
-      state.currentPuzzle = "activities";
-      state.wrongAttempts.activities = 0;
-      appendOutput("The Hour of Code puzzle is ready. Find the line that stops the activity unnecessarily.");
-    } else if (resolved.directory === "projects") {
-      appendOutput("Open projects/robotics to start the robot route puzzle.");
-    } else if (resolved.directory === "activities") {
-      appendOutput("Open activities/hour-of-code to start the Hour of Code line puzzle.");
-    }
-
-    renderPuzzlePanel();
-    renderHud();
-    persistState();
-  }
-
-  function submitAnswer(value) {
-    if (!state.currentPuzzle) {
-      appendOutput("No puzzle is open. Open a resume section before entering an answer.", "error");
-      return;
-    }
-
-    const puzzle = state.currentPuzzle;
-    if (!value.trim()) {
-      appendOutput("No answer was entered. Type an answer in the puzzle box or choose one of its buttons.", "error");
-      return;
-    }
-
-    if (!isAcceptedPuzzleAnswer(puzzle, value)) {
-      state.wrongAttempts[puzzle] += 1;
-      appendOutput(PUZZLE_FEEDBACK[puzzle], "error");
-      if (state.wrongAttempts[puzzle] >= 2) showHint(puzzle, true);
-      renderPuzzlePanel();
-      return;
-    }
-
-    state.wrongAttempts[puzzle] = 0;
-    if (puzzle === "education") {
-      appendOutput("Success: Your answer identifies my major, Information Technology (BSIT).");
-    } else if (puzzle === "skills") {
-      appendOutput("Success: Your answer matches a language or tool listed in my resume.");
-    } else if (puzzle === "projects") {
-      appendOutput("Success: That route reaches E. Starting from S, the robot follows these moves:");
-      state.robot = { ...INITIAL_ROBOT };
-      for (const move of ROBOT_ROUTE) {
-        const result = moveRobot(state.robot, move);
-        state.robot = result.robot;
-        appendOutput(result.message);
-      }
-    } else {
-      appendOutput("Success: Line 4 stops the activity when computers are unavailable.");
-    }
-
-    renderPuzzlePanel();
-    awardKey(puzzle);
-  }
-
-  function moveProjectRobot(command) {
-    if (state.currentPuzzle !== "projects") {
-      appendOutput("No robot puzzle is open. Type open projects/robotics or click Open robotics first.", "error");
-      return;
-    }
-    const result = moveRobot(state.robot, command);
-    state.robot = result.robot;
-    appendOutput(result.message, result.error ? "error" : "");
-    renderPuzzlePanel();
-    if (state.robot.solved) awardKey("projects");
-    else persistState();
-  }
-
-  function nextStep() {
-    if (state.unlocked) {
-      return "Next: read the plain resume below, print it, or download the text file.";
-    }
-
-    if (state.currentPuzzle && !state.keys[state.currentPuzzle]) {
-      if (state.hintLevels[state.currentPuzzle] >= 3) {
-        return "Next: type the answer shown in the final hint into the puzzle box.";
-      }
-      return PUZZLE_NEXT_STEPS[state.currentPuzzle];
-    }
-
-    if (state.currentDirectory === "projects" && !state.currentPuzzle && !state.keys.projects) {
-      return "Next: type open projects/robotics, or click Open robotics to start the route puzzle.";
-    }
-    if (state.currentDirectory === "activities" && !state.currentPuzzle && !state.keys.activities) {
-      return "Next: type open activities/hour-of-code, or click Open Hour of Code to start its puzzle.";
-    }
-
-    const nextKey = KEY_IDS.find((key) => !state.keys[key]);
-    if (nextKey) {
-      return `Next: type open ${PUZZLE_PATHS[nextKey]}, or click the ${KEY_LABELS[nextKey]} button.`;
-    }
-    return "Next: type unlock to open the plain resume.";
-  }
-
-  function processCommand(raw) {
-    const input = raw.trim();
-    if (!input) return;
-    appendOutput(`> ${input}`, "command");
-    const normalized = input.toLowerCase().replace(/\s+/g, " ");
-
-    if (normalized === "sudo hire me") {
-      appendOutput("Permission denied: this command cannot change a hiring decision.", "error");
-    } else if (normalized === "racket") {
-      appendOutput(RACKET_ART);
-    } else {
-      const { name, args } = parseCommandLine(input);
-      if (name === "help") {
-        COMMAND_HELP.forEach((line) => appendOutput(line));
-      } else if (name === "ls") {
-        listDirectory(args);
-      } else if (name === "open") {
-        if (!args[0]) {
-          appendOutput("Usage: open <folder>. Choose education, skills, projects, or activities.", "error");
-        } else {
-          openDirectory(args.join(" "));
-        }
-      } else if (name === "inspect") {
-        if (!args[0]) {
-          appendOutput("Usage: inspect <filename>. Open a folder first, then name one of its files.", "error");
-        } else {
-          inspectFile(args[0]);
-        }
-      } else if (name === "hint") {
-        showHint(args[0]);
-      } else if (name === "answer") {
-        submitAnswer(args.join(" "));
-      } else if (name === "fix") {
-        if (!args[0]) {
-          appendOutput("Usage: fix <line number>. Enter a line number from the Hour of Code puzzle.", "error");
-        } else {
-          submitAnswer(args.join(" "));
-        }
-      } else if (name === "robot") {
-        if (!args[0]) {
-          appendOutput("Usage: robot <forward|left|right>. Choose a move for the open robotics puzzle.", "error");
-        } else {
-          moveProjectRobot(args[0].toLowerCase());
-        }
-      } else if (name === "timer") {
-        if (args[0] === "on") startTimer();
-        else if (args[0] === "off") stopTimer();
-        else appendOutput("Timer command not recognized. Type timer on to start or timer off to stop it.", "error");
-      } else if (name === "unlock") {
-        if (keyCount(state) === KEY_IDS.length) revealResume();
-        else appendOutput(`Not unlocked: ${keyCount(state)} of 4 keys are found. Find the remaining keys first.`);
-      } else if (name === "reset") {
-        resetGame();
-      } else if (name === "clear") {
-        output.replaceChildren();
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      if (!commandHistory.length) return;
+      event.preventDefault();
+      if (event.key === "ArrowUp") {
+        if (historyIndex === commandHistory.length) historyDraft = commandInput.value;
+        historyIndex = Math.max(0, historyIndex - 1);
+        commandInput.value = commandHistory[historyIndex];
+      } else if (historyIndex < commandHistory.length - 1) {
+        historyIndex += 1;
+        commandInput.value = commandHistory[historyIndex];
       } else {
-        appendOutput("Command not found. Type help to see valid commands.", "error");
+        historyIndex = commandHistory.length;
+        commandInput.value = historyDraft;
       }
     }
-
-    renderHud();
-    if (normalized !== "reset") persistState();
-    appendOutput(nextStep());
-  }
-
-  function bootTerminal() {
-    output.replaceChildren();
-    const bootLines = [
-      "BOOT / Huseyn Najafli resume terminal",
-      "INDEX / education · skills · projects · activities",
-      "AUDIO / off",
-      "OBJECTIVE / Find four keys, one for each resume section.",
-      "Type help or select a quick command.",
-    ];
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const delay = reducedMotion ? 0 : 120;
-    bootLines.forEach((line, index) => {
-      window.setTimeout(() => appendOutput(line), delay * index);
-    });
-    window.setTimeout(() => {
-      if (loaded.warning) appendOutput(loaded.warning, "error");
-      if (state.unlocked) {
-        appendOutput("Saved game loaded. All four keys are found; the plain resume is unlocked below.");
-      }
-    }, delay * bootLines.length);
   }
 
   commandForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    processCommand(commandInput.value);
+    const value = commandInput.value;
     commandInput.value = "";
-    commandInput.focus();
+    void processInput(value);
+  });
+  commandInput.addEventListener("keydown", completeCommand);
+  output.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const suggestionButton = target.closest("button[data-station-suggestion]");
+    if (!(suggestionButton instanceof HTMLButtonElement)) return;
+    const command = suggestionButton.dataset.stationSuggestion;
+    if (command) void processInput(command);
+  });
+  coderToggle.addEventListener("click", () => {
+    setCoderModeOpen(coderPanel.hidden);
   });
 
   root.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
-    const button = target.closest("button[data-command]");
-    if (!(button instanceof HTMLButtonElement)) return;
-    processCommand(button.dataset.command ?? "");
-    commandInput.focus();
+    restartArmed = false;
+
+    const stationButton = target.closest("button[data-station]");
+    if (stationButton instanceof HTMLButtonElement) {
+      const station = stationButton.dataset.station;
+      if (station) void visitStation(station);
+      return;
+    }
+
+    const answerButton = target.closest("button[data-puzzle-answer]");
+    if (answerButton instanceof HTMLButtonElement) {
+      submitAnswer(answerButton.dataset.puzzleAnswer ?? "");
+      addTryLine();
+      return;
+    }
+
+    const hintButton = target.closest("button[data-show-hint]");
+    if (hintButton instanceof HTMLButtonElement) {
+      showHint(hintButton.dataset.showHint);
+      persistState();
+      addTryLine();
+      return;
+    }
+
+    const moveButton = target.closest("button[data-robot-move]");
+    if (moveButton instanceof HTMLButtonElement) {
+      const move = moveButton.dataset.robotMove;
+      if (move) moveProjectRobot(move);
+      addTryLine();
+      return;
+    }
+
+    if (target.closest("button[data-robot-reset]")) {
+      resetRobot();
+    }
   });
 
   puzzlePanel.addEventListener("submit", (event) => {
@@ -915,8 +1014,8 @@ export function initializeResumeGame(root) {
     if (!(target instanceof HTMLFormElement) || !target.dataset.answerPuzzle) return;
     event.preventDefault();
     const formData = new FormData(target);
-    processCommand(`answer ${String(formData.get("answer") ?? "")}`);
-    commandInput.focus();
+    submitAnswer(String(formData.get("answer") ?? ""));
+    addTryLine();
   });
 
   printButton.addEventListener("click", () => window.print());
@@ -924,13 +1023,23 @@ export function initializeResumeGame(root) {
   downloadLink.addEventListener("click", (event) => {
     if (!downloadLink.href) {
       event.preventDefault();
-      appendOutput("Resume download is not ready yet.", "error");
+      appendOutput("Resume download is not ready yet.");
     }
   });
 
   renderHud();
   renderPuzzlePanel();
-  if (keyCount(state) === KEY_IDS.length) revealResume(false);
+  if (state.unlocked || stationCount(state) === PUZZLE_STAMPS.length) {
+    state.unlocked = true;
+    state.timerOn = false;
+    state.timerStartedAt = 0;
+    renderResumeSummary();
+    unlockedPanel.hidden = false;
+  }
   if (state.timerOn) timerInterval = window.setInterval(renderHud, 1000);
-  bootTerminal();
+  setCoderModeOpen(!window.matchMedia("(max-width: 700px)").matches);
+  appendOutput("Station route ready. Four stamps are waiting.");
+  appendOutput("Try: choose a station on the map, or type help.");
+  if (loaded.warning) appendOutput(loaded.warning);
+  if (state.unlocked) appendOutput("Saved game loaded. The plain resume is unlocked below.");
 }

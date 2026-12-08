@@ -1,46 +1,100 @@
-// Command parsing and path validation for the resume terminal.
+// Parse optional typed shortcuts for the station-based resume game.
 
-const VALID_PATHS = new Set([
+import { isWithinOneEdit, normalizeInput } from "./input.js";
+
+export const STATION_IDS = ["education", "skills", "projects", "activities"];
+
+export const COMMAND_HELP = [
+  "help [lists typed shortcuts]: shows what works.",
+  "go <station>: moves the robot to one station.",
+  "open <station> [moves to a station]: same as go.",
+  "goto <station> [another way to say go to]: same destination.",
+  "education / skills / projects / activities: move there.",
+  "hint: shows the next clue for the current activity.",
+  "map: shows which stamps you have collected.",
+  "stats: shows your time and hints used.",
+  "restart: asks twice before starting over.",
+  "ls [shows what is here]: lists the four stations.",
+  "ls -a [reveals one hidden fact]: shows a fact from my notes.",
+  "inspect <item> [reads one resume item]: shows a selected fact.",
+  "cipher [a secret code]: shows the education letter clue.",
+  "key [a marker for one resume section]: shows stamp progress.",
+  "whoami [says who I am]: shows one line from my profile.",
+  "sudo hire me [pretend administrator command]: shows a dry reply.",
+];
+
+export const COMMAND_SUGGESTIONS = [
+  "help",
+  "go education",
+  "go skills",
+  "go projects",
+  "go activities",
+  "open education",
+  "open skills",
+  "open projects",
+  "open activities",
+  "goto education",
+  "goto skills",
+  "goto projects",
+  "goto activities",
   "education",
   "skills",
   "projects",
-  "projects/robotics",
   "activities",
-  "activities/hour-of-code",
-]);
-
-export const COMMAND_HELP = [
-  "ls [shows visible files]: list files in the open directory",
-  "ls -a [shows hidden files too]: list visible and hidden files",
-  "directory [folder]: one section of the resume",
-  "inspect [read one file]: show a file in the open directory",
-  "cipher [secret code]: decode the education puzzle",
-  "key [marker for a resume section]: collect all four to unlock the resume",
-  "help                 show this command list",
-  "open <directory>     enter education, skills, projects, or activities",
-  "hint [key]           get the next clue; each level costs 0 points",
-  "answer <text>        submit an answer to the current puzzle",
-  "robot <move>         move with forward, left, or right",
-  "fix <line>           choose a line in the Hour of Code puzzle",
-  "timer on|off         start or stop the optional timer",
-  "unlock               open the resume after finding all four keys",
-  "racket               print a small tennis-racket drawing",
-  "sudo hire me         try the deliberately fake admin command",
-  "reset                clear this browser's saved game",
+  "hint",
+  "map",
+  "stats",
+  "restart",
+  "ls",
+  "ls -a",
+  "inspect major",
+  "inspect skills",
+  "inspect projects",
+  "inspect activities",
+  "cipher",
+  "key",
+  "whoami",
+  "sudo hire me",
 ];
 
-export function parseCommandLine(value) {
-  const trimmed = value.trim();
-  if (!trimmed) return { name: "", args: [] };
+function stationCandidate(normalized) {
+  if (STATION_IDS.includes(normalized)) return normalized;
 
-  const [name, ...args] = trimmed.split(/\s+/);
-  return { name: name.toLowerCase(), args };
+  const match = normalized.match(/^(?:go(?:\s+to)?|goto|open)(?:\s+(.+))?$/);
+  return match ? match[1] ?? "" : null;
 }
 
-export function resolveDirectoryPath(value) {
-  const path = value.trim().toLowerCase().replace(/^\/+|\/+$/g, "");
-  if (!VALID_PATHS.has(path)) return null;
+export function parseGameInput(value) {
+  const normalized = normalizeInput(value);
+  if (!normalized) return { name: "", args: [], normalized };
 
-  const [directory, subdirectory] = path.split("/");
-  return { directory, subdirectory: subdirectory ?? null };
+  const candidate = stationCandidate(normalized);
+  if (candidate !== null) {
+    return {
+      name: "go",
+      station: STATION_IDS.includes(candidate) ? candidate : null,
+      candidate,
+      args: [],
+      normalized,
+    };
+  }
+
+  if (normalized === "ls -a") {
+    return { name: "ls -a", args: [], normalized };
+  }
+
+  const [name, ...args] = normalized.split(" ");
+  return { name, args, normalized };
+}
+
+export function suggestStation(value) {
+  const normalized = normalizeInput(value);
+  const parsedCandidate = stationCandidate(normalized);
+  const candidate = parsedCandidate ??
+    (normalized && !normalized.includes(" ") ? normalized : null);
+  if (!candidate || candidate.includes(" ")) return null;
+
+  const matches = STATION_IDS.filter((station) => isWithinOneEdit(candidate, station));
+  if (matches.length !== 1) return null;
+  return `go ${matches[0]}`;
 }

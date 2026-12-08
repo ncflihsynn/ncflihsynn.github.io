@@ -92,6 +92,10 @@ export const PUZZLE_ANSWERS = {
     "line 4 ends the activity",
     "fix line 4",
     "number four",
+    "share working computers in small groups",
+    "shared working computers in small groups",
+    "sharing working computers in small groups",
+    "I shared working computers in small groups",
   ],
 };
 
