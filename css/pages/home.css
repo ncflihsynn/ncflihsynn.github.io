@@ -72,8 +72,8 @@
 }
 
 .home-portrait {
-  margin: 0;
-  transform: translateY(-0.5rem);
+  align-self: start;
+  margin: 2rem 0 0;
 }
 
 .home-profile {
@@ -87,12 +87,12 @@
 
 @keyframes headline-write {
   from {
-    clip-path: inset(0 100% 0 0);
+    clip-path: inset(0 100% -0.15em 0);
     transform: translateX(-0.2em);
   }
 
   to {
-    clip-path: inset(0 0 0 0);
+    clip-path: inset(0 0 -0.15em 0);
     transform: translateX(0);
   }
 }
@@ -115,6 +115,7 @@
 
   .home-portrait {
     max-width: 24rem;
+    margin-top: 0;
   }
 
 }
