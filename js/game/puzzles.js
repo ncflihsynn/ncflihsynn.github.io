@@ -1,11 +1,5 @@
 // Small, fact-based puzzles for the four resume directories.
 
-export const TRUTH_STATEMENTS = [
-  "I started studying at ADA University in 2021.",
-  "I am a first-year BSIT student at ADA University.",
-  "I am a member of the AI Club at ADA University.",
-];
-
 export const HOUR_OF_CODE_LINES = [
   "computers = find_working_computers()",
   "groups = split_students(size=3_or_4)",
@@ -29,6 +23,17 @@ export const INITIAL_ROBOT = {
   solved: false,
 };
 
+export const ROBOT_ROUTE = [
+  "forward",
+  "left",
+  "forward",
+  "right",
+  "forward",
+  "forward",
+  "left",
+  "forward",
+];
+
 const DIRECTIONS = ["north", "east", "south", "west"];
 const VECTORS = {
   north: [-1, 0],
@@ -37,25 +42,14 @@ const VECTORS = {
   west: [0, -1],
 };
 
-function normalize(value) {
-  return value.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
-}
-
-export function checkEducationAnswer(answer) {
-  return normalize(answer) === "bsit";
-}
-
-export function checkTruthAnswer(answer) {
-  return answer.trim() === "1";
-}
-
-export function checkBugLine(answer) {
-  return answer.trim() === "4";
-}
-
 export function moveRobot(robot, command) {
+  const position = (current) =>
+    `row ${current.row + 1}, column ${current.column + 1}`;
   if (robot.solved) {
-    return { robot, message: "The robot has already reached the exit." };
+    return {
+      robot,
+      message: `The robot is already at the exit and remains at ${position(robot)}.`,
+    };
   }
 
   if (command === "left" || command === "right") {
@@ -63,11 +57,18 @@ export function moveRobot(robot, command) {
     const turn = command === "left" ? -1 : 1;
     const nextIndex = (currentIndex + turn + DIRECTIONS.length) % DIRECTIONS.length;
     const nextRobot = { ...robot, direction: DIRECTIONS[nextIndex] };
-    return { robot: nextRobot, message: `Robot turned ${command}; now facing ${nextRobot.direction}.` };
+    return {
+      robot: nextRobot,
+      message: `Turned ${command}. Robot is now at ${position(nextRobot)}, facing ${nextRobot.direction}.`,
+    };
   }
 
   if (command !== "forward") {
-    return { robot, message: "Use forward, left, or right." };
+    return {
+      robot,
+      error: true,
+      message: "Move not recognized. Choose Forward, Turn left, or Turn right.",
+    };
   }
 
   const [rowDelta, columnDelta] = VECTORS[robot.direction];
@@ -75,13 +76,27 @@ export function moveRobot(robot, command) {
   const column = robot.column + columnDelta;
   const cell = ROBOT_GRID[row]?.[column];
 
-  if (cell === undefined || cell === "#") {
-    return { robot, message: "Blocked. The robot stays where it is." };
+  if (cell === undefined) {
+    return {
+      robot,
+      error: true,
+      message: `The grid edge is in the way. Robot stays at ${position(robot)}. Turn before moving forward.`,
+    };
+  }
+
+  if (cell === "#") {
+    return {
+      robot,
+      error: true,
+      message: `A wall is in the way. Robot stays at ${position(robot)}. Try turning.`,
+    };
   }
 
   const nextRobot = { ...robot, row, column, solved: cell === "E" };
   return {
     robot: nextRobot,
-    message: nextRobot.solved ? "Exit reached. Project key recovered." : "Robot moved forward.",
+    message: nextRobot.solved
+      ? `Moved forward. Robot is now at ${position(nextRobot)} and has reached the exit.`
+      : `Moved forward. Robot is now at ${position(nextRobot)}.`,
   };
 }

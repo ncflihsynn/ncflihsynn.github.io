@@ -30,7 +30,16 @@
           <span data-sound-status>Sound off</span>
         </div>
         <h1 id="game-title">Resume terminal</h1>
-        <p class="game-objective"><span>Objective</span> Find the four keys hidden in my resume.</p>
+        <p class="game-objective"><span>Objective</span> Find four keys [markers for the resume sections] hidden in my resume.</p>
+        <details class="how-to-play" open>
+          <summary>How to play</summary>
+          <ol>
+            <li>Goal: Find four keys and unlock the plain resume below the game.</li>
+            <li>Move: Use <code>ls</code> [shows visible files], <code>ls -a</code> [shows hidden files too], and <code>open</code> [enter a folder]; a directory [folder] holds related files.</li>
+            <li>Answer: Decode the cipher [secret code] or solve the puzzle on the right, then type in its answer box or use a button. <code>inspect</code> [read one file].</li>
+            <li>Hint: Select Get a hint or type <code>hint</code>. Each hint level costs 0 points.</li>
+          </ol>
+        </details>
         <div class="game-hud" aria-label="Game progress">
           <div class="hud-total">
             <p class="eyebrow">Keys found</p>
@@ -45,10 +54,10 @@
             <p class="hud-value" data-timer>Off</p>
           </div>
           <ol class="key-tracker" aria-label="Resume keys">
-            <li data-key-id="education"><span>01</span> Education <strong>Locked</strong></li>
-            <li data-key-id="skills"><span>02</span> Skills <strong>Locked</strong></li>
-            <li data-key-id="projects"><span>03</span> Projects <strong>Locked</strong></li>
-            <li data-key-id="activities"><span>04</span> Activities <strong>Locked</strong></li>
+            <li data-key-id="education"><span>01</span> Education key <strong>Not found yet</strong></li>
+            <li data-key-id="skills"><span>02</span> Skills key <strong>Not found yet</strong></li>
+            <li data-key-id="projects"><span>03</span> Projects key <strong>Not found yet</strong></li>
+            <li data-key-id="activities"><span>04</span> Activities key <strong>Not found yet</strong></li>
           </ol>
         </div>
         <div class="game-layout">
@@ -63,7 +72,7 @@
               </div>
             </div>
             <form class="command-form" data-command-form>
-              <label for="terminal-command">Enter a command</label>
+              <label for="terminal-command">Type a command</label>
               <div class="command-entry">
                 <span aria-hidden="true">&gt;</span>
                 <input id="terminal-command" name="command" type="text" autocomplete="off" spellcheck="false" aria-describedby="command-help">
@@ -87,9 +96,9 @@
           </div>
           <section class="puzzle-panel" aria-labelledby="puzzle-heading">
             <p class="eyebrow">Field notes / 04 keys</p>
-            <h2 id="puzzle-heading">Current challenge</h2>
+            <h2 id="puzzle-heading">Your task now</h2>
             <div class="puzzle-content" data-puzzle-panel role="status" aria-live="polite">
-              <p>Open a resume directory to inspect its files and challenge.</p>
+              <p>Choose a resume folder to begin. Type open education, skills, projects, or activities, or click an open button.</p>
             </div>
           </section>
         </div>
