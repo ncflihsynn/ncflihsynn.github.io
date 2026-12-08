@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Checks for shared resume-game input and answer matching.">
+    <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+    <title>Game input checks — Huseyn Najafli</title>
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/layout.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/pages/answer-tests.css">
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="site-header">
+      <a class="site-brand" href="index.html">Huseyn Najafli <span class="index-mark">SITE 1101</span></a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="index.html">Home</a>
+        <a href="about.html">About</a>
+        <a href="projects.html">Projects</a>
+        <a href="resume-game.html">Resume game</a>
+      </nav>
+    </header>
+    <main class="page-shell" id="main-content">
+      <p class="page-kicker">Test bench / Shared input</p>
+      <h1>Game input checks</h1>
+      <p>These examples test the same normalizer, command parser, and answer matcher used by the game.</p>
+      <p class="answer-test-summary" data-test-summary role="status" aria-live="polite">Running game input checks…</p>
+      <div class="answer-test-table-wrap">
+        <table class="answer-test-table">
+          <thead>
+            <tr>
+              <th scope="col">Result</th>
+              <th scope="col">Check</th>
+              <th scope="col">Input</th>
+              <th scope="col">Expected</th>
+              <th scope="col">Actual</th>
+            </tr>
+          </thead>
+          <tbody data-test-results></tbody>
+        </table>
+      </div>
+      <p><a href="resume-game.html">Return to the resume game</a></p>
+    </main>
+    <footer class="site-footer">
+      <p>Huseyn Najafli · SITE 1101</p>
+      <div class="footer-links">
+        <a href="https://github.com/ncflihsynn">GitHub profile</a>
+        <a href="https://github.com/ncflihsynn/ncflihsynn.github.io">GitHub repository</a>
+      </div>
+    </footer>
+    <script type="module" src="js/game/game-tests.js"></script>
+  </body>
+</html>
