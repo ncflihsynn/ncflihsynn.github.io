@@ -93,7 +93,7 @@ function createRoadState() {
     duckCorridor: { solved: false, checkpointX: 0 },
     movingPlatforms: { solved: false, checkpointX: 0 },
     cratePlate: { solved: false, crateX: 0, carried: false, platePressed: false },
-    timedBridge: { solved: false, timerMs: 0, retractMs: 0, checkpointX: 0 },
+    timedBridge: { solved: false, timerMs: 0, segments: 0, stepMs: 0, extending: false, checkpointX: 0 },
   };
 }
 
@@ -305,6 +305,10 @@ export function isValidRun(run) {
         !Number.isFinite(timedBridge.timerMs) || timedBridge.timerMs < 0 ||
         (timedBridge.retractMs !== undefined &&
           (!Number.isFinite(timedBridge.retractMs) || timedBridge.retractMs < 0)) ||
+        (timedBridge.segments !== undefined &&
+          (!isNonNegativeInteger(timedBridge.segments) || timedBridge.segments > 6 ||
+           !Number.isFinite(timedBridge.stepMs) || timedBridge.stepMs < 0 || timedBridge.stepMs >= 80 ||
+           typeof timedBridge.extending !== "boolean")) ||
         !Number.isFinite(timedBridge.checkpointX) ||
         !run.notebook.every((entry) => isRecord(entry) &&
           typeof entry.gateId === "string" &&
@@ -362,7 +366,19 @@ export function upgradeRun(run) {
   upgraded.perks ??= { lyceumLogic: false, campusBoots: false };
   upgraded.shields ??= 0;
   upgraded.soundOn ??= false;
-  upgraded.roadGames.timedBridge.retractMs ??= 0;
+  const bridge = upgraded.roadGames.timedBridge;
+  if (bridge.segments === undefined) {
+    const retractMs = bridge.retractMs ?? 0;
+    const elapsed = Math.max(0, 6000 - bridge.timerMs);
+    bridge.extending = bridge.timerMs > 0;
+    bridge.segments = bridge.extending
+      ? Math.min(6, Math.floor(elapsed / 80))
+      : Math.min(6, Math.ceil(retractMs / 80));
+    bridge.stepMs = bridge.extending
+      ? (bridge.segments === 6 ? 0 : elapsed % 80)
+      : (bridge.segments === 0 ? 0 : (80 - retractMs % 80) % 80);
+  }
+  delete bridge.retractMs;
   upgraded.player.bridgeFalling ??= false;
   for (const entry of upgraded.notebook) {
     const lesson = GATE_LESSONS[entry.gateId];

@@ -799,9 +799,10 @@ function initializeSideScroller(root) {
     const messages = updateRoadProgress(state, roadLayout, deltaMs);
     if (messages.length) announce(messages.at(-1));
     state.hazardCooldownMs = Math.max(0, state.hazardCooldownMs - deltaMs);
+    const shieldsBefore = state.shields;
     if (collideWithSaw(state, roadLayout, floorY, state.elapsedMs, state.hazardCooldownMs)) {
       state.hazardCooldownMs = 550;
-      announce("Saw contact. Pushed back.");
+      announce(state.shields < shieldsBefore ? "Shield absorbed a saw hit." : "Saw contact. Pushed back.");
     }
   }
 

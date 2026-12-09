@@ -32,7 +32,7 @@ Opened gates leave lesson plaques nearby. Press E beside a plaque to read it; th
 
 An early saw teaches crouching. After Gate C, a floor saw, an overhead saw, and a marked safe ledge form a shorter corridor; Easy mode removes all saws.
 
-Press E near the bridge lever to extend six ground-level segments. The timer lasts six seconds, then the bridge retracts; falling from it returns you to the checkpoint without a penalty.
+Press E near the bridge lever to toggle six ground-level segments, even while they are moving. Each pull restarts the six-second timer; at zero the bridge retracts. Falling from it returns you to the checkpoint without a penalty. A shield absorbs one saw hit.
 
 Open `game-tests.html` over Live Server for the input, Gate A–D, zone, checkpoint, hazard, road-puzzle, save, and reset checks. The summary reports pass/fail counts for each group. Open `answer-tests.html` to run the earlier terminal-game answer matcher checks.
 

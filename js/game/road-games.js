@@ -53,7 +53,7 @@ export function getRoadLayout(viewportWidth) {
   };
   const duckSaws = [
     { id: "floor", startX: x(4.92), endX: x(4.96), yOffset: 15, radius: 13, phase: 0, height: "floor" },
-    { id: "overhead", startX: x(5.18), endX: x(5.22), yOffset: 165, radius: 13, phase: 0.7, height: "overhead" },
+    { id: "overhead", startX: x(5.18), endX: x(5.22), yOffset: 145, radius: 13, phase: 0.7, height: "overhead" },
   ];
   const pit = { start: x(ROAD_MARKS.platformsStart), end: x(ROAD_MARKS.platformsEnd) };
   const platforms = [0, 1].map((index) => ({
@@ -113,18 +113,23 @@ export function getActiveSaws(run, road) {
 }
 
 export function getBridgeSegments(bridge, bridgeState, floorY) {
-  const timerMs = bridgeState.timerMs;
-  const count = timerMs > 0
-    ? Math.min(BRIDGE_SEGMENTS, Math.floor((6000 - timerMs) / BRIDGE_STEP_MS))
-    : Math.ceil((bridgeState.retractMs ?? 0) / BRIDGE_STEP_MS);
   const width = (bridge.end - bridge.start) / BRIDGE_SEGMENTS;
-  return Array.from({ length: Math.max(0, count) }, (_, index) => ({
+  return Array.from({ length: bridgeState.segments }, (_, index) => ({
     x: bridge.start + index * width,
     y: floorY,
     width,
     height: 12,
     oneWay: true,
   }));
+}
+
+function moveBridge(bridge, deltaMs) {
+  const steps = Math.floor((bridge.stepMs + deltaMs) / BRIDGE_STEP_MS);
+  bridge.stepMs = (bridge.stepMs + deltaMs) % BRIDGE_STEP_MS;
+  bridge.segments = Math.max(0, Math.min(BRIDGE_SEGMENTS,
+    bridge.segments + (bridge.extending ? steps : -steps)));
+  if ((bridge.extending && bridge.segments === BRIDGE_SEGMENTS) ||
+      (!bridge.extending && bridge.segments === 0)) bridge.stepMs = 0;
 }
 
 export function checkpointBefore(checkpoints, xPosition) {
@@ -152,13 +157,16 @@ export function updateRoadProgress(run, road, deltaMs) {
   }
   const bridge = run.roadGames.timedBridge;
   if (bridge.timerMs > 0) {
-    const remaining = bridge.timerMs;
-    bridge.timerMs = Math.max(0, remaining - deltaMs);
+    const activeMs = Math.min(bridge.timerMs, deltaMs);
+    moveBridge(bridge, activeMs);
+    bridge.timerMs -= activeMs;
     if (bridge.timerMs === 0) {
-      bridge.retractMs = Math.max(0, BRIDGE_RETRACT_MS - (deltaMs - remaining));
+      bridge.extending = false;
+      bridge.stepMs = 0;
+      moveBridge(bridge, deltaMs - activeMs);
     }
-  } else if (bridge.retractMs > 0) {
-    bridge.retractMs = Math.max(0, bridge.retractMs - deltaMs);
+  } else {
+    moveBridge(bridge, deltaMs);
   }
   if (!run.player.bridgeFalling && run.player.x >= road.bridge.end + 36) {
     run.roadGames.timedBridge.solved = true;
@@ -198,9 +206,11 @@ export function interactWithRoadObject(run, road) {
   }
 
   if (Math.abs(player.x + 16 - road.bridge.lever) <= 68) {
-    run.roadGames.timedBridge.timerMs = 6000;
-    run.roadGames.timedBridge.retractMs = 0;
-    return "Bridge extended. Run now.";
+    const bridge = run.roadGames.timedBridge;
+    bridge.extending = !bridge.extending;
+    bridge.timerMs = 6000;
+    bridge.stepMs = 0;
+    return bridge.extending ? "Bridge extending." : "Bridge retracting.";
   }
   return null;
 }
@@ -218,6 +228,10 @@ export function collideWithSaw(run, road, floorY, elapsedMs, cooldownMs = 0) {
     if (Math.abs(player.x + 16 - sawX) < saw.radius + 16 &&
         player.y < sawY + saw.radius &&
         player.y + height > sawY - saw.radius) {
+      if (run.shields > 0) {
+        run.shields -= 1;
+        return true;
+      }
       const direction = player.facing || 1;
       player.x = Math.max(0, player.x - direction * 144);
       player.velocityX = 0;

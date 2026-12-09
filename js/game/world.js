@@ -76,29 +76,6 @@ function drawDimensionMark(context, x, floorY, palette) {
   context.fillRect(x + 45, top - 6, 28, 12);
 }
 
-function drawGear(context, x, floorY, size, palette) {
-  const y = floorY - size - 34;
-  const teeth = 12;
-  context.fillStyle = palette.paperDark;
-  context.strokeStyle = palette.ink;
-  context.lineWidth = 3;
-  context.beginPath();
-  for (let index = 0; index < teeth * 2; index += 1) {
-    const radius = index % 2 === 0 ? size : size * 0.78;
-    const angle = (Math.PI * index) / teeth;
-    const pointX = x + Math.cos(angle) * radius;
-    const pointY = y + Math.sin(angle) * radius;
-    if (index === 0) context.moveTo(pointX, pointY);
-    else context.lineTo(pointX, pointY);
-  }
-  context.closePath();
-  context.fill();
-  context.stroke();
-  context.fillStyle = palette.paper;
-  context.fillRect(x - 5, y - 5, 10, 10);
-  context.strokeRect(x - 5, y - 5, 10, 10);
-}
-
 function drawBreadboard(context, x, floorY, palette) {
   const y = floorY - 104;
   context.fillStyle = palette.paperDark;
@@ -141,14 +118,11 @@ function drawTennisNet(context, x, floorY, palette) {
   context.stroke();
 }
 
-function drawProps(context, floorY, cameraX, viewportWidth, layout, reducedMotion, palette) {
-  const scale = viewportWidth / 640;
-  const [education, skills, projects, activities] = layout.zones;
+function drawProps(context, floorY, cameraX, layout, reducedMotion, palette) {
+  const [education, , projects, activities] = layout.zones;
   context.save();
   context.translate(-cameraX * (reducedMotion ? 1 : 0.78), 0);
   drawDimensionMark(context, education.start + (education.end - education.start) * 0.28, floorY, palette);
-  drawGear(context, skills.start + (skills.end - skills.start) * 0.34, floorY, 24 * scale, palette);
-  drawGear(context, skills.start + (skills.end - skills.start) * 0.7, floorY, 17 * scale, palette);
   drawBreadboard(context, projects.start + (projects.end - projects.start) * 0.26, floorY, palette);
   drawTennisNet(context, activities.start + (activities.end - activities.start) * 0.32, floorY, palette);
   context.restore();
@@ -669,7 +643,7 @@ function drawRoadObjects(
   }
 
   const bridgeState = state.roadGames.timedBridge;
-  const bridgeActive = bridgeState.timerMs > 0;
+  const bridgeActive = bridgeState.extending;
   context.fillStyle = palette.paperDark;
   context.strokeStyle = palette.ink;
   context.lineWidth = 3;
@@ -727,7 +701,7 @@ export function drawWorld(
   context.fillRect(0, 0, width, height);
   drawGrid(context, width, height, floorY, state.cameraX, reducedMotion, palette);
   drawWorldZones(context, floorY, state.cameraX, width, layout.zones, palette);
-  drawProps(context, floorY, state.cameraX, width, layout, reducedMotion, palette);
+  drawProps(context, floorY, state.cameraX, layout, reducedMotion, palette);
   const pits = road ? [
     road.platformsPit,
     road.bridge,

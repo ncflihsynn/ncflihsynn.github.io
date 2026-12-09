@@ -289,12 +289,12 @@ function bridgeWorks(width) {
     updateRoadProgress(run, road, 1000 / 60);
   }
   if (run.player.x < road.bridge.end + 36) return false;
+  run.player.x = road.bridge.lever - 16;
+  interactWithRoadObject(run, road);
   run.player.x = (road.bridge.start + road.bridge.end) / 2;
   run.player.y = 252;
   run.player.grounded = true;
   run.checkpointX = road.checkpoints.filter((position) => position < road.bridge.start).at(-1);
-  run.roadGames.timedBridge.timerMs = 0;
-  run.roadGames.timedBridge.retractMs = 480;
   for (let count = 5; count >= 0; count -= 1) {
     updateRoadProgress(run, road, 80);
     if (getBridgeSegments(road.bridge, run.roadGames.timedBridge, 300).length !== count) return false;
@@ -309,6 +309,76 @@ function bridgeWorks(width) {
 }
 
 const bridgeChecksPass = [320, 640, 1440].every(bridgeWorks);
+
+function bridgeToggleWorks() {
+  const run = startNewGame();
+  const road = getRoadLayout(640);
+  const bridge = run.roadGames.timedBridge;
+  run.player.x = road.bridge.lever - 16;
+  const pull = () => interactWithRoadObject(run, road);
+  const step = (ms) => updateRoadProgress(run, road, ms);
+  const count = () => getBridgeSegments(road.bridge, bridge, 300).length;
+  pull(); step(240);
+  if (count() !== 3 || !bridge.extending) return false;
+  pull(); step(80);
+  if (count() !== 2 || bridge.extending || bridge.timerMs !== 5920) return false;
+  pull(); step(80);
+  if (count() !== 3 || !bridge.extending || bridge.timerMs !== 5920) return false;
+  step(240);
+  if (count() !== 6) return false;
+  pull(); step(480);
+  if (count() !== 0 || bridge.extending) return false;
+  pull(); step(6000);
+  if (count() !== 6 || bridge.extending || bridge.timerMs !== 0) return false;
+  step(480);
+  return count() === 0;
+}
+
+function sawHitsWork() {
+  const road = getRoadLayout(640);
+  return getActiveSaws(createInitialRun(), road).every((saw) => {
+    const run = createInitialRun();
+    run.player.x = sawPosition(saw, 0) - 16;
+    run.player.y = 300 - saw.yOffset;
+    run.player.facing = 1;
+    const start = run.player.x;
+    run.shields = 1;
+    if (!collideWithSaw(run, road, 300, 0) || run.shields !== 0 ||
+        run.player.x !== start) return false;
+    return collideWithSaw(run, road, 300, 0) && run.player.x === start - 144;
+  });
+}
+
+function overheadSawReachable() {
+  const road = getRoadLayout(640);
+  const run = startNewGame();
+  run.player.x = road.duckCorridor.saws[1].startX - PLAYER_WIDTH / 2;
+  run.player.y = 300 - PLAYER_HEIGHT;
+  run.player.grounded = true;
+  for (let frame = 0; frame < 60; frame += 1) {
+    updatePhysics(run, { left: false, right: false, run: false, down: false,
+      jumpPressed: frame === 0, jumpHeld: true }, 1 / 60, 300, 640, false, road);
+    run.elapsedMs += 1000 / 60;
+    if (collideWithSaw(run, road, 300, run.elapsedMs)) return true;
+  }
+  return false;
+}
+
+function bridgeSaveUpgradeWorks() {
+  const run = startNewGame();
+  const bridge = run.roadGames.timedBridge;
+  delete bridge.segments;
+  delete bridge.stepMs;
+  delete bridge.extending;
+  bridge.timerMs = 5800;
+  bridge.retractMs = 0;
+  const extending = upgradeRun(run)?.roadGames.timedBridge;
+  bridge.timerMs = 0;
+  bridge.retractMs = 200;
+  const retracting = upgradeRun(run)?.roadGames.timedBridge;
+  return extending?.segments === 2 && extending.stepMs === 40 && extending.extending &&
+    retracting?.segments === 3 && retracting.stepMs === 40 && !retracting.extending;
+}
 
 function plaqueChecks() {
   const run = startNewGame();
@@ -715,6 +785,22 @@ const checks = [
   },
   {
     group: "Road physics",
+    name: "all saws push back or consume a shield",
+    input: "contact with each saw with and without a shield",
+    expected: "shield absorbed, then pushed back three tiles",
+    actual: sawHitsWork() ? "shield absorbed, then pushed back three tiles" : "saw contact failed",
+    passed: sawHitsWork(),
+  },
+  {
+    group: "Road physics",
+    name: "overhead saw can be reached by jumping",
+    input: "jump under the overhead saw",
+    expected: "saw contact",
+    actual: overheadSawReachable() ? "saw contact" : "no saw contact",
+    passed: overheadSawReachable(),
+  },
+  {
+    group: "Road physics",
     name: "crouch reduces the collision height",
     input: "hold Down",
     expected: `height ${CROUCH_HEIGHT}`,
@@ -1034,32 +1120,19 @@ const checks = [
   },
   {
     group: "Road games",
-    name: "lever extends bridge for six seconds and can be pulled again",
-    input: "press E at lever",
-    expected: "six-second bridge",
-    actual: (() => {
-      const run = createInitialRun();
-      const road = getRoadLayout(640);
-      run.player.x = road.bridge.lever - 16;
-      const first = interactWithRoadObject(run, road);
-      const timer = run.roadGames.timedBridge.timerMs;
-      updateRoadProgress(run, road, 2000);
-      const second = interactWithRoadObject(run, road);
-      return first === "Bridge extended. Run now." && timer === 6000 &&
-        run.roadGames.timedBridge.timerMs === 6000 && second === first
-        ? "six-second bridge"
-        : "bridge not extended";
-    })(),
-    passed: (() => {
-      const run = createInitialRun();
-      const road = getRoadLayout(640);
-      run.player.x = road.bridge.lever - 16;
-      interactWithRoadObject(run, road);
-      const firstTimer = run.roadGames.timedBridge.timerMs;
-      updateRoadProgress(run, road, 2000);
-      interactWithRoadObject(run, road);
-      return firstTimer === 6000 && run.roadGames.timedBridge.timerMs === 6000;
-    })(),
+    name: "lever reverses mid-motion and retracts at timeout",
+    input: "pull repeatedly while moving and let six seconds expire",
+    expected: "segments reverse from their current positions and retract at zero",
+    actual: bridgeToggleWorks() ? "reversals and timeout work" : "reversal or timeout failed",
+    passed: bridgeToggleWorks(),
+  },
+  {
+    group: "Save and reset",
+    name: "old bridge saves retain their motion",
+    input: "legacy saves extending and retracting",
+    expected: "same visible segments and step timing",
+    actual: bridgeSaveUpgradeWorks() ? "bridge motion restored" : "bridge migration failed",
+    passed: bridgeSaveUpgradeWorks(),
   },
   {
     group: "Save and reset",
