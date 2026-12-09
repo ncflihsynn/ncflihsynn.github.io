@@ -1256,6 +1256,38 @@ const checks = [
   },
   {
     group: "Gate C",
+    name: "OR cannot open the gate before AND; passing AND resets the controls",
+    input: "check OR settings first, then AND settings",
+    expected: "OR rejected; AND advances with neutral controls",
+    actual: (() => {
+      const run = createInitialRun();
+      const gate = run.gates.c;
+      Object.assign(gate, { w1: 1, w2: 1, threshold: 1, inputX1: 1, inputX2: 1 });
+      const first = submitPhase3Gate(run, "c");
+      const rejected = !first.passed && gate.step === 0 && !gate.opened;
+      gate.threshold = 2;
+      const second = submitPhase3Gate(run, "c");
+      return rejected && second.phaseAdvanced && gate.step === 1 && !gate.opened &&
+        gate.w1 === 0 && gate.w2 === 0 && gate.threshold === 1 &&
+        gate.inputX1 === 0 && gate.inputX2 === 0
+        ? "OR rejected; AND advances with neutral controls"
+        : "step sequence or reset failed";
+    })(),
+    passed: (() => {
+      const run = createInitialRun();
+      const gate = run.gates.c;
+      Object.assign(gate, { w1: 1, w2: 1, threshold: 1, inputX1: 1, inputX2: 1 });
+      const first = submitPhase3Gate(run, "c");
+      if (first.passed || gate.step !== 0 || gate.opened) return false;
+      gate.threshold = 2;
+      const second = submitPhase3Gate(run, "c");
+      return second.phaseAdvanced && gate.step === 1 && !gate.opened &&
+        gate.w1 === 0 && gate.w2 === 0 && gate.threshold === 1 &&
+        gate.inputX1 === 0 && gate.inputX2 === 0;
+    })(),
+  },
+  {
+    group: "Gate C",
     name: "AND then OR completes the gate without a failed attempt",
     input: "check AND, then check OR",
     expected: "gate open; zero failed attempts",

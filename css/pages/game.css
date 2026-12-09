@@ -295,6 +295,34 @@
   margin: 0;
 }
 
+.neuron-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.neuron-step,
+.neuron-done {
+  padding: 0.35rem 0.55rem;
+  border: 2px solid var(--ink);
+  font-family: var(--mono);
+  font-weight: 700;
+}
+
+.neuron-step.is-current {
+  outline: 3px solid var(--ink);
+  outline-offset: -5px;
+}
+
+.neuron-step.is-finished,
+.neuron-done {
+  background-color: var(--accent);
+}
+
+.neuron-table tr.is-match {
+  background-color: var(--paper-dark);
+}
+
 .gate-data-summary,
 .gate-key-help {
   font-family: var(--mono);

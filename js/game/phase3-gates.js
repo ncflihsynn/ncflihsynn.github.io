@@ -35,8 +35,8 @@ const GATE_COPY = {
     sidekick: ["Check the subject words.", "Compare the words in both piles."],
   },
   c: {
-    title: "Neuron [calculator]",
-    instruction: "Use it like a logic gate [a simple 0/1 rule]. Set weights [input strength] and threshold [cutoff for output 1] to match the truth table [input/output rows]; check AND, then OR.",
+    title: "Neuron",
+    instruction: "Adjust the weights and threshold to match each target. Check AND, then OR.",
     hints: [
       "A weight changes how much one input counts.",
       "For AND, only the 1,1 row should turn on.",
@@ -113,10 +113,21 @@ function renderEmailPuzzle(root, gate) {
 
 function renderNeuronPuzzle(root, gate) {
   const step = gate.step === 0 ? "AND" : "OR";
-  root.append(
-    makeElement("p", "gate-data-summary", `Task ${gate.step + 1} of 2 / ${step}`),
-    makeElement("p", "", "Current input pair"),
-  );
+  const steps = makeElement("div", "neuron-steps");
+  steps.setAttribute("aria-label", "Neuron tasks");
+  for (const [index, label] of ["AND", "OR"].entries()) {
+    const finished = index === 0 && gate.step > 0;
+    const box = makeElement(
+      "span",
+      `neuron-step${index === gate.step ? " is-current" : ""}${finished ? " is-finished" : ""}`,
+      `${index + 1} ${label}${finished ? " ✓" : ""}`,
+    );
+    if (index === gate.step) box.setAttribute("aria-current", "step");
+    steps.append(box);
+  }
+  root.append(steps);
+  if (gate.step > 0) root.append(makeElement("p", "neuron-done", "AND done"));
+  root.append(makeElement("p", "", "Current input pair"));
   const diagram = svgElement("svg", {
     class: "neuron-diagram",
     viewBox: "0 0 300 128",
@@ -177,19 +188,22 @@ function renderNeuronPuzzle(root, gate) {
   const table = makeElement("table", "neuron-table");
   const caption = makeElement("caption", "", "All four input combinations");
   const header = makeElement("tr");
-  for (const label of ["x1", "x2", "Output"]) header.append(makeElement("th", "", label));
+  for (const label of ["x1", "x2", "Output", "Target"]) header.append(makeElement("th", "", label));
   const thead = makeElement("thead");
   thead.append(header);
   const tbody = makeElement("tbody");
   for (const [x1, x2] of GATE_C_CASES) {
     const row = makeElement("tr");
     const result = neuronOutput(gate, x1, x2);
+    const target = step === "AND" ? Number(x1 === 1 && x2 === 1) : Number(x1 === 1 || x2 === 1);
+    row.dataset.neuronRow = `${x1}${x2}`;
+    row.classList.toggle("is-match", result === target);
     row.append(makeElement("td", "", String(x1)), makeElement("td", "", String(x2)));
     const outputCell = makeElement("td");
     const lamp = makeElement("span", `neuron-lamp${result ? " is-on" : ""}`, result ? "1" : "0");
     lamp.dataset.neuronLamp = `${x1}${x2}`;
     outputCell.append(lamp);
-    row.append(outputCell);
+    row.append(outputCell, makeElement("td", "", String(target)));
     tbody.append(row);
   }
   table.append(caption, thead, tbody);
@@ -394,6 +408,7 @@ export function submitPhase3Gate(run, gateId) {
     }
     if (gate.step === 0) {
       gate.step = 1;
+      Object.assign(gate, { w1: 0, w2: 0, threshold: 1, inputX1: 0, inputX2: 0 });
       return { passed: false, phaseAdvanced: true, canReveal: false };
     }
     completeGate(run, gateId, GATE_C_LESSON);
@@ -477,6 +492,8 @@ export function updateNeuronDisplay(root, gate) {
     const output = neuronOutput(gate, x1, x2);
     lamp.textContent = String(output);
     lamp.classList.toggle("is-on", output === 1);
+    const target = gate.step === 0 ? Number(x1 === 1 && x2 === 1) : Number(x1 === 1 || x2 === 1);
+    root.querySelector(`[data-neuron-row="${x1}${x2}"]`)?.classList.toggle("is-match", output === target);
   }
 }
 
