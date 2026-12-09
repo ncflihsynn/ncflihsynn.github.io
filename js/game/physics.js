@@ -150,6 +150,11 @@ export function updatePhysics(
       height: block.height,
     })),
     ...extraSolids,
+    ...(road && !state.easyMode
+      ? road.ceilingBeams.map((beam) => ({
+        x: beam.x, y: 0, width: beam.width, height: floorY - beam.bottomOffset,
+      }))
+      : []),
   ];
   const movingPlatforms = (road?.platforms ?? []).map((platform) => ({
     x: platform.startX +

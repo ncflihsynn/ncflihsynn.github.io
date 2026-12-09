@@ -14,24 +14,23 @@ export const TILE_SIZE = 48;
 const ZONE_LAYOUT = [
   ["education", "EDUCATION", 0.9, 2.45],
   ["skills", "SKILLS", 3.05, 4.55],
-  ["projects", "PROJECTS", 5.55, 8.52],
-  ["activities", "ACTIVITIES", 8.6, 10.2],
+  ["projects", "PROJECTS", 5.82, 8.79],
+  ["activities", "ACTIVITIES", 8.87, 10.47],
 ];
-export const WORLD_SCREENS = 11.9;
+export const WORLD_SCREENS = 12.17;
 const BLOCK_MARKS = [
   [1.44, 1, 28],
   [2.46, 2, 32],
   [3.28, 1, 34],
-  [7.2, 1, 30],
-  [7.8, 2, 38],
-  [9.85, 2, 26],
+  [7.36, 1, 30],
 ];
 
 export const MAX_LAYOUT_WIDTH = 720;
+export const MIN_LAYOUT_WIDTH = 520;
 
 // The level is laid out in screen widths; capping keeps stretches short on wide displays.
 export function clampLayoutWidth(viewportWidth) {
-  return Math.min(MAX_LAYOUT_WIDTH, Math.max(320, viewportWidth));
+  return Math.min(MAX_LAYOUT_WIDTH, Math.max(MIN_LAYOUT_WIDTH, viewportWidth));
 }
 
 export function getWorldLayout(viewportWidth) {
@@ -327,6 +326,18 @@ function drawRoadObjects(
   }
 
   const safeLedge = road.duckCorridor.safeLedge;
+  if (!state.easyMode) {
+    for (const beam of road.ceilingBeams) {
+      const bottom = floorY - beam.bottomOffset;
+      context.fillStyle = palette.paperDark;
+      context.strokeStyle = palette.ink;
+      context.lineWidth = 3;
+      context.fillRect(beam.x, -4, beam.width, bottom + 4);
+      context.strokeRect(beam.x, -4, beam.width, bottom + 4);
+      context.fillStyle = palette.ink;
+      context.fillRect(beam.x, bottom - 8, beam.width, 8);
+    }
+  }
   context.fillStyle = palette.accent;
   context.fillRect(safeLedge.start, floorY + 2, safeLedge.end - safeLedge.start, 6);
 
@@ -494,6 +505,10 @@ function drawRoadObjects(
   context.textBaseline = "alphabetic";
 
   drawWorldTag("CROUCH", road.teachingSaw.startX, floorY - 112);
+  if (!state.easyMode) {
+    const beam = road.ceilingBeams[0];
+    drawWorldTag("CROUCH", beam.x + beam.width / 2 - 26, floorY - 108);
+  }
   drawWorldTag("SAFE", safeLedge.start, floorY - 30);
   drawWorldTag("JUMP", road.platformsPit.start + 8, floorY - 152);
 

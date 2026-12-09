@@ -8,25 +8,28 @@ export const BRIDGE_SEGMENTS = 6;
 export const BRIDGE_STEP_MS = 80;
 export const BRIDGE_RETRACT_MS = BRIDGE_SEGMENTS * BRIDGE_STEP_MS;
 
+// Positions are in screen widths. Everything after Gate D sits SHIFT further right
+// to leave room for the saw corridor.
+const SHIFT = 0.27;
 const ROAD_MARKS = Object.freeze({
   gateA: 0.62,
   gateB: 2.64,
   gateC: 4.64,
-  duckStart: 4.88,
-  duckEnd: 5.31,
-  gateD: 5.48,
-  platformsStart: 7.42,
-  platformsEnd: 7.9,
-  gateE: 7.97,
-  crate: 8.12,
-  plate: 8.35,
-  gateF: 8.52,
-  bridgeStart: 10.2,
-  bridgeEnd: 10.7,
-  gateG: 10.86,
-  gateH: 11.36,
-  gateI: 11.7,
-  finalDoor: 11.55,
+  duckStart: 4.8,
+  duckEnd: 5.62,
+  gateD: 5.75,
+  platformsStart: 7.42 + SHIFT,
+  platformsEnd: 7.9 + SHIFT,
+  gateE: 7.97 + SHIFT,
+  crate: 8.12 + SHIFT,
+  plate: 8.35 + SHIFT,
+  gateF: 8.52 + SHIFT,
+  bridgeStart: 10.2 + SHIFT,
+  bridgeEnd: 10.7 + SHIFT,
+  gateG: 10.86 + SHIFT,
+  gateH: 11.36 + SHIFT,
+  gateI: 11.7 + SHIFT,
+  finalDoor: 11.55 + SHIFT,
 });
 
 export function getRoadLayout(viewportWidth) {
@@ -38,10 +41,9 @@ export function getRoadLayout(viewportWidth) {
     .filter(([id]) => id.startsWith("gate"))
     .map(([id, ratio]) => ({ id: id.slice(4).toLowerCase(), x: x(ratio) }));
   const checkpoints = [
-    x(0.12), x(0.56), x(2.58), x(4.58), x(4.7),
-    Math.min(x(5.42), x(ROAD_MARKS.gateD) - 49),
-    x(6.95), x(7.36), x(7.91), x(8.08), x(8.48), x(9.55), x(10.1), x(10.8),
-    x(11.25),
+    x(0.12), x(0.56), x(2.58), x(3.15), x(4.58), x(4.7), x(5.2), x(5.62),
+    x(7.25), x(7.49), x(8.18), x(8.35), x(8.75), x(10.0), x(10.37),
+    x(11.07), x(11.52),
   ];
   const teachingSaw = {
     id: "crouch",
@@ -53,11 +55,11 @@ export function getRoadLayout(viewportWidth) {
     height: "head",
   };
   const duckSaws = [
-    { id: "floor", startX: x(4.92), endX: x(4.96), yOffset: 15, radius: 13, phase: 0, height: "floor" },
-    { id: "overhead", startX: x(5.18), endX: x(5.22), yOffset: 145, radius: 13, phase: 0.7, height: "overhead" },
+    { id: "floor", startX: x(4.85), endX: x(4.89), yOffset: 15, radius: 13, phase: 0, height: "floor" },
+    { id: "crouch-under", startX: x(5.52), endX: x(5.56), yOffset: 52, radius: 15, phase: 0.7, height: "head" },
   ];
   const pit = { start: x(ROAD_MARKS.platformsStart), end: x(ROAD_MARKS.platformsEnd) };
-  const platforms = [0, 1].map((index) => ({
+  const platforms = [0].map((index) => ({
     id: `platform-${index}`,
     startX: pit.start + width * (0.08 + index * 0.3),
     travel: width * 0.18,
@@ -93,7 +95,13 @@ export function getRoadLayout(viewportWidth) {
     crateShutter: x(ROAD_MARKS.gateF - 0.04),
     bridge,
     moments: getMomentStations(width, world.zones),
-    signposts: [{ id: "door", x: x(11.02), text: "Door needs 4 stamps" }],
+    signposts: [{ id: "door", x: x(11.29), text: "Door needs 4 stamps" }],
+    ceilingBeams: [{
+      id: "crouch-beam",
+      x: duckSaws[1].startX - 44,
+      width: duckSaws[1].endX - duckSaws[1].startX + 88,
+      bottomOffset: 76,
+    }],
     finalDoor: x(ROAD_MARKS.finalDoor),
   };
 }
