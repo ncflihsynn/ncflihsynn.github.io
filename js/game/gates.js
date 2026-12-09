@@ -28,6 +28,7 @@ export function renderGateA(root, run) {
   const table = root.querySelector("[data-gate-table]");
   const tableHead = root.querySelector("[data-gate-table-head]");
   const tableBody = root.querySelector("[data-gate-table-body]");
+  const tags = root.querySelector("[data-gate-drag-tags]");
   const features = root.querySelector("[data-gate-features]");
   const label = root.querySelector("[data-gate-selected-label]");
   const attempts = root.querySelector("[data-gate-attempts]");
@@ -38,7 +39,8 @@ export function renderGateA(root, run) {
       !(title instanceof HTMLElement) ||
       !(instructions instanceof HTMLElement) ||
       !(table instanceof HTMLTableElement) || !(tableHead instanceof HTMLTableRowElement) ||
-      !(tableBody instanceof HTMLTableSectionElement) || !(features instanceof HTMLElement) ||
+      !(tableBody instanceof HTMLTableSectionElement) || !(tags instanceof HTMLElement) ||
+      !(features instanceof HTMLElement) ||
       !(label instanceof HTMLElement) || !(attempts instanceof HTMLElement) ||
       !(feedback instanceof HTMLElement) || !(hint instanceof HTMLElement) ||
       !(answerButton instanceof HTMLButtonElement)) {
@@ -52,12 +54,18 @@ export function renderGateA(root, run) {
   const gate = run.gates.a;
   tableHead.replaceChildren();
   tableBody.replaceChildren();
+  tags.replaceChildren();
   for (const column of GATE_A_COLUMNS) {
     const header = document.createElement("th");
     header.scope = "col";
+    const tag = document.createElement("button");
+    tag.type = "button";
+    tag.className = "gate-drag-tag";
+    tag.dataset.dragItem = column;
+    tag.textContent = column;
+    tag.setAttribute("aria-label", `Move ${column}`);
+    tags.append(tag);
     header.textContent = column;
-    header.draggable = true;
-    header.dataset.gateDragColumn = column;
     const actionGroup = document.createElement("div");
     actionGroup.className = "gate-column-actions";
     const labelAction = document.createElement("button");

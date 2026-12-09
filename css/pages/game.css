@@ -783,6 +783,31 @@
   text-transform: uppercase;
 }
 
+.gate-panel .gate-drag-tag {
+  min-height: 2rem;
+  padding: 0.25rem 0.4rem;
+  touch-action: none;
+  cursor: grab;
+}
+
+.gate-drag-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.drag-ghost {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  padding: 0.3rem 0.5rem;
+  border: 2px solid var(--ink);
+  background: var(--accent);
+  color: var(--ink);
+  font-family: var(--mono);
+  transform: translate(-50%, -50%);
+}
+
 .gate-table .gate-column-actions {
   display: flex;
   flex-wrap: wrap;

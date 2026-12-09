@@ -35,6 +35,9 @@ function createZoneState() {
   return {
     education: {
       placements: { fritl: null, ada: null },
+      groundPositions: { fritl: null, ada: null },
+      hopMs: 0,
+      hopId: null,
       trophyIndex: 0,
       solved: false,
     },
@@ -42,6 +45,8 @@ function createZoneState() {
       tokenIndex: 0,
       correctTokens: 0,
       wrongBlinkMs: 0,
+      groundX: null,
+      hopMs: 0,
       bins: { advanced: 0, intermediate: 0, basic: 0 },
       solved: false,
     },
@@ -224,12 +229,20 @@ export function isValidRun(run) {
       !isNonNegativeInteger(education.trophyIndex) || typeof education.solved !== "boolean") {
     return false;
   }
+  if (education.groundPositions !== undefined &&
+      (!isRecord(education.groundPositions) ||
+       !["fritl", "ada"].every((key) => education.groundPositions[key] === null ||
+         Number.isFinite(education.groundPositions[key])) ||
+       !Number.isFinite(education.hopMs) || education.hopMs < 0)) return false;
   if (!isRecord(skills) || !isRecord(skills.bins) ||
       !["advanced", "intermediate", "basic"].every((key) => isNonNegativeInteger(skills.bins[key])) ||
       !isNonNegativeInteger(skills.tokenIndex) || !isNonNegativeInteger(skills.correctTokens) ||
       typeof skills.solved !== "boolean") {
     return false;
   }
+  if (skills.groundX !== undefined &&
+      (skills.groundX !== null && !Number.isFinite(skills.groundX) ||
+       !Number.isFinite(skills.hopMs) || skills.hopMs < 0)) return false;
   if (run.version >= 5 && (
     education.trophyIndex > 2 ||
     !Number.isFinite(skills.wrongBlinkMs) || skills.wrongBlinkMs < 0 ||
@@ -366,6 +379,10 @@ export function upgradeRun(run) {
   upgraded.perks ??= { lyceumLogic: false, campusBoots: false };
   upgraded.shields ??= 0;
   upgraded.soundOn ??= false;
+  upgraded.zones.education.groundPositions ??= { fritl: null, ada: null };
+  upgraded.zones.education.hopMs ??= 0;
+  upgraded.zones.skills.groundX ??= null;
+  upgraded.zones.skills.hopMs ??= 0;
   const bridge = upgraded.roadGames.timedBridge;
   if (bridge.segments === undefined) {
     const retractMs = bridge.retractMs ?? 0;

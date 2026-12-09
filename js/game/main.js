@@ -23,6 +23,7 @@ import {
   updateNeuronDisplay,
 } from "./phase3-gates.js";
 import { RESUME_DATA } from "./data.js";
+import { attachDrag } from "./drag.js";
 import { GATE_B_EMAILS } from "./puzzles/gate-b.js";
 import { createInputController } from "./input.js";
 import { GATE_LESSONS, nearbyPlaque } from "./lessons.js";
@@ -448,7 +449,7 @@ function initializeSideScroller(root) {
     announceSaveResult(`Gate ${gateId.toUpperCase()} restarted.`, saved);
   }
 
-  async function playGateSound() {
+  async function playGateSound(frequency = 180) {
     try {
       if (!window.AudioContext) throw new Error("Audio is not supported by this browser.");
       audioContext ??= new window.AudioContext();
@@ -456,7 +457,7 @@ function initializeSideScroller(root) {
       const tone = audioContext.createOscillator();
       const volume = audioContext.createGain();
       tone.type = "square";
-      tone.frequency.value = 180;
+      tone.frequency.value = frequency;
       volume.gain.setValueAtTime(0.025, audioContext.currentTime);
       volume.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.12);
       tone.connect(volume);
@@ -876,6 +877,22 @@ function initializeSideScroller(root) {
 
     if (controls.interactPressed) {
       const playerCenter = state.player.x + PLAYER_WIDTH / 2;
+      const zoneResult = interactWithResumeZone(state, roadLayout.zoneStations);
+      if (zoneResult) {
+        announce(zoneResult.message);
+        if (state.soundOn && zoneResult.message.includes("dropped")) {
+          const currentRun = state;
+          void playGateSound(90).then((played) => {
+            if (!played && state === currentRun) {
+              state.soundOn = false;
+              persistRun();
+            }
+          });
+        }
+        persistRun();
+        if (zoneResult.card) openResumeCard(zoneResult.card);
+        return;
+      }
       const plaque = nearbyPlaque(state, roadLayout);
       if (plaque) {
         openPlaque(plaque);
@@ -887,18 +904,11 @@ function initializeSideScroller(root) {
       );
       if (nearbyGate) openGate(nearbyGate);
       else {
-        const zoneResult = interactWithResumeZone(state, roadLayout.zoneStations);
-        if (zoneResult) {
-          announce(zoneResult.message);
+        const roadMessage = interactWithRoadObject(state, roadLayout);
+        if (roadMessage) {
+          announce(roadMessage);
           persistRun();
-          if (zoneResult.card) openResumeCard(zoneResult.card);
-        } else {
-          const roadMessage = interactWithRoadObject(state, roadLayout);
-          if (roadMessage) {
-            announce(roadMessage);
-            persistRun();
-          } else openZoneSign();
-        }
+        } else openZoneSign();
       }
       return;
     }
@@ -1025,19 +1035,17 @@ function initializeSideScroller(root) {
   gateSubmitButton.addEventListener("click", submitActiveGate);
   gateHintButton.addEventListener("click", requestActiveGateHint);
   gateAnswerButton.addEventListener("click", revealActiveGateAnswer);
-  gateTable.addEventListener("dragstart", (event) => {
-    const header = event.target.closest("[data-gate-drag-column]");
-    if (header instanceof HTMLElement) {
-      event.dataTransfer?.setData("text/plain", header.dataset.gateDragColumn);
-    }
-  });
-  featureDrop.addEventListener("dragover", (event) => event.preventDefault());
-  featureDrop.addEventListener("drop", (event) => {
-    event.preventDefault();
-    const column = event.dataTransfer?.getData("text/plain");
-    setGateAColumn(state, column, "feature");
-    renderGateA(root, state);
-    persistRun();
+  attachDrag(gateOverlay, {
+    itemSelector: "[data-drag-item]",
+    targetSelector: "[data-drag-target]",
+    onDrop(column, role) {
+      if ((column === "price") !== (role === "label")) return false;
+      if (role === "feature" && state.gates.a.features.includes(column)) return false;
+      if (!setGateAColumn(state, column, role)) return false;
+      renderGateA(root, state);
+      persistRun();
+      return true;
+    },
   });
   gateTable.addEventListener("click", handleGateAction);
   featureDrop.addEventListener("click", handleGateAction);

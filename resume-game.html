@@ -111,6 +111,18 @@
             <p class="gate-solved-stamp" aria-hidden="true">SOLVED</p>
             <p id="gate-instructions" data-gate-instructions>Choose price as the value to predict. Use size, rooms, and district as inputs.</p>
             <section data-gate-a-content>
+              <div class="gate-drag-tags" data-gate-drag-tags aria-label="Column tags"></div>
+              <div class="gate-answer-board">
+                <div data-drag-target="label" tabindex="0" aria-label="Label drop target">
+                  <h3>Label</h3>
+                  <p data-gate-selected-label>No label chosen</p>
+                </div>
+                <div data-drag-target="feature" tabindex="0" aria-label="Features drop target">
+                  <h3>Features</h3>
+                  <p class="gate-drop-hint">Drag columns here, or use Add feature.</p>
+                  <div class="gate-features-box" data-gate-features aria-label="Selected features" data-gate-feature-drop></div>
+                </div>
+              </div>
               <p class="gate-table-label">House examples</p>
               <div class="gate-table-wrap">
                 <table class="gate-table" data-gate-table>
@@ -118,17 +130,6 @@
                   <thead><tr data-gate-table-head></tr></thead>
                   <tbody data-gate-table-body></tbody>
                 </table>
-              </div>
-              <div class="gate-answer-board">
-                <div>
-                  <h3>Label</h3>
-                  <p data-gate-selected-label>No label chosen</p>
-                </div>
-                <div>
-                  <h3>Features</h3>
-                  <p class="gate-drop-hint">Drag columns here, or use Add feature.</p>
-                  <div class="gate-features-box" data-gate-features aria-label="Selected features" data-gate-feature-drop></div>
-                </div>
               </div>
             </section>
             <div class="phase3-gate-content" data-gate-phase3-content hidden></div>

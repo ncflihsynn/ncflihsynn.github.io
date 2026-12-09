@@ -60,6 +60,7 @@ import {
 } from "./physics.js";
 import { clearSavedRun, loadSavedRun, SAVE_KEY, saveRun } from "./storage.js";
 import {
+  getNearbyZoneItem,
   interactWithResumeZone,
   SKILL_TOKENS,
   shuffleSkillTokens,
@@ -1296,23 +1297,51 @@ const checks = [
   },
   {
     group: "Education",
-    name: "wrong pad returns FRITL sign to its start",
+    name: "ADA pickup reaches both sign edges",
+    input: "stand 72 pixels beyond each edge",
+    expected: "ADA is within reach on both sides",
+    actual: (() => {
+      const run = createInitialRun();
+      const stations = getRoadLayout(640).zoneStations;
+      const ada = stations.education.signs.find(({ id }) => id === "ada");
+      run.zones.education.placements.fritl = "2021-2026";
+      return [-1, 1].every((direction) => {
+        run.player.x = ada.x + direction * (72 + 72) - 16;
+        return getNearbyZoneItem(run, stations)?.id === "ada";
+      }) ? "ADA is within reach on both sides" : "edge out of reach";
+    })(),
+    passed: (() => {
+      const run = createInitialRun();
+      const stations = getRoadLayout(640).zoneStations;
+      const ada = stations.education.signs.find(({ id }) => id === "ada");
+      run.zones.education.placements.fritl = "2021-2026";
+      return [-1, 1].every((direction) => {
+        run.player.x = ada.x + direction * (72 + 72) - 16;
+        return getNearbyZoneItem(run, stations)?.id === "ada";
+      });
+    })(),
+  },
+  {
+    group: "Education",
+    name: "wrong pad drops FRITL at the player",
     input: "drop FRITL on the ADA years pad",
-    expected: "sign returned; no placement",
+    expected: "sign on ground; no placement",
     actual: (() => {
       const run = createInitialRun();
       const stations = getRoadLayout(320).zoneStations;
       const result = placeEducationSign(run, stations, "fritl", "2026-2030");
-      return result?.message === "Wrong pad. Sign returned." &&
+      return result?.message === "Sign dropped on the ground." &&
+        run.zones.education.groundPositions.fritl === run.player.x + 16 &&
         run.carriedItem === null && run.zones.education.placements.fritl === null
-        ? "sign returned; no placement"
+        ? "sign on ground; no placement"
         : "wrong placement";
     })(),
     passed: (() => {
       const run = createInitialRun();
       const stations = getRoadLayout(320).zoneStations;
       const result = placeEducationSign(run, stations, "fritl", "2026-2030");
-      return result?.message === "Wrong pad. Sign returned." &&
+      return result?.message === "Sign dropped on the ground." &&
+        run.zones.education.groundPositions.fritl === run.player.x + 16 &&
         run.carriedItem === null && run.zones.education.placements.fritl === null;
     })(),
   },
@@ -1378,9 +1407,9 @@ const checks = [
   },
   {
     group: "Skills zone",
-    name: "wrong skill bin returns the current token and blinks the sidekick",
+    name: "wrong skill bin drops the token and blinks the sidekick",
     input: "carry token to a different level",
-    expected: "token returned; count unchanged",
+    expected: "token on ground; count unchanged",
     actual: (() => {
       const run = createInitialRun();
       const stations = getRoadLayout(320).zoneStations;
@@ -1390,11 +1419,12 @@ const checks = [
       const wrongBin = token.level === "advanced" ? "basic" : "advanced";
       run.player.x = stations.skills.bins.find(({ id }) => id === wrongBin).x - 16;
       const result = interactWithResumeZone(run, stations);
-      return result?.message === "Wrong bin. Token bounced back." &&
+      return result?.message === "Wrong bin. Token dropped." &&
+        run.zones.skills.groundX === run.player.x + 16 &&
         run.zones.skills.correctTokens === 0 && run.carriedItem === null &&
         run.zones.skills.wrongBlinkMs > 0
-        ? "token returned; count unchanged"
-        : "token was not returned";
+        ? "token on ground; count unchanged"
+        : "token was not dropped";
     })(),
     passed: (() => {
       const run = createInitialRun();
@@ -1405,7 +1435,8 @@ const checks = [
       const wrongBin = token.level === "advanced" ? "basic" : "advanced";
       run.player.x = stations.skills.bins.find(({ id }) => id === wrongBin).x - 16;
       const result = interactWithResumeZone(run, stations);
-      return result?.message === "Wrong bin. Token bounced back." &&
+      return result?.message === "Wrong bin. Token dropped." &&
+        run.zones.skills.groundX === run.player.x + 16 &&
         run.zones.skills.correctTokens === 0 && run.carriedItem === null &&
         run.zones.skills.wrongBlinkMs > 0;
     })(),

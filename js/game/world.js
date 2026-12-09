@@ -2,7 +2,7 @@
 
 import { ACTIVE_GATES, GATE_OPEN_DURATION_MS } from "./state.js";
 import { RESUME_DATA } from "./data.js";
-import { SKILL_TOKENS } from "./zones.js";
+import { getNearbyZoneItem, SKILL_TOKENS } from "./zones.js";
 import { getActiveSaws, getBridgeSegments, sawPosition } from "./road-games.js";
 import { GATE_LESSONS, getPlaqueX, nearbyPlaque } from "./lessons.js";
 
@@ -446,21 +446,31 @@ function drawRoadObjects(
   };
 
   const stations = road.zoneStations;
+  const nearbyItem = getNearbyZoneItem(state, stations);
   const education = stations.education;
   const placements = state.zones.education.placements;
   for (const sign of education.signs) {
     if (placements[sign.id] || state.carriedItem === `education-sign:${sign.id}`) continue;
     const signWidth = sign.id === "ada" ? 144 : 70;
+    const signX = state.zones.education.groundPositions?.[sign.id] ?? sign.x;
+    const hop = state.zones.education.hopId === sign.id
+      ? Math.sin((state.zones.education.hopMs / 300) * Math.PI) * 12 : 0;
+    if (nearbyItem?.type === "sign" && nearbyItem.id === sign.id) {
+      context.strokeStyle = palette.accent;
+      context.lineWidth = 5;
+      context.strokeRect(signX - signWidth / 2 - 3, floorY - 33 - hop, signWidth + 6, 30);
+      drawWorldTag("E", signX - 5, floorY - 54 - hop);
+    }
     context.fillStyle = palette.paper;
     context.strokeStyle = palette.ink;
     context.lineWidth = 3;
-    context.fillRect(sign.x - signWidth / 2, floorY - 30, signWidth, 24);
-    context.strokeRect(sign.x - signWidth / 2, floorY - 30, signWidth, 24);
+    context.fillRect(signX - signWidth / 2, floorY - 30 - hop, signWidth, 24);
+    context.strokeRect(signX - signWidth / 2, floorY - 30 - hop, signWidth, 24);
     context.fillStyle = palette.ink;
     context.font = `700 9px ${palette.mono}`;
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillText(sign.label, sign.x, floorY - 18, signWidth - 8);
+    context.fillText(sign.label, signX, floorY - 18 - hop, signWidth - 8);
   }
   for (const pad of education.pads) {
     const locked = placements[pad.sign] === pad.id;
@@ -526,16 +536,24 @@ function drawRoadObjects(
   const nextSkill = SKILL_TOKENS[skillProgress.tokenIndex];
   if (nextSkill && state.carriedItem !== "skill-token") {
     const tokenWidth = Math.max(70, nextSkill.label.length * 6 + 18);
+    const tokenX = skillProgress.groundX ?? skillZone.chuteX;
+    const hop = Math.sin((skillProgress.hopMs / 300) * Math.PI) * 12;
+    if (nearbyItem?.type === "skill") {
+      context.strokeStyle = palette.accent;
+      context.lineWidth = 5;
+      context.strokeRect(tokenX - tokenWidth / 2 - 3, floorY - 29 - hop, tokenWidth + 6, 26);
+      drawWorldTag("E", tokenX - 5, floorY - 51 - hop);
+    }
     context.fillStyle = palette.accent;
     context.strokeStyle = palette.ink;
     context.lineWidth = 2;
-    context.fillRect(skillZone.chuteX - tokenWidth / 2, floorY - 26, tokenWidth, 20);
-    context.strokeRect(skillZone.chuteX - tokenWidth / 2, floorY - 26, tokenWidth, 20);
+    context.fillRect(tokenX - tokenWidth / 2, floorY - 26 - hop, tokenWidth, 20);
+    context.strokeRect(tokenX - tokenWidth / 2, floorY - 26 - hop, tokenWidth, 20);
     context.fillStyle = palette.ink;
     context.font = `700 9px ${palette.mono}`;
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillText(nextSkill.label, skillZone.chuteX, floorY - 16);
+    context.fillText(nextSkill.label, tokenX, floorY - 16 - hop);
     context.textAlign = "start";
     context.textBaseline = "alphabetic";
   }
