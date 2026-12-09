@@ -284,6 +284,42 @@
   display: none;
 }
 
+.gate-panel {
+  position: relative;
+}
+
+.gate-solved-stamp {
+  display: none;
+}
+
+.gate-overlay.is-solved .gate-panel {
+  outline: 5px solid var(--accent);
+  outline-offset: -8px;
+}
+
+.gate-overlay.is-solved .gate-solved-stamp {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: block;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 0.6rem 1rem;
+  border: 4px solid var(--ink);
+  background-color: var(--accent);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 1.5rem;
+  font-weight: 700;
+  pointer-events: none;
+  animation: gate-stamp 160ms steps(3, end) both;
+}
+
+@keyframes gate-stamp {
+  from { transform: scale(1.25); }
+  to { transform: scale(1); }
+}
+
 .phase3-gate-content {
   display: grid;
   gap: 0.6rem;
@@ -1109,6 +1145,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .gate-overlay.is-solved .gate-solved-stamp {
+    animation: none;
+  }
   .game-controls-legend,
   .gate-overlay.is-revealing .gate-feature-chip {
     transition: none;

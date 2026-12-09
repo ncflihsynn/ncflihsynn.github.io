@@ -10,6 +10,7 @@ export const GAME_STATES = Object.freeze([
 
 export const STAMPS = ["education", "skills", "projects", "activities"];
 export const ACTIVE_GATES = ["a", "b", "c", "d"];
+export const GATE_OPEN_DURATION_MS = 600;
 const GATE_IDS = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
 const HINT_KEYS = [
   "education",
@@ -255,7 +256,7 @@ export function isValidRun(run) {
       if (run.version >= 4 && (
         typeof gate.seen !== "boolean" ||
         !Number.isFinite(gate.openAnimationMs) || gate.openAnimationMs < 0 ||
-        gate.openAnimationMs > 400
+        gate.openAnimationMs > GATE_OPEN_DURATION_MS
       )) return false;
       if (run.version >= 5 && id === "b" && (
         !Array.isArray(gate.labels) || gate.labels.length !== 6 ||
@@ -363,7 +364,7 @@ export function advanceGateHint(gate) {
 export function completeGate(run, gateId, { answerShown = false, term, lesson }) {
   const gate = run.gates[gateId];
   if (!gate) throw new RangeError(`Unknown gate: ${gateId}`);
-  if (!gate.opened) gate.openAnimationMs = 400;
+  if (!gate.opened) gate.openAnimationMs = GATE_OPEN_DURATION_MS;
   gate.opened = true;
   gate.completed = true;
   gate.answerShown ||= answerShown;

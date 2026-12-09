@@ -1,6 +1,6 @@
 // Draw the continuous blueprint world, zone props, tile floor, and camera.
 
-import { ACTIVE_GATES } from "./state.js";
+import { ACTIVE_GATES, GATE_OPEN_DURATION_MS } from "./state.js";
 import { RESUME_DATA } from "./data.js";
 import { SKILL_TOKENS } from "./zones.js";
 
@@ -277,9 +277,12 @@ function drawRoadObjects(
     if (!ACTIVE_GATES.includes(gate.id)) continue;
     if (gate.x < cameraX - 70 || gate.x > cameraX + viewport.width + 70) continue;
     const gateState = state.gates[gate.id];
-    const open = gateState?.opened === true;
+    const successOverlayOpen = state.interaction === `gate-${gate.id}` &&
+      (state.screen === "interacting" ||
+        (state.screen === "paused" && state.resumeFrom === "interacting"));
+    const open = gateState?.opened === true && !successOverlayOpen;
     const opening = open
-      ? 1 - Math.max(0, gateState.openAnimationMs) / 400
+      ? 1 - Math.max(0, gateState.openAnimationMs) / GATE_OPEN_DURATION_MS
       : 0;
     const doorX = gate.x - 20;
     context.strokeStyle = palette.ink;
@@ -297,12 +300,15 @@ function drawRoadObjects(
     if (!open || opening < 1) {
       const barYs = [floorY * 0.25, floorY * 0.5, floorY * 0.75];
       context.fillStyle = palette.ink;
-      for (const barY of barYs) {
-        context.fillRect(gate.x - 16, barY - 4 - opening * (barY + 24), 32, 8);
+      for (const [index, barY] of barYs.entries()) {
+        const progress = Math.max(0, Math.min(1, opening * 3 - index));
+        const steppedProgress = Math.floor(progress * 5) / 5;
+        context.fillRect(gate.x - 16, barY - 4 - steppedProgress * (barY + 24), 32, 8);
       }
 
-      const lockCenterY = floorY * 0.5 + opening * 64;
-      context.globalAlpha = 1 - opening;
+      const lockProgress = Math.floor(Math.min(1, opening * 2) * 5) / 5;
+      const lockCenterY = floorY * 0.5 + lockProgress * 64;
+      context.globalAlpha = 1 - lockProgress;
       context.strokeStyle = palette.ink;
       context.lineWidth = 3;
       context.strokeRect(gate.x - 7, lockCenterY - 17, 14, 14);

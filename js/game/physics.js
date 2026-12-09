@@ -60,7 +60,11 @@ export function canStand(player, floorY, solids, saws = [], elapsedMs = 0) {
 export function getGateBarriers(state, road, floorY) {
   if (!road) return [];
   return road.gates
-    .filter(({ id }) => ACTIVE_GATES.includes(id) && !state.gates[id]?.opened)
+    .filter(({ id }) => ACTIVE_GATES.includes(id) &&
+      (!state.gates[id]?.opened ||
+        (state.screen === "interacting" && state.interaction === `gate-${id}`) ||
+        (state.screen === "paused" && state.resumeFrom === "interacting" &&
+          state.interaction === `gate-${id}`)))
     .map(({ id, x }) => ({ gateId: id, x: x - 16, y: 0, width: 32, height: floorY }));
 }
 

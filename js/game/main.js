@@ -141,6 +141,8 @@ function initializeSideScroller(root) {
   let currentTimeMs = 0;
   let saveWarningShown = false;
   let draggingGateDHandle = null;
+  let gateSuccessTimer = null;
+  let pendingGateSuccess = null;
   const input = createInputController({
     canvas,
     touchDock,
@@ -329,7 +331,8 @@ function initializeSideScroller(root) {
     transition(state, state.resumeFrom ?? "playing");
     showInterface();
     canvas.focus();
-    announce("Keep walking.");
+    if (pendingGateSuccess && gateSuccessTimer === null) closeGate();
+    else announce("Keep walking.");
   }
 
   function openZoneSign() {
@@ -364,11 +367,27 @@ function initializeSideScroller(root) {
 
   function closeGate() {
     if (state.screen !== "interacting" || !state.interaction?.startsWith("gate-")) return;
+    const wasOpened = state.gates[state.interaction.slice("gate-".length)].opened;
+    window.clearTimeout(gateSuccessTimer);
+    gateSuccessTimer = null;
+    pendingGateSuccess = null;
+    gateOverlay.classList.remove("is-solved");
     transition(state, "playing");
     persistRun();
     showInterface();
     canvas.focus();
-    announce("Gate stays ready.");
+    announce(wasOpened ? "Gate open. Lesson saved." : "Gate stays ready.");
+  }
+
+  function showGateSuccess(gateId) {
+    if (pendingGateSuccess) return;
+    pendingGateSuccess = gateId;
+    gateOverlay.classList.add("is-solved");
+    announce(`Gate ${gateId.toUpperCase()} solved.`);
+    gateSuccessTimer = window.setTimeout(() => {
+      gateSuccessTimer = null;
+      if (state.screen === "interacting" && state.interaction === `gate-${gateId}`) closeGate();
+    }, 500);
   }
 
   function handleGateAction(event) {
@@ -403,7 +422,7 @@ function initializeSideScroller(root) {
     renderCurrentGate();
     persistRun();
     if (result.passed) {
-      announce(`Gate ${gateId.toUpperCase()} open. Lesson saved.`);
+      showGateSuccess(gateId);
       updateStampTray(root, state);
     } else if (result.phaseAdvanced) {
       announce("AND matched. Now tune the neuron for OR.");
@@ -428,12 +447,10 @@ function initializeSideScroller(root) {
     if (!gateId || state.gates[gateId].attempts < 5) return;
     if (gateId === "a") revealGateA(state);
     else if (!revealPhase3Gate(state, gateId)) return;
-    gateOverlay.classList.add("is-revealing");
     renderCurrentGate();
     persistRun();
     updateStampTray(root, state);
-    announce(`Gate ${gateId.toUpperCase()} open. Answer shown.`);
-    window.setTimeout(() => gateOverlay.classList.remove("is-revealing"), 900);
+    showGateSuccess(gateId);
   }
 
   function renderAfterPhase3Action(focusEmail = null) {
@@ -624,8 +641,8 @@ function initializeSideScroller(root) {
   }
 
   function advanceGateEffects(deltaMs) {
-    for (const gate of Object.values(state.gates)) {
-      if (gate.opened) {
+    for (const [id, gate] of Object.entries(state.gates)) {
+      if (gate.opened && state.interaction !== `gate-${id}`) {
         gate.openAnimationMs = reducedMotion.matches
           ? 0
           : Math.max(0, gate.openAnimationMs - deltaMs);
@@ -813,6 +830,12 @@ function initializeSideScroller(root) {
   resumeCardOverlay.addEventListener("keydown", handleResumeCardKeydown);
   resumeCardDismiss.addEventListener("click", closeResumeCard);
   gateOverlay.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeGate();
+      return;
+    }
     if (event.key !== "Tab") return;
     const focusable = [...gateOverlay.querySelectorAll(
       "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex='-1'])",

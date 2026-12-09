@@ -472,7 +472,7 @@ const checks = [
       setGateAColumn(run, "price", "label");
       for (const column of GATE_A_FEATURES) setGateAColumn(run, column, "feature");
       submitGateA(run);
-      return run.gates.a.openAnimationMs === 400 &&
+      return run.gates.a.openAnimationMs === 600 &&
         !getGateBarriers(run, road, 200).some(({ gateId }) => gateId === "a") &&
         moveThroughGate(run, road, gate, 200)
         ? "open animation and clear crossing"
@@ -485,10 +485,41 @@ const checks = [
       setGateAColumn(run, "price", "label");
       for (const column of GATE_A_FEATURES) setGateAColumn(run, column, "feature");
       const result = submitGateA(run);
-      return result.passed && run.gates.a.openAnimationMs === 400 &&
+      return result.passed && run.gates.a.openAnimationMs === 600 &&
         !getGateBarriers(run, road, 200).some(({ gateId }) => gateId === "a") &&
         moveThroughGate(run, road, gate, 200);
     })(),
+  },
+  {
+    group: "Gate doors",
+    name: "all solved gates stay solid until their overlay closes",
+    input: "complete gates A through D with each overlay open",
+    expected: "solid while interacting; clear after closing",
+    actual: (() => {
+      const road = getRoadLayout(640);
+      const passed = ["a", "b", "c", "d"].every((id) => {
+        const run = startNewGame();
+        run.screen = "interacting";
+        run.interaction = `gate-${id}`;
+        completeGate(run, id, { term: "Test", lesson: "Test" });
+        const solid = getGateBarriers(run, road, 200).some(({ gateId }) => gateId === id);
+        run.screen = "playing";
+        run.interaction = null;
+        return solid && !getGateBarriers(run, road, 200).some(({ gateId }) => gateId === id);
+      });
+      return passed ? "solid while interacting; clear after closing" : "incorrect collider state";
+    })(),
+    passed: ["a", "b", "c", "d"].every((id) => {
+      const run = startNewGame();
+      const road = getRoadLayout(640);
+      run.screen = "interacting";
+      run.interaction = `gate-${id}`;
+      completeGate(run, id, { term: "Test", lesson: "Test" });
+      const solid = getGateBarriers(run, road, 200).some(({ gateId }) => gateId === id);
+      run.screen = "playing";
+      run.interaction = null;
+      return solid && !getGateBarriers(run, road, 200).some(({ gateId }) => gateId === id);
+    }),
   },
   {
     group: "Gate doors",
