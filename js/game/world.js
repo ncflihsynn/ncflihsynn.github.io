@@ -3,6 +3,7 @@
 import { ACTIVE_GATES, GATE_OPEN_DURATION_MS } from "./state.js";
 import { RESUME_DATA } from "./data.js";
 import { SKILL_TOKENS } from "./zones.js";
+import { getActiveSaws, sawPosition } from "./road-games.js";
 
 export const TILE_SIZE = 48;
 
@@ -16,7 +17,6 @@ const BLOCK_MARKS = [
   [0.12, 1, 28],
   [0.205, 2, 32],
   [0.35, 1, 34],
-  [0.42, 2, 26],
   [0.56, 1, 30],
   [0.65, 2, 38],
   [0.77, 1, 26],
@@ -351,15 +351,12 @@ function drawRoadObjects(
     }
   }
 
-  for (const saw of road.duckCorridor.saws) {
-    const cycle = 4400;
-    const phaseTime = ((elapsedMs + saw.phase * 1000) % cycle + cycle) % cycle;
-    let positionRatio;
-    if (phaseTime < 1000) positionRatio = 0;
-    else if (phaseTime < 2200) positionRatio = (phaseTime - 1000) / 1200;
-    else if (phaseTime < 3200) positionRatio = 1;
-    else positionRatio = 1 - (phaseTime - 3200) / 1200;
-    const sawX = saw.startX + (saw.endX - saw.startX) * positionRatio;
+  const safeLedge = road.duckCorridor.safeLedge;
+  context.fillStyle = palette.accent;
+  context.fillRect(safeLedge.start, floorY + 2, safeLedge.end - safeLedge.start, 6);
+
+  for (const saw of getActiveSaws(state, road)) {
+    const sawX = sawPosition(saw, elapsedMs);
     if (sawX < cameraX - 30 || sawX > cameraX + viewport.width + 30) continue;
     const centerY = floorY - saw.yOffset;
     context.save();
@@ -567,7 +564,8 @@ function drawRoadObjects(
   context.fillRect(skillSidekickX - 5, floorY - 22, 3, 3);
   context.fillRect(skillSidekickX + 2, floorY - 22, 3, 3);
 
-  drawWorldTag("CROUCH", road.duckCorridor.start, floorY - 112);
+  drawWorldTag("CROUCH", road.teachingSaw.startX, floorY - 112);
+  drawWorldTag("SAFE", safeLedge.start, floorY - 30);
   drawWorldTag("JUMP", road.platformsPit.start + 8, floorY - 152);
 
   for (const platform of road.platforms) {

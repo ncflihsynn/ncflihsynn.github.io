@@ -28,6 +28,8 @@ Progress is stored locally in the browser. The current save format upgrades earl
 
 Use Menu or Esc during play to resume, review the notebook and controls, toggle sound, or start a new game. New game requires a second press to confirm. The menu inside a gate also offers Restart this gate.
 
+An early saw teaches crouching. After Gate C, a floor saw, an overhead saw, and a marked safe ledge form a shorter corridor; Easy mode removes all saws.
+
 Open `game-tests.html` over Live Server for the input, Gate A–D, zone, checkpoint, hazard, road-puzzle, save, and reset checks. The summary reports pass/fail counts for each group. Open `answer-tests.html` to run the earlier terminal-game answer matcher checks.
 
 ### AI ideas in the game

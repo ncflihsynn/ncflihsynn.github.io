@@ -2,7 +2,7 @@
 
 import { getWorldLayout } from "./world.js";
 import { ACTIVE_GATES } from "./state.js";
-import { sawPosition } from "./road-games.js";
+import { getActiveSaws, sawPosition } from "./road-games.js";
 
 export const PLAYER_WIDTH = 32;
 export const PLAYER_HEIGHT = 48;
@@ -205,7 +205,7 @@ export function updatePhysics(
       ...timedBridgePlatform,
       ...gateBarriers,
       ...shutterBarriers,
-    ], road?.duckCorridor.saws ?? [], state.elapsedMs);
+    ], getActiveSaws(state, road), state.elapsedMs);
   player.standBlocked = !wantsCrouch && currentAmount > 0 && !canExpand;
   player.crouchAmount = canExpand ? targetAmount : currentAmount;
   const newHeight = currentHeight(player);

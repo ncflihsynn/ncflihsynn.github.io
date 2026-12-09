@@ -8,7 +8,7 @@ const ROAD_MARKS = Object.freeze({
   gateB: 2.64,
   gateC: 4.64,
   duckStart: 4.88,
-  duckEnd: 5.34,
+  duckEnd: 5.31,
   gateD: 5.48,
   platformsStart: 7.42,
   platformsEnd: 7.9,
@@ -33,19 +33,24 @@ export function getRoadLayout(viewportWidth) {
     .filter(([id]) => id.startsWith("gate"))
     .map(([id, ratio]) => ({ id: id.slice(4).toLowerCase(), x: x(ratio) }));
   const checkpoints = [
-    x(0.12), x(0.56), x(2.58), x(4.58), x(4.84), x(5.42),
+    x(0.12), x(0.56), x(2.58), x(4.58), x(4.7),
+    Math.min(x(5.42), x(ROAD_MARKS.gateD) - 49),
     x(7.36), x(7.91), x(8.08), x(8.48), x(10.1), x(10.8),
     x(11.3), x(11.64), x(11.86),
   ];
-  const duckSaws = [0, 1, 2].map((index) => ({
-    id: `duck-${index}`,
-    startX: x(ROAD_MARKS.duckStart + index * 0.15),
-    endX: x(ROAD_MARKS.duckStart + index * 0.15 + 0.08),
+  const teachingSaw = {
+    id: "crouch",
+    startX: x(0.9),
+    endX: x(0.94),
     yOffset: 52,
     radius: 15,
-    phase: index * 1.15,
+    phase: 0,
     height: "head",
-  }));
+  };
+  const duckSaws = [
+    { id: "floor", startX: x(4.92), endX: x(4.96), yOffset: 15, radius: 13, phase: 0, height: "floor" },
+    { id: "overhead", startX: x(5.18), endX: x(5.22), yOffset: 165, radius: 13, phase: 0.7, height: "overhead" },
+  ];
   const pit = { start: x(ROAD_MARKS.platformsStart), end: x(ROAD_MARKS.platformsEnd) };
   const platforms = [0, 1].map((index) => ({
     id: `platform-${index}`,
@@ -66,7 +71,16 @@ export function getRoadLayout(viewportWidth) {
     zoneStations,
     gates,
     checkpoints,
-    duckCorridor: { start: x(ROAD_MARKS.duckStart), end: x(ROAD_MARKS.duckEnd), saws: duckSaws },
+    teachingSaw,
+    duckCorridor: {
+      start: x(ROAD_MARKS.duckStart),
+      end: x(ROAD_MARKS.duckEnd),
+      saws: duckSaws,
+      safeLedge: {
+        start: duckSaws[0].endX + duckSaws[0].radius,
+        end: duckSaws[1].startX - duckSaws[1].radius,
+      },
+    },
     platformsPit: pit,
     platforms,
     crate: x(ROAD_MARKS.crate),
@@ -78,8 +92,8 @@ export function getRoadLayout(viewportWidth) {
 }
 
 export function sawPosition(saw, elapsedMs) {
-  const travelMs = 1200;
-  const pauseMs = 1000;
+  const travelMs = 1000;
+  const pauseMs = 1500;
   const cycleMs = travelMs * 2 + pauseMs * 2;
   const time = ((elapsedMs + saw.phase * 1000) % cycleMs + cycleMs) % cycleMs;
   let ratio;
@@ -88,6 +102,10 @@ export function sawPosition(saw, elapsedMs) {
   else if (time < pauseMs * 2 + travelMs) ratio = 1;
   else ratio = 1 - (time - pauseMs * 2 - travelMs) / travelMs;
   return saw.startX + (saw.endX - saw.startX) * ratio;
+}
+
+export function getActiveSaws(run, road) {
+  return run.easyMode || !road ? [] : [road.teachingSaw, ...road.duckCorridor.saws];
 }
 
 export function checkpointBefore(checkpoints, xPosition) {
@@ -167,7 +185,7 @@ export function collideWithSaw(run, road, floorY, elapsedMs, cooldownMs = 0) {
     ? Math.max(0, Math.min(1, player.crouchAmount))
     : Number(player.crouched);
   const height = 48 - (48 - 29) * crouchAmount;
-  for (const saw of road.duckCorridor.saws) {
+  for (const saw of getActiveSaws(run, road)) {
     const sawX = sawPosition(saw, elapsedMs);
     const sawY = floorY - saw.yOffset;
     if (Math.abs(player.x + 16 - sawX) < saw.radius + 16 &&

@@ -41,8 +41,10 @@ import {
 } from "./phase3-gates.js";
 import {
   collideWithSaw,
+  getActiveSaws,
   getRoadLayout,
   interactWithRoadObject,
+  sawPosition,
   updateRoadProgress,
 } from "./road-games.js";
 import {
@@ -212,6 +214,58 @@ function getNeuronDiagramResult() {
 }
 
 const neuronDiagramResult = getNeuronDiagramResult();
+
+function sawLayoutWorks(width) {
+  const road = getRoadLayout(width);
+  const { saws, safeLedge, start, end } = road.duckCorridor;
+  const gateC = road.gates.find(({ id }) => id === "c");
+  const gateD = road.gates.find(({ id }) => id === "d");
+  const before = road.checkpoints.filter((position) => position < start).at(-1);
+  const after = road.checkpoints.find((position) => position > end);
+  return saws.length === 2 && getActiveSaws(createInitialRun(), road)
+    .filter(({ height }) => height === "head").length === 1 &&
+    road.teachingSaw.startX < gateC.x &&
+    safeLedge.end - safeLedge.start >= PLAYER_WIDTH &&
+    before > gateC.x + 16 && after <= gateD.x - 49 &&
+    saws.every((saw) => {
+      const offset = saw.phase * 1000;
+      const originalSpeed = width * 0.08 / 1200;
+      const speed = (sawPosition(saw, 2000 - offset) -
+        sawPosition(saw, 1500 - offset)) / 500;
+      return sawPosition(saw, 0 - offset) === saw.startX &&
+        sawPosition(saw, 1499 - offset) === saw.startX &&
+        sawPosition(saw, 2500 - offset) === saw.endX &&
+        sawPosition(saw, 3999 - offset) === saw.endX &&
+        Math.abs(speed / originalSpeed - 0.6) < 0.001;
+    });
+}
+
+function crossSawCorridor(width, elapsedMs) {
+  const road = getRoadLayout(width);
+  const run = startNewGame();
+  for (const id of ["a", "b", "c"]) run.gates[id].opened = true;
+  run.player.x = road.checkpoints.filter((position) => position < road.duckCorridor.start).at(-1);
+  run.checkpointX = run.player.x;
+  run.player.y = 300 - PLAYER_HEIGHT;
+  run.elapsedMs = elapsedMs;
+  const after = road.checkpoints.find((position) => position > road.duckCorridor.end);
+  let jumped = false;
+  for (let frame = 0; frame < 1000 && run.checkpointX < after; frame += 1) {
+    const jump = !jumped &&
+      run.player.x >= sawPosition(road.duckCorridor.saws[0], run.elapsedMs) - 70;
+    jumped ||= jump;
+    updatePhysics(run, {
+      left: false, right: true, run: false, down: false, jumpPressed: jump, jumpHeld: jumped,
+    }, 1 / 60, 300, width, false, road);
+    run.elapsedMs += 1000 / 60;
+    if (collideWithSaw(run, road, 300, run.elapsedMs)) return false;
+    updateRoadProgress(run, road, 1000 / 60);
+  }
+  return jumped && run.checkpointX >= after;
+}
+
+const corridorCrossingWorks = [320, 640, 1440].every((width) =>
+  [0, 1000, 2000, 3000, 4000].every((elapsedMs) => crossSawCorridor(width, elapsedMs)));
 
 const checks = [
   ...normalizationCases.map(([name, input, expected]) => ({
@@ -690,6 +744,46 @@ const checks = [
   },
   {
     group: "Road physics",
+    name: "corridor saws leave a safe ledge and pause at both ends",
+    input: "road widths 320, 640, and 1440",
+    expected: "two slowed saws, safe ledge, and usable checkpoints",
+    actual: [320, 640, 1440].every(sawLayoutWorks)
+      ? "two slowed saws, safe ledge, and usable checkpoints"
+      : "corridor layout or timing incorrect",
+    passed: [320, 640, 1440].every(sawLayoutWorks),
+  },
+  {
+    group: "Road physics",
+    name: "corridor is crossable with one jump at narrow and wide sizes",
+    input: "walk and jump at several saw positions",
+    expected: "reach the next checkpoint without a hit",
+    actual: corridorCrossingWorks ? "checkpoint reached" : "hit or checkpoint missed",
+    passed: corridorCrossingWorks,
+  },
+  {
+    group: "Road physics",
+    name: "easy mode removes every saw and its collision",
+    input: "stand inside the teaching saw on easy mode",
+    expected: "no active saw and no collision",
+    actual: (() => {
+      const run = createInitialRun({ easyMode: true });
+      const road = getRoadLayout(640);
+      run.player.x = road.teachingSaw.startX - 16;
+      run.player.y = 200 - PLAYER_HEIGHT;
+      return getActiveSaws(run, road).length === 0 && !collideWithSaw(run, road, 200, 0)
+        ? "no active saw and no collision"
+        : "saw remains active";
+    })(),
+    passed: (() => {
+      const run = createInitialRun({ easyMode: true });
+      const road = getRoadLayout(640);
+      run.player.x = road.teachingSaw.startX - 16;
+      run.player.y = 200 - PLAYER_HEIGHT;
+      return getActiveSaws(run, road).length === 0 && !collideWithSaw(run, road, 200, 0);
+    })(),
+  },
+  {
+    group: "Road physics",
     name: "head-height saw pushes back without a death state",
     input: "contact with saw",
     expected: "pushed back, still playing",
@@ -697,7 +791,7 @@ const checks = [
       const run = createInitialRun();
       run.screen = "playing";
       const road = getRoadLayout(640);
-      const saw = road.duckCorridor.saws[0];
+      const saw = road.teachingSaw;
       run.player.x = saw.startX - 16;
       run.player.y = 152;
       run.player.facing = 1;
@@ -710,7 +804,7 @@ const checks = [
       const run = createInitialRun();
       run.screen = "playing";
       const road = getRoadLayout(640);
-      const saw = road.duckCorridor.saws[0];
+      const saw = road.teachingSaw;
       run.player.x = saw.startX - 16;
       run.player.y = 152;
       run.player.facing = 1;
@@ -727,7 +821,7 @@ const checks = [
     actual: (() => {
       const run = createInitialRun();
       const road = getRoadLayout(640);
-      run.player.x = road.duckCorridor.saws[0].startX - 16;
+      run.player.x = road.teachingSaw.startX - 16;
       run.player.y = 200 - CROUCH_HEIGHT;
       run.player.crouched = true;
       run.player.crouchAmount = 1;
@@ -736,7 +830,7 @@ const checks = [
     passed: (() => {
       const run = createInitialRun();
       const road = getRoadLayout(640);
-      run.player.x = road.duckCorridor.saws[0].startX - 16;
+      run.player.x = road.teachingSaw.startX - 16;
       run.player.y = 200 - CROUCH_HEIGHT;
       run.player.crouched = true;
       run.player.crouchAmount = 1;
