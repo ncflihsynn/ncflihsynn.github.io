@@ -5,6 +5,8 @@ import { RESUME_DATA } from "./data.js";
 import { getNearbyZoneItem, SKILL_TOKENS } from "./zones.js";
 import { getActiveSaws, getBridgeSegments, sawPosition } from "./road-games.js";
 import { GATE_LESSONS, getPlaqueX, nearbyPlaque } from "./lessons.js";
+import { drawFinalDoor, drawSignposts } from "./props.js";
+import { drawMoments } from "./moments.js";
 
 export const TILE_SIZE = 48;
 
@@ -14,17 +16,25 @@ const ZONE_LAYOUT = [
   ["projects", "PROJECTS", 5.55, 8.52],
   ["activities", "ACTIVITIES", 8.6, 10.2],
 ];
+export const WORLD_SCREENS = 11.9;
 const BLOCK_MARKS = [
-  [0.12, 1, 28],
-  [0.205, 2, 32],
-  [0.35, 1, 34],
-  [0.56, 1, 30],
-  [0.65, 2, 38],
-  [0.77, 1, 26],
+  [1.44, 1, 28],
+  [2.46, 2, 32],
+  [3.28, 1, 34],
+  [7.2, 1, 30],
+  [7.8, 2, 38],
+  [9.85, 2, 26],
 ];
 
+export const MAX_LAYOUT_WIDTH = 720;
+
+// The level is laid out in screen widths; capping keeps stretches short on wide displays.
+export function clampLayoutWidth(viewportWidth) {
+  return Math.min(MAX_LAYOUT_WIDTH, Math.max(320, viewportWidth));
+}
+
 export function getWorldLayout(viewportWidth) {
-  const screenWidth = Math.max(320, viewportWidth);
+  const screenWidth = clampLayoutWidth(viewportWidth);
   const zones = ZONE_LAYOUT.map(([id, label, start, end]) => ({
     id,
     label,
@@ -33,10 +43,10 @@ export function getWorldLayout(viewportWidth) {
   }));
 
   return {
-    worldWidth: screenWidth * 12,
+    worldWidth: screenWidth * WORLD_SCREENS,
     zones,
     blocks: BLOCK_MARKS.map(([ratio, tileCount, height]) => ({
-      x: screenWidth * 12 * ratio,
+      x: screenWidth * ratio,
       width: TILE_SIZE * tileCount,
       height,
     })),
@@ -76,55 +86,11 @@ function drawDimensionMark(context, x, floorY, palette) {
   context.fillRect(x + 45, top - 6, 28, 12);
 }
 
-function drawBreadboard(context, x, floorY, palette) {
-  const y = floorY - 104;
-  context.fillStyle = palette.paperDark;
-  context.strokeStyle = palette.ink;
-  context.lineWidth = 3;
-  context.fillRect(x, y, 184, 72);
-  context.strokeRect(x, y, 184, 72);
-  context.fillStyle = palette.ink;
-
-  for (let row = 0; row < 3; row += 1) {
-    for (let column = 0; column < 8; column += 1) {
-      context.fillRect(x + 16 + column * 20, y + 15 + row * 20, 6, 6);
-    }
-  }
-  context.strokeStyle = palette.accent;
-  context.lineWidth = 4;
-  context.beginPath();
-  context.moveTo(x + 22, y + 8);
-  context.lineTo(x + 162, y + 8);
-  context.moveTo(x + 22, y + 64);
-  context.lineTo(x + 162, y + 64);
-  context.stroke();
-}
-
-function drawTennisNet(context, x, floorY, palette) {
-  const y = floorY - 82;
-  context.strokeStyle = palette.ink;
-  context.lineWidth = 3;
-  context.strokeRect(x, y, 132, 66);
-  context.lineWidth = 1;
-  context.beginPath();
-  for (let step = 18; step < 132; step += 18) {
-    context.moveTo(x + step, y);
-    context.lineTo(x + step, y + 66);
-  }
-  for (let step = 16; step < 66; step += 16) {
-    context.moveTo(x, y + step);
-    context.lineTo(x + 132, y + step);
-  }
-  context.stroke();
-}
-
 function drawProps(context, floorY, cameraX, layout, reducedMotion, palette) {
-  const [education, , projects, activities] = layout.zones;
+  const [education] = layout.zones;
   context.save();
   context.translate(-cameraX * (reducedMotion ? 1 : 0.78), 0);
   drawDimensionMark(context, education.start + (education.end - education.start) * 0.28, floorY, palette);
-  drawBreadboard(context, projects.start + (projects.end - projects.start) * 0.26, floorY, palette);
-  drawTennisNet(context, activities.start + (activities.end - activities.start) * 0.32, floorY, palette);
   context.restore();
 }
 
@@ -659,6 +625,10 @@ function drawRoadObjects(
     context.fillStyle = palette.ink;
     context.fillRect(road.crateShutter - 5, floorY - 68, 10, 68);
   }
+
+  drawMoments(context, state, road, floorY, cameraX, viewport.width, palette);
+  drawSignposts(context, road, floorY, cameraX, viewport.width, palette);
+  drawFinalDoor(context, state, road, floorY, palette);
 
   const bridgeState = state.roadGames.timedBridge;
   const bridgeActive = bridgeState.extending;

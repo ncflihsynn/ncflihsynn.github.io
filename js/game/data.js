@@ -54,6 +54,13 @@ export const RESUME_DATA = {
   github: "https://github.com/ncflihsynn",
 };
 
+// Two true lines come from the activities list above; the Moon line is a harmless joke.
+export const SPOT_THE_LIE = [
+  { id: "formula", text: "I volunteer at Formula 1 races.", isFalse: false },
+  { id: "moon", text: "I once lived on the Moon.", isFalse: true },
+  { id: "tennis", text: "I play tennis and I swim.", isFalse: false },
+];
+
 export const PUZZLE_ANSWERS = {
   education: [
     "bsit",

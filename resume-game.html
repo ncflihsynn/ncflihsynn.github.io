@@ -192,6 +192,28 @@
             <p class="resume-card-hint">Press any key or tap to close.</p>
           </div>
         </section>
+        <div class="final-fade" data-final-fade hidden></div>
+        <section class="final-overlay" data-final-overlay role="dialog" aria-modal="true" aria-labelledby="final-title" hidden>
+          <article class="final-sheet" data-final-sheet tabindex="-1">
+            <p class="game-title-kicker">Route complete</p>
+            <h2 id="final-title" data-final-name></h2>
+            <p data-final-profile></p>
+            <div data-final-sections></div>
+            <section class="final-section">
+              <h3>Lab notebook</h3>
+              <ol data-final-notebook></ol>
+            </section>
+            <section class="final-section">
+              <h3>This run</h3>
+              <dl class="final-stats" data-final-stats></dl>
+            </section>
+            <div class="final-actions">
+              <button type="button" data-final-print>Print / Save PDF</button>
+              <a class="final-link" href="projects.html">See my Projects page</a>
+              <button type="button" data-final-again>Play again</button>
+            </div>
+          </article>
+        </section>
         <p class="rotate-hint" data-rotate-hint hidden>Rotate for a bigger view.</p>
         <div class="visually-hidden" data-game-announcer role="status" aria-live="polite" aria-atomic="true"></div>
       </section>

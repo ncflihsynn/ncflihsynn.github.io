@@ -58,6 +58,7 @@ function createZoneState() {
     },
     activities: {
       tennisHits: 0,
+      checked: [false, false, false],
       falseSignFound: false,
       solved: false,
     },
@@ -104,12 +105,13 @@ function createRoadState() {
 
 export function createInitialRun({ easyMode = false } = {}) {
   return {
-    version: 5,
+    version: 6,
     screen: "title",
     resumeFrom: null,
     interaction: null,
     easyMode: Boolean(easyMode),
     completed: false,
+    finalDoor: { opened: false, openAnimationMs: 0 },
     player: {
       x: 150,
       y: 0,
@@ -166,7 +168,7 @@ function hasBooleans(values) {
 }
 
 export function isValidRun(run) {
-  if (!isRecord(run) || ![2, 3, 4, 5].includes(run.version) || !GAME_STATES.includes(run.screen)) return false;
+  if (!isRecord(run) || ![2, 3, 4, 5, 6].includes(run.version) || !GAME_STATES.includes(run.screen)) return false;
   if (typeof run.easyMode !== "boolean" || typeof run.completed !== "boolean") return false;
   if (run.interaction !== null &&
       ![...STAMPS, ...ACTIVE_GATES.map((id) => `gate-${id}`), "notebook", "zone-card"].includes(run.interaction)) return false;
@@ -206,7 +208,7 @@ export function isValidRun(run) {
     !Number.isFinite(run.gateHint.remainingMs) || run.gateHint.remainingMs < 0
   )) return false;
   if (run.version >= 5 && (
-    (run.zoneCard !== null && !["education", "skills"].includes(run.zoneCard))
+    (run.zoneCard !== null && !STAMPS.includes(run.zoneCard))
   )) return false;
 
   if (!STAMPS.every((stamp) => typeof run.stamps[stamp] === "boolean")) return false;
@@ -263,6 +265,13 @@ export function isValidRun(run) {
       typeof projects.solved !== "boolean") {
     return false;
   }
+  if (run.finalDoor !== undefined && (!isRecord(run.finalDoor) ||
+      typeof run.finalDoor.opened !== "boolean" ||
+      !Number.isFinite(run.finalDoor.openAnimationMs) || run.finalDoor.openAnimationMs < 0 ||
+      run.finalDoor.openAnimationMs > GATE_OPEN_DURATION_MS)) return false;
+  if (isRecord(activities) && activities.checked !== undefined && !(
+    Array.isArray(activities.checked) && activities.checked.length === 3 &&
+    activities.checked.every((value) => typeof value === "boolean"))) return false;
   if (!isRecord(activities) || !isNonNegativeInteger(activities.tennisHits) ||
       typeof activities.falseSignFound !== "boolean" || typeof activities.solved !== "boolean") {
     return false;
@@ -376,6 +385,9 @@ export function upgradeRun(run) {
       upgraded.gates[id] = { ...fresh.gates[id], ...upgraded.gates[id] };
     }
   }
+  upgraded.version = 6;
+  upgraded.finalDoor ??= { opened: false, openAnimationMs: 0 };
+  upgraded.zones.activities.checked ??= [false, false, false];
   upgraded.perks ??= { lyceumLogic: false, campusBoots: false };
   upgraded.shields ??= 0;
   upgraded.soundOn ??= false;

@@ -1,7 +1,8 @@
 // Deterministic road-game positions, hazard timing, and checkpoint helpers.
 
-import { getWorldLayout } from "./world.js";
+import { clampLayoutWidth, getWorldLayout } from "./world.js";
 import { getZoneStations } from "./zones.js";
+import { getMomentStations } from "./moments.js";
 
 export const BRIDGE_SEGMENTS = 6;
 export const BRIDGE_STEP_MS = 80;
@@ -25,11 +26,11 @@ const ROAD_MARKS = Object.freeze({
   gateG: 10.86,
   gateH: 11.36,
   gateI: 11.7,
-  finalDoor: 11.9,
+  finalDoor: 11.55,
 });
 
 export function getRoadLayout(viewportWidth) {
-  const width = Math.max(320, viewportWidth);
+  const width = clampLayoutWidth(viewportWidth);
   const world = getWorldLayout(width);
   const x = (ratio) => ratio * width;
   const zoneStations = getZoneStations(width, world.zones);
@@ -39,8 +40,8 @@ export function getRoadLayout(viewportWidth) {
   const checkpoints = [
     x(0.12), x(0.56), x(2.58), x(4.58), x(4.7),
     Math.min(x(5.42), x(ROAD_MARKS.gateD) - 49),
-    x(7.36), x(7.91), x(8.08), x(8.48), x(10.1), x(10.8),
-    x(11.3), x(11.64), x(11.86),
+    x(6.95), x(7.36), x(7.91), x(8.08), x(8.48), x(9.55), x(10.1), x(10.8),
+    x(11.25),
   ];
   const teachingSaw = {
     id: "crouch",
@@ -91,6 +92,8 @@ export function getRoadLayout(viewportWidth) {
     plate: x(ROAD_MARKS.plate),
     crateShutter: x(ROAD_MARKS.gateF - 0.04),
     bridge,
+    moments: getMomentStations(width, world.zones),
+    signposts: [{ id: "door", x: x(11.02), text: "Door needs 4 stamps" }],
     finalDoor: x(ROAD_MARKS.finalDoor),
   };
 }

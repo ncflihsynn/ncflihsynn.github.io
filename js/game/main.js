@@ -23,6 +23,14 @@ import {
   updateNeuronDisplay,
 } from "./phase3-gates.js";
 import { RESUME_DATA } from "./data.js";
+import {
+  buildResumeSections,
+  FINAL_FADE_MS,
+  FINAL_WALK_TIMEOUT_MS,
+  openFinalDoor,
+  summarizeRun,
+} from "./ending.js";
+import { interactWithMoment } from "./moments.js";
 import { attachDrag } from "./drag.js";
 import { createInputController } from "./input.js";
 import { GATE_LESSONS, nearbyPlaque } from "./lessons.js";
@@ -44,12 +52,19 @@ import {
   ACTIVE_GATES,
   continueGame,
   createInitialRun,
+  STAMPS,
   startNewGame as createNewGame,
   transition,
 } from "./state.js";
 import { clearSavedRun, loadSavedRun, saveRun } from "./storage.js";
 import { drawDebugWorld, drawWorld, getWorldLayout, updateCamera } from "./world.js";
 import { interactWithResumeZone, updateZoneProgress } from "./zones.js";
+
+const IDLE_CONTROLS = Object.freeze({
+  left: false, right: false, up: false, down: false, run: false,
+  jumpPressed: false, jumpHeld: false, downPressed: false,
+  leftPressed: false, rightPressed: false, interactPressed: false,
+});
 
 const ROOT = document.querySelector("[data-side-scroller]");
 if (ROOT instanceof HTMLElement) initializeSideScroller(ROOT);
@@ -114,6 +129,11 @@ function initializeSideScroller(root) {
   const resumeCardTitle = root.querySelector("[data-resume-card-title]");
   const resumeCardLines = root.querySelector("[data-resume-card-lines]");
   const resumeCardDismiss = root.querySelector("[data-resume-card-dismiss]");
+  const finalFade = root.querySelector("[data-final-fade]");
+  const finalOverlay = root.querySelector("[data-final-overlay]");
+  const finalSheet = root.querySelector("[data-final-sheet]");
+  const finalAgainButton = root.querySelector("[data-final-again]");
+  const finalPrintButton = root.querySelector("[data-final-print]");
   const debug = new URLSearchParams(window.location.search).get("debug") === "1";
 
   if (!(canvas instanceof HTMLCanvasElement) || !context ||
@@ -123,6 +143,9 @@ function initializeSideScroller(root) {
       !(plaquePanel instanceof HTMLElement) || !(plaqueTitle instanceof HTMLElement) ||
       !(plaqueText instanceof HTMLElement) || !(plaqueClose instanceof HTMLButtonElement) ||
       !(menuOverlay instanceof HTMLElement) ||
+      !(finalFade instanceof HTMLElement) || !(finalOverlay instanceof HTMLElement) ||
+      !(finalSheet instanceof HTMLElement) || !(finalAgainButton instanceof HTMLButtonElement) ||
+      !(finalPrintButton instanceof HTMLButtonElement) ||
       !(resumeCardOverlay instanceof HTMLElement) ||
       !(newGameButton instanceof HTMLButtonElement) ||
       !(continueButton instanceof HTMLButtonElement) ||
@@ -183,6 +206,7 @@ function initializeSideScroller(root) {
     console.warn("Could not read the controls preference:", error);
   }
   let plaqueOpen = false;
+  let ending = null;
   let audioContext = null;
   const input = createInputController({
     canvas,
@@ -261,6 +285,8 @@ function initializeSideScroller(root) {
       state.interaction?.startsWith("gate-"));
     resumeCardOverlay.hidden = !(state.screen === "interacting" &&
       state.interaction === "zone-card");
+    finalOverlay.hidden = state.screen !== "resumeScreen";
+    document.body.classList.toggle("final-open", state.screen === "resumeScreen");
     newGameButton.disabled = state.screen !== "title";
     easyToggle.disabled = state.screen !== "title";
     pauseButton.hidden = state.screen === "title" || state.screen === "resumeScreen";
@@ -286,9 +312,11 @@ function initializeSideScroller(root) {
         RESUME_DATA.education[1].split(";")[1].trim().replace(/^./, (letter) => letter.toUpperCase()),
       ]
       : cardId === "skills"
-        ? RESUME_DATA.skills.slice(0, 3).map(({ detail }) => detail)
-        : [];
-    resumeCardTitle.textContent = cardId === "education" ? "Education record" : "Skills record";
+        ? RESUME_DATA.skills.map(({ detail }) => detail)
+        : cardId === "projects"
+          ? RESUME_DATA.projects.slice(0, 3).map(({ title, detail }) => `${title}: ${detail}`)
+          : RESUME_DATA.activities;
+    resumeCardTitle.textContent = `${cardId[0].toUpperCase()}${cardId.slice(1)} record`;
     resumeCardLines.replaceChildren();
     for (const line of lines) {
       const paragraph = document.createElement("p");
@@ -298,7 +326,7 @@ function initializeSideScroller(root) {
   }
 
   function openResumeCard(cardId) {
-    if (!["education", "skills"].includes(cardId) || state.screen !== "playing") return;
+    if (!STAMPS.includes(cardId) || state.screen !== "playing") return;
     state.zoneCard = cardId;
     state.interaction = "zone-card";
     transition(state, "interacting");
@@ -318,6 +346,109 @@ function initializeSideScroller(root) {
     canvas.focus();
   }
 
+  function renderFinal() {
+    const name = root.querySelector("[data-final-name]");
+    const profile = root.querySelector("[data-final-profile]");
+    const sections = root.querySelector("[data-final-sections]");
+    const notebook = root.querySelector("[data-final-notebook]");
+    const stats = root.querySelector("[data-final-stats]");
+    name.textContent = RESUME_DATA.name;
+    profile.textContent = RESUME_DATA.profile;
+    sections.replaceChildren();
+    for (const section of buildResumeSections()) {
+      const wrapper = document.createElement("section");
+      wrapper.className = "final-section";
+      const heading = document.createElement("h3");
+      heading.textContent = section.title;
+      wrapper.append(heading);
+      for (const line of section.lines) {
+        const paragraph = document.createElement("p");
+        paragraph.textContent = line;
+        wrapper.append(paragraph);
+      }
+      sections.append(wrapper);
+    }
+    notebook.replaceChildren();
+    for (const entry of state.notebook) {
+      const item = document.createElement("li");
+      const term = document.createElement("strong");
+      term.textContent = entry.term;
+      item.append(term, document.createTextNode(` ${entry.lesson.replaceAll("\n", " ")}`));
+      notebook.append(item);
+    }
+    const summary = summarizeRun(state);
+    stats.replaceChildren();
+    for (const [label, value] of [
+      ["Total time", summary.time],
+      ["Hints used", String(summary.hints)],
+      ["Gates", summary.gateSentence],
+    ]) {
+      const term = document.createElement("dt");
+      const detail = document.createElement("dd");
+      term.textContent = label;
+      detail.textContent = value;
+      stats.append(term, detail);
+    }
+  }
+
+  function showFinal() {
+    input.clearHeld();
+    ending = null;
+    state.completed = true;
+    if (state.screen === "playing") transition(state, "resumeScreen");
+    renderFinal();
+    const saved = persistRun();
+    finalFade.hidden = true;
+    showInterface();
+    finalSheet.scrollTop = 0;
+    finalOverlay.scrollTop = 0;
+    finalSheet.focus({ preventScroll: true });
+    announceSaveResult("Route complete. Resume ready.", saved);
+  }
+
+  function updateEnding(deltaMs) {
+    ending.ms += deltaMs;
+    if (ending.phase === "opening") {
+      if (state.finalDoor.openAnimationMs <= 0) {
+        ending = { phase: "walking", ms: 0 };
+        state.player.targetX = roadLayout.finalDoor;
+      }
+      return;
+    }
+    if (ending.phase === "walking") {
+      updatePhysics(state, IDLE_CONTROLS, deltaMs / 1000, floorY, viewport.width,
+        reducedMotion.matches, roadLayout);
+      updateCamera(state, viewport.width, reducedMotion.matches);
+      const arrived = state.player.x + PLAYER_WIDTH / 2 >= roadLayout.finalDoor - 4 ||
+        state.player.targetX === null;
+      if (arrived || ending.ms > FINAL_WALK_TIMEOUT_MS) {
+        ending = { phase: "fading", ms: 0 };
+        finalFade.hidden = false;
+        finalFade.style.animation = "none";
+        void finalFade.offsetWidth;
+        finalFade.style.animation = "";
+      }
+      return;
+    }
+    if (ending.ms >= (reducedMotion.matches ? 120 : FINAL_FADE_MS)) showFinal();
+  }
+
+  function interactWithFinalDoor() {
+    const center = state.player.x + PLAYER_WIDTH / 2;
+    if (Math.abs(center - roadLayout.finalDoor) > 96) return false;
+    if (state.finalDoor.opened) {
+      if (state.completed) showFinal();
+      else ending = { phase: "walking", ms: 0 };
+      state.player.targetX = roadLayout.finalDoor;
+      return true;
+    }
+    const result = openFinalDoor(state);
+    announce(result.message);
+    if (result.opened) ending = { phase: "opening", ms: 0 };
+    persistRun();
+    return true;
+  }
+
   function renderCurrentGate() {
     const gateId = state.interaction?.slice("gate-".length);
     if (!gateId) return;
@@ -326,7 +457,9 @@ function initializeSideScroller(root) {
   }
 
   function beginNewGame(easyMode = easyToggle.checked) {
-    if (state.screen !== "title" && !menuOpen) return;
+    if (state.screen !== "title" && state.screen !== "resumeScreen" && !menuOpen) return;
+    ending = null;
+    finalFade.hidden = true;
     const cleared = clearSavedRun();
     window.clearTimeout(gateSuccessTimer);
     gateSuccessTimer = null;
@@ -829,6 +962,12 @@ function initializeSideScroller(root) {
       }
     }
 
+    if (state.finalDoor.opened) {
+      state.finalDoor.openAnimationMs = reducedMotion.matches
+        ? 0
+        : Math.max(0, state.finalDoor.openAnimationMs - deltaMs);
+    }
+
     if (state.gateNotice.remainingMs > 0) {
       state.gateNotice.remainingMs = Math.max(0, state.gateNotice.remainingMs - deltaMs);
       if (state.gateNotice.remainingMs === 0) {
@@ -889,6 +1028,11 @@ function initializeSideScroller(root) {
       return;
     }
 
+    if (ending) {
+      updateEnding(deltaSeconds * 1000);
+      return;
+    }
+
     if (controls.interactPressed) {
       const playerCenter = state.player.x + PLAYER_WIDTH / 2;
       const zoneResult = interactWithResumeZone(state, roadLayout.zoneStations);
@@ -907,6 +1051,14 @@ function initializeSideScroller(root) {
         if (zoneResult.card) openResumeCard(zoneResult.card);
         return;
       }
+      const momentResult = interactWithMoment(state, roadLayout.moments);
+      if (momentResult) {
+        announce(momentResult.message);
+        persistRun();
+        if (momentResult.card) openResumeCard(momentResult.card);
+        return;
+      }
+      if (interactWithFinalDoor()) return;
       const plaque = nearbyPlaque(state, roadLayout);
       if (plaque) {
         openPlaque(plaque);
@@ -985,7 +1137,6 @@ function initializeSideScroller(root) {
       state.cameraX = Math.max(0, state.player.x - viewport.width * 0.38);
     } else if (zoneNumber === 5) {
       for (const stamp of Object.keys(state.stamps)) state.stamps[stamp] = true;
-      state.completed = true;
       updateStampTray(root, state);
       const saved = persistRun();
       announceSaveResult("All stamps collected.", saved);
@@ -1145,6 +1296,9 @@ function initializeSideScroller(root) {
     event.stopImmediatePropagation();
     closePlaque();
   }, true);
+  finalAgainButton.addEventListener("click", () => beginNewGame(state.easyMode));
+  finalPrintButton.addEventListener("click", () => window.print());
+  finalOverlay.addEventListener("keydown", (event) => trapDialogTab(event, finalOverlay));
   continueButton.addEventListener("click", continueSavedGame);
   pauseButton.addEventListener("click", () => {
     if (menuOpen) closeMenu();
@@ -1172,6 +1326,11 @@ function initializeSideScroller(root) {
   document.addEventListener("visibilitychange", handleVisibilityChange);
   reducedMotion.addEventListener("change", () => updateCamera(state, viewport.width, reducedMotion.matches));
 
+  if (debug) {
+    Object.defineProperty(window, "__game", {
+      value: { get state() { return state; }, get road() { return roadLayout; }, get floorY() { return floorY; } },
+    });
+  }
   resizeCanvas();
   showInterface();
   updateStampTray(root, state);

@@ -1259,3 +1259,146 @@
     animation: none;
   }
 }
+
+.final-fade {
+  position: fixed;
+  z-index: 85;
+  inset: 0;
+  background: var(--paper);
+  opacity: 0;
+  animation: final-fade-in 700ms steps(7, end) forwards;
+}
+
+.final-fade[hidden] {
+  display: none;
+}
+
+@keyframes final-fade-in {
+  to { opacity: 1; }
+}
+
+.final-overlay {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  overflow-y: auto;
+  padding: clamp(0.75rem, 3vw, 2rem);
+  background: var(--paper);
+}
+
+.final-overlay[hidden] {
+  display: none;
+}
+
+.final-sheet {
+  width: min(100%, 46rem);
+  margin: 0 auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 3px solid var(--ink);
+  background: #fffdf6;
+  box-shadow: 7px 7px 0 var(--ink);
+}
+
+.final-sheet h2 {
+  margin: 0.2rem 0 0.4rem;
+  font-size: clamp(1.8rem, 6vw, 3rem);
+}
+
+.final-sheet h3 {
+  margin: 1.2rem 0 0.4rem;
+  padding-bottom: 0.2rem;
+  border-bottom: 3px solid var(--ink);
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.final-sheet p,
+.final-sheet li,
+.final-sheet dd {
+  margin: 0.3rem 0;
+  overflow-wrap: anywhere;
+}
+
+.final-sheet ol {
+  padding-left: 1.2rem;
+}
+
+.final-stats {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.2rem 1rem;
+  margin: 0;
+  font-family: var(--mono);
+}
+
+.final-stats dt {
+  font-weight: 700;
+}
+
+.final-stats dd {
+  margin: 0;
+}
+
+.final-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 1.5rem;
+}
+
+.final-actions button,
+.final-link {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  background: var(--accent);
+  box-shadow: 4px 4px 0 var(--ink);
+  color: var(--ink);
+  font: 700 0.95rem var(--mono);
+  text-decoration: none;
+}
+
+.final-link {
+  display: inline-flex;
+  align-items: center;
+  background: var(--paper);
+}
+
+.final-actions button:focus-visible,
+.final-link:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .final-fade {
+    animation-duration: 1ms;
+  }
+}
+
+@media print {
+  body.final-open .site-header,
+  body.final-open .site-footer,
+  body.final-open .scroller-shell > :not(.final-overlay) {
+    display: none !important;
+  }
+
+  body.final-open .final-overlay {
+    position: static;
+    overflow: visible;
+    padding: 0;
+  }
+
+  body.final-open .final-sheet {
+    border: 0;
+    box-shadow: none;
+  }
+
+  body.final-open .final-actions {
+    display: none;
+  }
+}

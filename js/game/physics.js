@@ -2,6 +2,7 @@
 
 import { getWorldLayout } from "./world.js";
 import { ACTIVE_GATES } from "./state.js";
+import { finalDoorBarrier } from "./props.js";
 import { getActiveSaws, getBridgeSegments, sawPosition } from "./road-games.js";
 
 export const PLAYER_WIDTH = 32;
@@ -59,13 +60,15 @@ export function canStand(player, floorY, solids, saws = [], elapsedMs = 0) {
 
 export function getGateBarriers(state, road, floorY) {
   if (!road) return [];
-  return road.gates
+  const barriers = road.gates
     .filter(({ id }) => ACTIVE_GATES.includes(id) &&
       (!state.gates[id]?.opened ||
         (state.screen === "interacting" && state.interaction === `gate-${id}`) ||
         (state.screen === "paused" && state.resumeFrom === "interacting" &&
           state.interaction === `gate-${id}`)))
     .map(({ id, x }) => ({ gateId: id, x: x - 16, y: 0, width: 32, height: floorY }));
+  if (!state.finalDoor?.opened) barriers.push(finalDoorBarrier(road, floorY));
+  return barriers;
 }
 
 function resolveHorizontal(player, nextX, solids, worldWidth, state) {
