@@ -22,23 +22,29 @@ Serve the site over HTTP rather than opening the files with `file://`; the JavaS
 
 ## Resume game
 
-The current build includes Phases 1–3. Arrow keys or A/D walk, Space jumps, S/Down crouches or drops through one-way platforms, and E interacts. Crouching uses separate pixel-art poses with a 29-pixel hitbox; it does not squash the sprite. A blocked stand-up attempt stays crouched and shows a yellow tick. The world includes checkpoint flags, non-lethal saw hazards, two moving platforms, a crate-and-plate shutter, a timed bridge, and four reusable lab gates. Gates A–D teach features and labels, labeled examples, threshold-neuron behavior, and checking a classifier on held-out points. Education and Skills are playable resume zones, with facts, achievements, and the structured skill-token list sourced from `js/game/data.js`. The Skills zone groups the basic and elementary entries in its Basic bin. Gate attempts, hint levels, answer reveals, lessons, zone progress, and stamps are saved; collected lessons appear in the Lab notebook from the pause menu. Touch buttons mirror the movement controls.
+The game is a side-scroller with a start, four resume zones, and an ending. Arrow keys or A/D walk, Shift runs, Space jumps, S/Down crouches or drops through one-way platforms, E interacts, H asks for a hint, M mutes, and Esc opens the menu. Touch buttons mirror the movement controls.
 
-Progress is stored locally in the browser. The current save format upgrades earlier saves, including Phase 2 saves made before the crouch and gate repairs. New game resets the run. Projects, Activities, later gates, the final resume screen, and optional code box are still planned phases, not part of this build.
+Four stamps unlock the final door: Education (carry the FRITL and ADA signs to their year pads), Skills (sort 13 programming languages into I KNOW IT and NOT YET at the desk), Projects (two floor switches light the AND lamp, then flip one back so the NOT lamp glows), and Activities (stand under the one false statement and press E). Gates A–D teach features and labels, labeled examples, a threshold neuron, and checking a classifier on held-out points. All resume facts come from `js/game/data.js`.
 
-Use Menu or Esc during play to resume, review the notebook and controls, toggle sound, or start a new game. New game requires a second press to confirm. The menu inside a gate also offers Restart this gate.
+When all four stamps are collected, press E at the door. It opens in steps, the character walks in, the screen fades to paper, and a full resume appears with the Lab notebook, total time, hints used, how many gates were solved without the answer shown, Print / Save PDF, a link to the Projects page, and Play again. Play again is a full reset, the same as New game.
+
+Progress is stored locally in the browser. Older saves are upgraded; a save from before the language-sorting desk keeps its solved state but restarts unsolved sorting. Not yet built: the Hour of Code and EV3 moments, tennis, Gates E–I, and the optional code box.
+
+Use Menu or Esc during play to resume, review the notebook and controls, switch sound on or off, pick Low, Medium, or High volume, run the Sound test, or start a new game. New game requires a second press to confirm. The menu inside a gate also offers Restart this gate.
+
+Sound uses WebAudio only, with short synthesized effects and no audio files. It starts after your first key press, defaults to a low master volume of 0.25, is saved in the browser, goes quiet when the game is paused or the tab is hidden, and is quieter when the browser asks for reduced motion.
 
 Opened gates leave lesson plaques nearby. Press E beside a plaque to read it; the same short lesson is saved in the Lab notebook. Pause or Esc opens the menu; Controls shows the key guide, and M toggles sound.
 
-At Gate A, drag a column to the label or features, use its buttons, or pick a tag and target with the keyboard. In the world, E picks up nearby signs and skill tokens; a misplaced item stays where it was dropped.
+At Gate A, drag a column to the label or features, use its buttons, or pick a tag and target with the keyboard. In the world, E picks up nearby signs and skill tokens; a misplaced item lands on the floor beside you and can be picked up again. At the sorting desk, use keys 1 and 2 or the two on-screen buttons instead of carrying.
 
 At Gate B, sort each email with the buttons, left/right or N/S keys, or a swipe. Undo returns to the previous email; Check opens the gate after all six are correct.
 
-An early saw teaches crouching. After Gate C, a floor saw, an overhead saw, and a marked safe ledge form a shorter corridor; Easy mode removes all saws.
+An early saw teaches crouching. After Gate C, a slow floor saw, a safe ledge at least six tiles wide, and a head-height saw under a low ceiling beam form the corridor: jump the first, crouch under the second. Easy mode removes all saws and the beam. The level is laid out in screen widths capped at 720 pixels so no stretch between objects is longer than 12 tiles.
 
 Press E near the bridge lever to toggle six ground-level segments, even while they are moving. Each pull restarts the six-second timer; at zero the bridge retracts. Falling from it returns you to the checkpoint without a penalty. A shield absorbs one saw hit.
 
-Open `game-tests.html` over Live Server for the input, Gate A–D, zone, checkpoint, hazard, road-puzzle, save, and reset checks. The summary reports pass/fail counts for each group. Open `answer-tests.html` to run the earlier terminal-game answer matcher checks.
+Open `game-tests.html` over Live Server for the input, Gate A–D, zone, ending, level-spacing, sound, checkpoint, hazard, road-puzzle, save, and reset checks. The summary reports pass/fail counts for each group. Add `?debug=1` to `resume-game.html` to show hitboxes; Alt+1 to Alt+4 jump to a zone and Alt+5 grants all stamps. Open `answer-tests.html` to run the earlier terminal-game answer matcher checks.
 
 ### AI ideas in the game
 
@@ -75,20 +81,26 @@ Open `game-tests.html` over Live Server for the input, Gate A–D, zone, checkpo
 │   ├── nav.js
 │   └── game/
 │       ├── answers.js
+│       ├── audio.js
 │       ├── answer-tests.js
 │       ├── character.js
 │       ├── commands.js
 │       ├── data.js
+│       ├── ending.js
 │       ├── engine.js
 │       ├── game-tests.js
 │       ├── hud.js
 │       ├── input.js
+│       ├── level.js
 │       ├── gates.js
 │       ├── loop.js
 │       ├── main.js
+│       ├── moments.js
 │       ├── physics.js
 │       ├── phase3-gates.js
+│       ├── props.js
 │       ├── road-games.js
+│       ├── skills-draw.js
 │       ├── state.js
 │       ├── storage.js
 │       ├── world.js

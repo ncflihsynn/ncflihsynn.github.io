@@ -51,7 +51,7 @@ const RECIPES = {
   stampCollected: () => [tone("sine", 80, 36, 0.22, 0.6), note("square", 1175, 0.06, 0.15, 0.09)],
   tennis: () => [tone("sine", 320, 200, 0.06, 0.3), noise(0.03, 0.1, 1500)],
   finalDoor: () => [tone("triangle", 262, 523, 0.34, 0.22)],
-  routeComplete: () => [note("triangle", 523, 0.09, 0.22), note("triangle", 659, 0.09, 0.22, 0.1), note("triangle", 784, 0.09, 0.22, 0.2), note("triangle", 1047, 0.13, 0.22, 0.3)],
+  routeComplete: () => [note("triangle", 523, 0.09, 0.22), note("triangle", 659, 0.09, 0.22, 0.085), note("triangle", 784, 0.09, 0.22, 0.17), note("triangle", 1047, 0.13, 0.22, 0.25)],
 };
 
 const GATE_SEQUENCE = Object.freeze([

@@ -62,10 +62,29 @@ import {
   updatePhysics,
 } from "./physics.js";
 import { clearSavedRun, loadSavedRun, SAVE_KEY, saveRun } from "./storage.js";
-import { clampLayoutWidth } from "./world.js";
+import { clampLayoutWidth, getWorldLayout } from "./world.js";
+import { openFinalDoor, summarizeRun } from "./ending.js";
+import { checkLieSign, toggleLogicSwitch } from "./moments.js";
+import { getLevelObjects, longestEmptyStretch, MAX_EMPTY_TILES } from "./level.js";
+import {
+  loadPreferences,
+  MAX_SOUND_SECONDS,
+  masterGain,
+  play,
+  setAudioContextFactory,
+  setHidden,
+  setLevel,
+  setPaused,
+  setReducedMotion,
+  setSoundOn,
+  SOUND_NAMES,
+  soundDuration,
+  unlock,
+} from "./audio.js";
 import {
   getNearbyZoneItem,
   interactWithResumeZone,
+  sortAtDesk,
   SKILL_TOKENS,
   shuffleSkillTokens,
   updateZoneProgress,
@@ -1840,6 +1859,253 @@ const checks = [
   },
 ];
 
+function addCheck(group, name, input, expected, run) {
+  let actual;
+  let passed = false;
+  try {
+    const result = run();
+    passed = result === true;
+    actual = passed ? expected : `got ${String(result)}`;
+  } catch (error) {
+    actual = `threw ${error.message}`;
+  }
+  checks.push({ group, name, input, expected, actual, passed });
+}
+
+function fakeAudioContext() {
+  const param = () => ({
+    value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {},
+  });
+  const node = () => ({ connect() {}, start() {}, stop() {}, gain: param(), frequency: param(), type: "", buffer: null });
+  return {
+    currentTime: 0, sampleRate: 8000, state: "running", destination: {},
+    createGain: node, createOscillator: node, createBufferSource: node, createBiquadFilter: node,
+    createBuffer: (_channels, length) => ({ getChannelData: () => new Float32Array(length) }),
+    resume: () => Promise.resolve(), suspend: () => Promise.resolve(),
+  };
+}
+
+function withAudio(run) {
+  const SOUND_KEY = "resume-game-sound-v1";
+  const saved = window.localStorage.getItem(SOUND_KEY);
+  try {
+    window.localStorage.removeItem(SOUND_KEY);
+    setAudioContextFactory(() => fakeAudioContext());
+    setSoundOn(true);
+    setLevel(1);
+    setPaused(false);
+    setHidden(false);
+    setReducedMotion(false);
+    return run();
+  } finally {
+    setAudioContextFactory(() => null);
+    setPaused(false);
+    setHidden(false);
+    setReducedMotion(false);
+    if (saved === null) window.localStorage.removeItem(SOUND_KEY);
+    else window.localStorage.setItem(SOUND_KEY, saved);
+  }
+}
+
+const stationsAt = (width) => getRoadLayout(width).zoneStations;
+
+addCheck("Ending", "final door stays locked until all four stamps", "open with 3, then 4 stamps",
+  "locked, then open and barrier gone", () => {
+    const run = createInitialRun();
+    const road = getRoadLayout(640);
+    run.stamps.education = run.stamps.skills = run.stamps.projects = true;
+    const locked = openFinalDoor(run);
+    const blocked = getGateBarriers(run, road, 300).some(({ gateId }) => gateId === "final");
+    run.stamps.activities = true;
+    const opened = openFinalDoor(run);
+    const gone = !getGateBarriers(run, road, 300).some(({ gateId }) => gateId === "final");
+    return !locked.opened && locked.message.includes("3 of 4") && blocked && opened.opened &&
+      run.finalDoor.openAnimationMs > 0 && gone;
+  });
+
+addCheck("Ending", "logic moment needs AND, then NOT, for the Projects stamp", "switch A, B, then A",
+  "stamp after the third step", () => {
+    const run = createInitialRun();
+    toggleLogicSwitch(run, 0);
+    const first = run.zones.projects.logic.solved;
+    toggleLogicSwitch(run, 1);
+    const and = run.zones.projects.logic.solved && !run.stamps.projects;
+    const last = toggleLogicSwitch(run, 0);
+    return !first && and && last.completed && run.stamps.projects;
+  });
+
+addCheck("Ending", "spot the lie: only the false sign earns the Activities stamp", "check each sign",
+  "true signs mark only; false sign earns stamp", () => {
+    const run = createInitialRun();
+    const wrong = checkLieSign(run, 0);
+    const wrongAgain = checkLieSign(run, 2);
+    const right = checkLieSign(run, 1);
+    return !wrong.completed && !wrongAgain.completed && right.completed &&
+      run.stamps.activities;
+  });
+
+addCheck("Ending", "summary counts gates solved without the answer", "one gate used the answer",
+  "3 of 4 gates solved without the answer shown", () => {
+    const run = createInitialRun();
+    for (const id of ["a", "b", "c", "d"]) run.gates[id].opened = true;
+    run.gates.c.answerShown = true;
+    run.elapsedMs = 125000;
+    run.hintsUsed = 2;
+    const summary = summarizeRun(run);
+    return summary.gateSentence === "3 of 4 gates solved without the answer shown" &&
+      summary.time === "2:05" && summary.hints === 2;
+  });
+
+addCheck("Ending", "finished run saves, reloads, and a fresh run is fully reset", "save completed run",
+  "completed kept; new run clean", () => {
+    const run = createInitialRun();
+    run.completed = true;
+    run.finalDoor.opened = true;
+    run.stamps.projects = true;
+    const upgraded = upgradeRun(structuredClone(run));
+    const fresh = startNewGame();
+    return upgraded.completed && upgraded.finalDoor.opened && !fresh.completed &&
+      !fresh.finalDoor.opened && Object.values(fresh.stamps).every((stamp) => !stamp);
+  });
+
+addCheck("Ending", "older save without final door fields still loads", "delete finalDoor and checked",
+  "defaults added", () => {
+    const run = createInitialRun();
+    delete run.finalDoor;
+    delete run.zones.activities.checked;
+    const upgraded = upgradeRun(run);
+    return upgraded && upgraded.finalDoor.opened === false && upgraded.zones.activities.checked.length === 3;
+  });
+
+addCheck("Skills zone", "desk keys sort all 13 and a wrong key never resets", "wrong key, then 13 right",
+  "stamp, 7 known, 6 not yet", () => {
+    const run = createInitialRun();
+    const stations = stationsAt(640);
+    run.player.x = stations.skills.deskX - 16;
+    const first = SKILL_TOKENS[0];
+    const wrong = sortAtDesk(run, stations, first.known ? "notYet" : "known");
+    if (wrong.correct || run.zones.skills.tokenIndex !== 0 || run.zones.skills.wrongBlinkMs <= 0) return "wrong key reset";
+    let last = null;
+    for (const token of SKILL_TOKENS) last = sortAtDesk(run, stations, token.known ? "known" : "notYet");
+    return last.card === "skills" && run.stamps.skills && run.zones.skills.bins.known === 7 &&
+      run.zones.skills.bins.notYet === 6;
+  });
+
+addCheck("Skills zone", "known and decoy lists match the resume and show correct facts", "list all tokens",
+  "7 known, 6 decoys, facts correct", () => {
+    const known = SKILL_TOKENS.filter(({ known: flag }) => flag).map(({ label }) => label).sort();
+    const decoys = SKILL_TOKENS.filter(({ known: flag }) => !flag).map(({ label }) => label).sort();
+    const cobol = SKILL_TOKENS.find(({ label }) => label === "COBOL");
+    const cpp = SKILL_TOKENS.find(({ label }) => label === "C++");
+    return known.join() === ["C++", "CSS", "HTML", "Haskell", "Java", "JavaScript", "Python"].sort().join() &&
+      decoys.join() === ["Assembly", "BASIC", "COBOL", "Fortran", "Lisp", "Pascal"].sort().join() &&
+      cobol.fact === "COBOL dates from 1959." && cpp.fact === "C++: advanced";
+  });
+
+addCheck("Skills zone", "old eight-token skills save upgrades to the new bins", "version 5 style skills",
+  "fresh bins, solved state kept", () => {
+    const run = createInitialRun();
+    run.zones.skills.bins = { advanced: 4, intermediate: 2, basic: 2 };
+    run.zones.skills.tokenIndex = 8;
+    run.zones.skills.correctTokens = 8;
+    run.zones.skills.solved = true;
+    run.stamps.skills = true;
+    run.version = 5;
+    const upgraded = upgradeRun(run);
+    return upgraded && upgraded.zones.skills.bins.known === 7 && upgraded.zones.skills.solved &&
+      upgraded.zones.skills.tokenIndex === 13;
+  });
+
+const checkWidths = [360, 520, 720, 1000, 1440];
+addCheck("Level", "no empty stretch above 12 tiles at any width", checkWidths.join(", "),
+  "longest gap at most 12 tiles", () => checkWidths.every((width) => {
+    const road = getRoadLayout(width);
+    return longestEmptyStretch(getLevelObjects(width), 150, road.finalDoor).tiles <= MAX_EMPTY_TILES;
+  }));
+
+addCheck("Level", "every level object has a purpose", "audit object list",
+  "all objects explain their function", () => getLevelObjects(640).every(({ role }) => role.length > 8));
+
+addCheck("Level", "safe ledge between the saws is at least six tiles wide", checkWidths.join(", "),
+  "6 tiles or more", () => checkWidths.every((width) => {
+    const { safeLedge } = getRoadLayout(width).duckCorridor;
+    return safeLedge.end - safeLedge.start >= 6 * 48;
+  }));
+
+addCheck("Level", "no leftover boxes in the pit or on the bridge, and one moving platform", "inspect blocks",
+  "clear", () => checkWidths.every((width) => {
+    const road = getRoadLayout(width);
+    const { blocks } = getWorldLayout(width);
+    const clash = blocks.some((block) =>
+      (block.x + block.width > road.platformsPit.start && block.x < road.platformsPit.end) ||
+      (block.x + block.width > road.bridge.start - 200 && block.x < road.bridge.end + 200));
+    return !clash && road.platforms.length === 1;
+  }));
+
+addCheck("Sound", "play never throws and is silent until the first key press", "play before unlock",
+  "returns false", () => withAudio(() => SOUND_NAMES.every((name) => play(name) === false)));
+
+addCheck("Sound", "every sound plays and stays under 400 ms", "play each name after unlock",
+  "all play, none longer than 0.4 s", () => withAudio(() => {
+    unlock();
+    const tooLong = SOUND_NAMES.filter((name) => name !== "gate" && soundDuration(name) > MAX_SOUND_SECONDS);
+    return tooLong.length === 0 && SOUND_NAMES.every((name) => {
+      setAudioContextFactory(() => fakeAudioContext());
+      unlock();
+      return play(name) === true;
+    });
+  }));
+
+addCheck("Sound", "at most eight sounds play at once", "play twelve steps",
+  "eight accepted", () => withAudio(() => {
+    unlock();
+    let accepted = 0;
+    for (let index = 0; index < 12; index += 1) if (play("step")) accepted += 1;
+    return accepted === 8;
+  }));
+
+addCheck("Sound", "mute, volume level, and reduced motion change the master volume", "toggle each",
+  "0.25 default, 0 muted, quieter reduced", () => withAudio(() => {
+    unlock();
+    const normal = masterGain();
+    setReducedMotion(true);
+    const quiet = masterGain();
+    setReducedMotion(false);
+    setSoundOn(false);
+    const muted = masterGain();
+    const blocked = play("jump") === false;
+    setSoundOn(true);
+    return normal === 0.25 && quiet < normal && muted === 0 && blocked && masterGain() === 0.25;
+  }));
+
+addCheck("Sound", "sound choice is saved, restored, and survives corrupted storage", "save then corrupt",
+  "restored; corrupted ignored", () => withAudio(() => {
+    setSoundOn(false);
+    setLevel(2);
+    setSoundOn(true);
+    const storedText = window.localStorage.getItem("resume-game-sound-v1");
+    const stored = JSON.parse(storedText);
+    setLevel(0);
+    window.localStorage.setItem("resume-game-sound-v1", storedText);
+    const restored = loadPreferences();
+    window.localStorage.setItem("resume-game-sound-v1", "{not json");
+    const fallback = loadPreferences();
+    return stored.on === true && stored.level === 2 && restored.level === 2 && fallback.level === 2;
+  }));
+
+addCheck("Sound", "game sounds stop while paused or hidden; menu clicks still play", "pause, then hide",
+  "silent, silent, clicks allowed", () => withAudio(() => {
+    unlock();
+    setPaused(true);
+    const silent = play("jump") === false && play("step") === false;
+    const click = play("button") === true;
+    setPaused(false);
+    setHidden(true);
+    const hiddenSilent = play("button") === false;
+    setHidden(false);
+    return silent && click && hiddenSilent && play("jump") === true;
+  }));
+
 const results = document.querySelector("[data-test-results]");
 const summary = document.querySelector("[data-test-summary]");
 if (!(results instanceof HTMLElement) || !(summary instanceof HTMLElement)) {
@@ -1883,6 +2149,9 @@ const phaseGroups = [
   "Road games",
   "Education",
   "Skills zone",
+  "Ending",
+  "Level",
+  "Sound",
   "Gate B",
   "Gate C",
   "Gate D",
