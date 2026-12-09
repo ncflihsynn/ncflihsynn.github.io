@@ -47,7 +47,9 @@ function createZoneState() {
       wrongBlinkMs: 0,
       groundX: null,
       hopMs: 0,
-      bins: { advanced: 0, intermediate: 0, basic: 0 },
+      bins: { known: 0, notYet: 0 },
+      fact: null,
+      factMs: 0,
       solved: false,
     },
     projects: {
@@ -236,8 +238,11 @@ export function isValidRun(run) {
        !["fritl", "ada"].every((key) => education.groundPositions[key] === null ||
          Number.isFinite(education.groundPositions[key])) ||
        !Number.isFinite(education.hopMs) || education.hopMs < 0)) return false;
+  const oldSkills = isRecord(skills) && isRecord(skills.bins) && skills.bins.known === undefined;
+  const binKeys = oldSkills ? ["advanced", "intermediate", "basic"] : ["known", "notYet"];
+  const tokenLimit = oldSkills ? 8 : 13;
   if (!isRecord(skills) || !isRecord(skills.bins) ||
-      !["advanced", "intermediate", "basic"].every((key) => isNonNegativeInteger(skills.bins[key])) ||
+      !binKeys.every((key) => isNonNegativeInteger(skills.bins[key])) ||
       !isNonNegativeInteger(skills.tokenIndex) || !isNonNegativeInteger(skills.correctTokens) ||
       typeof skills.solved !== "boolean") {
     return false;
@@ -245,10 +250,12 @@ export function isValidRun(run) {
   if (skills.groundX !== undefined &&
       (skills.groundX !== null && !Number.isFinite(skills.groundX) ||
        !Number.isFinite(skills.hopMs) || skills.hopMs < 0)) return false;
+  if (!oldSkills && ((skills.fact !== null && typeof skills.fact !== "string") ||
+      !Number.isFinite(skills.factMs) || skills.factMs < 0)) return false;
   if (run.version >= 5 && (
     education.trophyIndex > 2 ||
     !Number.isFinite(skills.wrongBlinkMs) || skills.wrongBlinkMs < 0 ||
-    skills.tokenIndex > 8 || skills.correctTokens > 8 ||
+    skills.tokenIndex > tokenLimit || skills.correctTokens > tokenLimit ||
     skills.tokenIndex !== skills.correctTokens ||
     Object.values(skills.bins).reduce((total, count) => total + count, 0) !== skills.correctTokens
   )) return false;
@@ -386,6 +393,17 @@ export function upgradeRun(run) {
     }
   }
   upgraded.version = 6;
+  if (upgraded.zones.skills.bins.known === undefined) {
+    const solved = upgraded.zones.skills.solved;
+    Object.assign(upgraded.zones.skills, {
+      tokenIndex: solved ? 13 : 0,
+      correctTokens: solved ? 13 : 0,
+      bins: { known: solved ? 7 : 0, notYet: solved ? 6 : 0 },
+      groundX: null,
+      fact: null,
+      factMs: 0,
+    });
+  }
   upgraded.finalDoor ??= { opened: false, openAnimationMs: 0 };
   upgraded.zones.activities.checked ??= [false, false, false];
   upgraded.perks ??= { lyceumLogic: false, campusBoots: false };

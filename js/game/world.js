@@ -7,6 +7,7 @@ import { getActiveSaws, getBridgeSegments, sawPosition } from "./road-games.js";
 import { GATE_LESSONS, getPlaqueX, nearbyPlaque } from "./lessons.js";
 import { drawFinalDoor, drawSignposts } from "./props.js";
 import { drawMoments } from "./moments.js";
+import { drawSkillsZone } from "./skills-draw.js";
 
 export const TILE_SIZE = 48;
 
@@ -486,75 +487,11 @@ function drawRoadObjects(
     }
   });
 
-  const skillZone = stations.skills;
   const skillProgress = state.zones.skills;
-  context.fillStyle = palette.paper;
-  context.strokeStyle = palette.ink;
-  context.lineWidth = 3;
-  const chuteHeight = floorY < 100 ? 30 : 44;
-  const chuteTop = floorY - chuteHeight;
-  context.fillRect(skillZone.chuteX - 18, chuteTop, 36, chuteHeight);
-  context.strokeRect(skillZone.chuteX - 18, chuteTop, 36, chuteHeight);
-  context.fillStyle = palette.accent;
-  context.fillRect(skillZone.chuteX - 8, floorY - 15, 16, 9);
-  drawWorldTag("SKILL CHUTE", skillZone.chuteX - 38, Math.max(8, floorY - 92));
-
+  drawSkillsZone(context, state, stations, floorY, palette, nearbyItem);
   const nextSkill = SKILL_TOKENS[skillProgress.tokenIndex];
-  if (nextSkill && state.carriedItem !== "skill-token") {
-    const tokenWidth = Math.max(70, nextSkill.label.length * 6 + 18);
-    const tokenX = skillProgress.groundX ?? skillZone.chuteX;
-    const hop = Math.sin((skillProgress.hopMs / 300) * Math.PI) * 12;
-    if (nearbyItem?.type === "skill") {
-      context.strokeStyle = palette.accent;
-      context.lineWidth = 5;
-      context.strokeRect(tokenX - tokenWidth / 2 - 3, floorY - 29 - hop, tokenWidth + 6, 26);
-      drawWorldTag("E", tokenX - 5, floorY - 51 - hop);
-    }
-    context.fillStyle = palette.accent;
-    context.strokeStyle = palette.ink;
-    context.lineWidth = 2;
-    context.fillRect(tokenX - tokenWidth / 2, floorY - 26 - hop, tokenWidth, 20);
-    context.strokeRect(tokenX - tokenWidth / 2, floorY - 26 - hop, tokenWidth, 20);
-    context.fillStyle = palette.ink;
-    context.font = `700 9px ${palette.mono}`;
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.fillText(nextSkill.label, tokenX, floorY - 16 - hop);
-    context.textAlign = "start";
-    context.textBaseline = "alphabetic";
-  }
-
-  for (const bin of skillZone.bins) {
-    const count = skillProgress.bins[bin.id];
-    const binWidth = 76;
-    const binHeight = 42;
-    context.fillStyle = palette.paper;
-    context.strokeStyle = palette.ink;
-    context.lineWidth = 3;
-    context.fillRect(bin.x - binWidth / 2, floorY - binHeight, binWidth, binHeight);
-    context.strokeRect(bin.x - binWidth / 2, floorY - binHeight, binWidth, binHeight);
-    context.fillStyle = palette.ink;
-    context.font = `700 9px ${palette.mono}`;
-    context.textAlign = "center";
-    context.fillText(bin.label.toUpperCase(), bin.x, floorY - binHeight - 8);
-    for (let stack = 0; stack < count; stack += 1) {
-      context.fillStyle = palette.accent;
-      context.fillRect(bin.x - 26 + (stack % 5) * 11, floorY - 12 - Math.floor(stack / 5) * 10, 9, 8);
-      context.strokeRect(bin.x - 26 + (stack % 5) * 11, floorY - 12 - Math.floor(stack / 5) * 10, 9, 8);
-    }
-  }
   context.textAlign = "start";
   context.textBaseline = "alphabetic";
-  const skillSidekickX = skillZone.chuteX - 56;
-  const blink = skillProgress.wrongBlinkMs > 0;
-  context.fillStyle = palette.paperDark;
-  context.strokeStyle = palette.ink;
-  context.lineWidth = 2;
-  context.fillRect(skillSidekickX - 10, floorY - 28, 22, 18);
-  context.strokeRect(skillSidekickX - 10, floorY - 28, 22, 18);
-  context.fillStyle = blink ? palette.accent : palette.ink;
-  context.fillRect(skillSidekickX - 5, floorY - 22, 3, 3);
-  context.fillRect(skillSidekickX + 2, floorY - 22, 3, 3);
 
   drawWorldTag("CROUCH", road.teachingSaw.startX, floorY - 112);
   drawWorldTag("SAFE", safeLedge.start, floorY - 30);

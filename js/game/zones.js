@@ -1,10 +1,15 @@
 // Deterministic station positions and resume-zone item interactions.
 
-import { RESUME_DATA } from "./data.js";
+import { DECOY_LANGUAGES, KNOWN_LANGUAGES } from "./data.js";
 
 const SKILL_SEED = 1101;
 
-export function shuffleSkillTokens(items = RESUME_DATA.skillTokens, seed = SKILL_SEED) {
+const SKILL_ITEMS = [
+  ...KNOWN_LANGUAGES.map(({ label, level }) => ({ label, known: true, level, fact: `${label}: ${level}` })),
+  ...DECOY_LANGUAGES.map(({ label, fact }) => ({ label, known: false, level: null, fact })),
+];
+
+export function shuffleSkillTokens(items = SKILL_ITEMS, seed = SKILL_SEED) {
   const shuffled = items.map((item) => ({ ...item }));
   let state = seed >>> 0;
   for (let index = shuffled.length - 1; index > 0; index -= 1) {
@@ -24,7 +29,6 @@ export function getZoneStations(viewportWidth, zones) {
   if (!education || !skills) throw new Error("Resume zone layout is incomplete.");
   const padGap = Math.max(width * 0.22, 80);
   const trophyGap = Math.max(width * 0.13, 52);
-  const skillBinGap = Math.max(width * 0.19, 80);
 
   return {
     education: {
@@ -42,11 +46,10 @@ export function getZoneStations(viewportWidth, zones) {
       ],
     },
     skills: {
-      chuteX: skills.start + width * 0.18,
+      deskX: skills.start + width * 0.85,
       bins: [
-        { id: "advanced", label: "Advanced", x: skills.start + width * 0.5 },
-        { id: "intermediate", label: "Intermediate", x: skills.start + width * 0.5 + skillBinGap },
-        { id: "basic", label: "Basic", x: skills.start + width * 0.5 + skillBinGap * 2 },
+        { id: "known", label: "I KNOW IT", x: skills.start + width * 0.45 },
+        { id: "notYet", label: "NOT YET", x: skills.start + width * 1.25 },
       ],
     },
   };
@@ -70,7 +73,7 @@ export function getNearbyZoneItem(run, stations) {
   const token = SKILL_TOKENS[run.zones.skills.tokenIndex];
   if (token) items.push({
     id: "skill-token", type: "skill", label: token.label,
-    x: run.zones.skills.groundX ?? stations.skills.chuteX,
+    x: run.zones.skills.groundX ?? stations.skills.deskX,
     width: Math.max(70, token.label.length * 6 + 18),
   });
   return items
@@ -95,6 +98,42 @@ function completeSkills(run) {
   skills.solved = true;
   run.stamps.skills = true;
   return true;
+}
+
+const DESK_REACH = 130;
+const BIN_REACH = 62;
+
+export function sortSkillToken(run, binId) {
+  const skills = run.zones.skills;
+  const token = SKILL_TOKENS[skills.tokenIndex];
+  if (!token || skills.solved) return null;
+  if (token.known !== (binId === "known")) {
+    skills.wrongBlinkMs = 600;
+    return { correct: false, token, completed: false };
+  }
+  skills.bins[binId] += 1;
+  skills.tokenIndex += 1;
+  skills.correctTokens += 1;
+  skills.groundX = null;
+  skills.fact = token.fact;
+  skills.factMs = 2200;
+  return { correct: true, token, completed: completeSkills(run) };
+}
+
+export function sortAtDesk(run, stations, binId) {
+  if (Math.abs(run.player.x + 16 - stations.skills.deskX) > DESK_REACH) return null;
+  const carried = run.carriedItem === "skill-token";
+  if (run.carriedItem && !carried) return null;
+  const result = sortSkillToken(run, binId);
+  if (!result) return null;
+  if (carried && result.correct) run.carriedItem = null;
+  return {
+    message: result.correct
+      ? (result.completed ? "Skills stamp earned." : result.token.fact)
+      : "Not that bin. Try the other.",
+    card: result.completed ? "skills" : null,
+    correct: result.correct,
+  };
 }
 
 function interactEducation(run, station) {
@@ -126,36 +165,32 @@ function interactEducation(run, station) {
   return null;
 }
 
-function interactSkills(run, station) {
+function dropSkillToken(run) {
   const skills = run.zones.skills;
-  if (run.carriedItem === "skill-token") {
-    const bin = station.bins.find(({ x }) => isNear(run.player, x, 72));
-    if (!bin) {
-      run.carriedItem = null;
-      skills.wrongBlinkMs = 600;
-      skills.groundX = run.player.x + 16;
-      skills.hopMs = 300;
-      return { message: "Token dropped on the ground." };
-    }
-    run.carriedItem = null;
-    if (bin.id !== SKILL_TOKENS[skills.tokenIndex]?.level) {
-      skills.wrongBlinkMs = 600;
-      skills.groundX = run.player.x + 16;
-      skills.hopMs = 300;
-      return { message: "Wrong bin. Token dropped." };
-    }
-    skills.groundX = null;
-    skills.bins[bin.id] += 1;
-    skills.tokenIndex += 1;
-    skills.correctTokens += 1;
-    const completed = completeSkills(run);
-    return {
-      message: completed ? "Skills stamp earned." : "Token sorted.",
-      card: completed ? "skills" : null,
-    };
-  }
+  run.carriedItem = null;
+  skills.groundX = run.player.x + 16;
+  skills.hopMs = 300;
+}
 
-  return null;
+function interactSkills(run, station) {
+  if (run.carriedItem !== "skill-token") return null;
+  const bin = station.bins.find(({ x }) => Math.abs(run.player.x + 16 - x) <= BIN_REACH);
+  if (!bin) {
+    dropSkillToken(run);
+    return { message: "Token dropped on the ground.", sound: "drop" };
+  }
+  const result = sortSkillToken(run, bin.id);
+  if (!result) return null;
+  if (!result.correct) {
+    dropSkillToken(run);
+    return { message: "Wrong bin. Token dropped.", sound: "wrong" };
+  }
+  run.carriedItem = null;
+  return {
+    message: result.completed ? "Skills stamp earned." : result.token.fact,
+    card: result.completed ? "skills" : null,
+    sound: "token",
+  };
 }
 
 export function interactWithResumeZone(run, stations) {
@@ -174,6 +209,8 @@ export function updateZoneProgress(run, stations, deltaMs) {
     run.zones.education.trophyIndex = Math.max(previousTrophy, trophy + 1);
   }
   run.zones.skills.wrongBlinkMs = Math.max(0, run.zones.skills.wrongBlinkMs - deltaMs);
+  run.zones.skills.factMs = Math.max(0, (run.zones.skills.factMs ?? 0) - deltaMs);
+  if (run.zones.skills.factMs === 0) run.zones.skills.fact = null;
   run.zones.education.hopMs = Math.max(0, (run.zones.education.hopMs ?? 0) - deltaMs);
   run.zones.skills.hopMs = Math.max(0, (run.zones.skills.hopMs ?? 0) - deltaMs);
   return run.zones.education.trophyIndex !== previousTrophy;

@@ -58,7 +58,7 @@ import {
 } from "./state.js";
 import { clearSavedRun, loadSavedRun, saveRun } from "./storage.js";
 import { drawDebugWorld, drawWorld, getWorldLayout, updateCamera } from "./world.js";
-import { interactWithResumeZone, updateZoneProgress } from "./zones.js";
+import { interactWithResumeZone, sortAtDesk, updateZoneProgress } from "./zones.js";
 
 const IDLE_CONTROLS = Object.freeze({
   left: false, right: false, up: false, down: false, run: false,
@@ -129,6 +129,7 @@ function initializeSideScroller(root) {
   const resumeCardTitle = root.querySelector("[data-resume-card-title]");
   const resumeCardLines = root.querySelector("[data-resume-card-lines]");
   const resumeCardDismiss = root.querySelector("[data-resume-card-dismiss]");
+  const sortPanel = root.querySelector("[data-sort-panel]");
   const finalFade = root.querySelector("[data-final-fade]");
   const finalOverlay = root.querySelector("[data-final-overlay]");
   const finalSheet = root.querySelector("[data-final-sheet]");
@@ -143,6 +144,7 @@ function initializeSideScroller(root) {
       !(plaquePanel instanceof HTMLElement) || !(plaqueTitle instanceof HTMLElement) ||
       !(plaqueText instanceof HTMLElement) || !(plaqueClose instanceof HTMLButtonElement) ||
       !(menuOverlay instanceof HTMLElement) ||
+      !(sortPanel instanceof HTMLElement) ||
       !(finalFade instanceof HTMLElement) || !(finalOverlay instanceof HTMLElement) ||
       !(finalSheet instanceof HTMLElement) || !(finalAgainButton instanceof HTMLButtonElement) ||
       !(finalPrintButton instanceof HTMLButtonElement) ||
@@ -286,6 +288,7 @@ function initializeSideScroller(root) {
     resumeCardOverlay.hidden = !(state.screen === "interacting" &&
       state.interaction === "zone-card");
     finalOverlay.hidden = state.screen !== "resumeScreen";
+    sortPanel.hidden = true;
     document.body.classList.toggle("final-open", state.screen === "resumeScreen");
     newGameButton.disabled = state.screen !== "title";
     easyToggle.disabled = state.screen !== "title";
@@ -344,6 +347,23 @@ function initializeSideScroller(root) {
     persistRun();
     showInterface();
     canvas.focus();
+  }
+
+  function sortToken(binId) {
+    if (state.screen !== "playing" || ending || plaqueOpen || menuOpen) return;
+    const result = sortAtDesk(state, roadLayout.zoneStations, binId);
+    if (!result) return;
+    announce(result.message);
+    persistRun();
+    if (result.card) openResumeCard(result.card);
+  }
+
+  function updateSortPanel() {
+    const zone = state.zones.skills;
+    const near = Math.abs(state.player.x + PLAYER_WIDTH / 2 - roadLayout.zoneStations.skills.deskX) <= 130;
+    const show = state.screen === "playing" && near && !zone.solved && !ending && !plaqueOpen && !menuOpen &&
+      (!state.carriedItem || state.carriedItem === "skill-token");
+    if (sortPanel.hidden === show) sortPanel.hidden = !show;
   }
 
   function renderFinal() {
@@ -1097,6 +1117,7 @@ function initializeSideScroller(root) {
     updateCamera(state, viewport.width, reducedMotion.matches);
     noteVisibleGates();
     controlsLegend.classList.toggle("is-faded", state.player.distanceWalked >= 280);
+    updateSortPanel();
 
     saveElapsedMs += deltaSeconds * 1000;
     if (saveElapsedMs >= 1000) {
@@ -1124,8 +1145,8 @@ function initializeSideScroller(root) {
   }
 
   function teleportDebugPlayer(event) {
-    if (!debug || state.screen !== "playing") return;
-    const zoneNumber = Number(event.key);
+    if (!debug || state.screen !== "playing" || !event.altKey) return;
+    const zoneNumber = Number(event.code.replace("Digit", ""));
     if (zoneNumber >= 1 && zoneNumber <= 4) {
       const zone = getWorldLayout(viewport.width).zones[zoneNumber - 1];
       state.player.x = zone.start + 60;
@@ -1296,6 +1317,20 @@ function initializeSideScroller(root) {
     event.stopImmediatePropagation();
     closePlaque();
   }, true);
+  sortPanel.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("[data-sort-bin]") : null;
+    if (button instanceof HTMLElement) {
+      sortToken(button.dataset.sortBin);
+      canvas.focus({ preventScroll: true });
+    }
+  });
+  window.addEventListener("keydown", (event) => {
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
+        (event.target instanceof HTMLElement &&
+         event.target.closest("input, textarea, select, [contenteditable='true']"))) return;
+    if (event.key === "1") sortToken("known");
+    else if (event.key === "2") sortToken("notYet");
+  });
   finalAgainButton.addEventListener("click", () => beginNewGame(state.easyMode));
   finalPrintButton.addEventListener("click", () => window.print());
   finalOverlay.addEventListener("keydown", (event) => trapDialogTab(event, finalOverlay));

@@ -1402,3 +1402,52 @@
     display: none;
   }
 }
+
+.sort-panel {
+  position: absolute;
+  z-index: 3;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.sort-panel[hidden] {
+  display: none;
+}
+
+.sort-panel button {
+  min-width: 6.5rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.6rem;
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  background: var(--accent);
+  box-shadow: 3px 3px 0 var(--ink);
+  color: var(--ink);
+  font: 700 0.8rem var(--mono);
+}
+
+.sort-panel button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.sort-panel kbd {
+  margin-right: 0.25rem;
+  padding: 0 0.3rem;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+
+@media (max-width: 480px) {
+  .sort-panel {
+    right: 0.25rem;
+    left: 0.25rem;
+  }
+
+  .sort-panel button {
+    flex: 1;
+    min-width: 0;
+  }
+}

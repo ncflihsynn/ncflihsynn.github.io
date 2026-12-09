@@ -54,6 +54,26 @@ export const RESUME_DATA = {
   github: "https://github.com/ncflihsynn",
 };
 
+// Skills zone tokens: the first list matches the skills above; the second are languages I do not use.
+export const KNOWN_LANGUAGES = [
+  { label: "C++", level: "advanced" },
+  { label: "Python", level: "advanced" },
+  { label: "Java", level: "advanced" },
+  { label: "Haskell", level: "basic" },
+  { label: "HTML", level: "intermediate" },
+  { label: "CSS", level: "intermediate" },
+  { label: "JavaScript", level: "basic" },
+];
+
+export const DECOY_LANGUAGES = [
+  { label: "Assembly", fact: "Assembly talks very close to the processor." },
+  { label: "COBOL", fact: "COBOL dates from 1959." },
+  { label: "Fortran", fact: "Fortran dates from 1957." },
+  { label: "Pascal", fact: "Pascal dates from 1970." },
+  { label: "Lisp", fact: "Lisp dates from 1958." },
+  { label: "BASIC", fact: "BASIC dates from 1964." },
+];
+
 // Two true lines come from the activities list above; the Moon line is a harmless joke.
 export const SPOT_THE_LIE = [
   { id: "formula", text: "I volunteer at Formula 1 races.", isFalse: false },
