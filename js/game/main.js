@@ -12,19 +12,18 @@ import {
   submitGateA,
 } from "./gates.js";
 import {
-  labelGateBEmail,
   moveGateDHandle,
   renderGateDMovement,
   renderPhase3Gate,
   requestPhase3Hint,
   revealPhase3Gate,
-  selectGateBEmail,
+  sortGateBEmail,
   submitPhase3Gate,
+  undoGateBEmail,
   updateNeuronDisplay,
 } from "./phase3-gates.js";
 import { RESUME_DATA } from "./data.js";
 import { attachDrag } from "./drag.js";
-import { GATE_B_EMAILS } from "./puzzles/gate-b.js";
 import { createInputController } from "./input.js";
 import { GATE_LESSONS, nearbyPlaque } from "./lessons.js";
 import { startFixedLoop } from "./loop.js";
@@ -108,6 +107,7 @@ function initializeSideScroller(root) {
   const gateHintButton = root.querySelector("[data-gate-hint]");
   const gateAnswerButton = root.querySelector("[data-gate-answer]");
   const phase3GateContent = root.querySelector("[data-gate-phase3-content]");
+  const gateAContent = root.querySelector("[data-gate-a-content]");
   const gateTable = root.querySelector("[data-gate-table]");
   const featureDrop = root.querySelector("[data-gate-feature-drop]");
   const notebookCloseButton = root.querySelector("[data-notebook-close]");
@@ -148,6 +148,7 @@ function initializeSideScroller(root) {
       !(gateHintButton instanceof HTMLButtonElement) ||
       !(gateAnswerButton instanceof HTMLButtonElement) ||
       !(phase3GateContent instanceof HTMLElement) ||
+      !(gateAContent instanceof HTMLElement) ||
       !(gateTable instanceof HTMLTableElement) ||
       !(featureDrop instanceof HTMLElement) ||
       !(notebookCloseButton instanceof HTMLButtonElement) ||
@@ -641,23 +642,49 @@ function initializeSideScroller(root) {
     persistRun();
   }
 
+  function sortEmail(isSpam) {
+    const card = phase3GateContent.querySelector("[data-email-index]");
+    const result = sortGateBEmail(state, isSpam);
+    if (result === null) return false;
+    if (result && card instanceof HTMLElement) {
+      const bounds = card.getBoundingClientRect();
+      const outgoing = card.cloneNode(true);
+      outgoing.removeAttribute("id");
+      outgoing.removeAttribute("tabindex");
+      outgoing.removeAttribute("data-email-index");
+      outgoing.removeAttribute("data-drag-item");
+      outgoing.setAttribute("aria-hidden", "true");
+      outgoing.classList.add(isSpam ? "swipe-right" : "swipe-left");
+      Object.assign(outgoing.style, {
+        position: "fixed", left: `${bounds.left}px`, top: `${bounds.top}px`,
+        width: `${bounds.width}px`, height: `${bounds.height}px`, zIndex: "70",
+        pointerEvents: "none",
+      });
+      document.body.append(outgoing);
+      window.setTimeout(() => outgoing.remove(), 220);
+    }
+    renderAfterPhase3Action();
+    const next = phase3GateContent.querySelector("[data-email-index]");
+    if (next instanceof HTMLElement) {
+      if (!result) next.classList.add("email-wrong");
+      next.focus();
+    } else gateSubmitButton.focus();
+    return result;
+  }
+
   function handlePhase3Click(event) {
     const target = event.target;
     if (!(target instanceof Element)) return;
     const gateId = state.interaction?.slice("gate-".length);
     if (gateId === "b") {
-      const card = target.closest("[data-email-index]");
-      if (card instanceof HTMLElement) {
-        const index = Number(card.dataset.emailIndex);
-        selectGateBEmail(state, index);
-        renderAfterPhase3Action(index);
-        return;
-      }
       const bucket = target.closest("[data-email-bucket]");
       if (bucket instanceof HTMLElement) {
-        const index = state.gates.b.selectedEmail;
-        labelGateBEmail(state, index, bucket.dataset.emailBucket === "true");
-        renderAfterPhase3Action(index);
+        sortEmail(bucket.dataset.emailBucket === "true");
+        return;
+      }
+      if (target.closest("[data-email-undo]") && undoGateBEmail(state)) {
+        renderAfterPhase3Action();
+        phase3GateContent.querySelector("[data-email-index]")?.focus();
         return;
       }
     }
@@ -686,19 +713,10 @@ function initializeSideScroller(root) {
       return;
     }
     if (gateId === "b") {
-      const card = target.closest("[data-email-index]");
-      if (!(card instanceof HTMLElement)) return;
-      const index = Number(card.dataset.emailIndex);
-      if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      if (["ArrowLeft", "ArrowRight", "n", "N", "s", "S"].includes(event.key) && !event.repeat) {
         event.preventDefault();
-        const next = (index + (event.key === "ArrowDown" ? 1 : GATE_B_EMAILS.length - 1)) %
-          GATE_B_EMAILS.length;
-        selectGateBEmail(state, next);
-        renderAfterPhase3Action(next);
-      } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-        event.preventDefault();
-        labelGateBEmail(state, index, event.key === "ArrowRight");
-        renderAfterPhase3Action(index);
+        event.stopPropagation();
+        sortEmail(["ArrowRight", "s", "S"].includes(event.key));
       }
       return;
     }
@@ -726,27 +744,6 @@ function initializeSideScroller(root) {
       updateNeuronDisplay(phase3GateContent, state.gates.c);
       persistRun();
     }
-  }
-
-  function handleEmailDragStart(event) {
-    const card = event.target instanceof Element
-      ? event.target.closest("[data-email-index]")
-      : null;
-    if (!(card instanceof HTMLElement)) return;
-    event.dataTransfer?.setData("text/plain", card.dataset.emailIndex);
-  }
-
-  function handleEmailDrop(event) {
-    const bucket = event.target instanceof Element
-      ? event.target.closest("[data-email-bucket]")
-      : null;
-    if (!(bucket instanceof HTMLElement)) return;
-    event.preventDefault();
-    const draggedIndex = event.dataTransfer?.getData("text/plain");
-    if (draggedIndex === undefined || draggedIndex === "") return;
-    const index = Number(draggedIndex);
-    labelGateBEmail(state, index, bucket.dataset.emailBucket === "true");
-    renderAfterPhase3Action(index);
   }
 
   function moveGateDHandleFromPointer(event) {
@@ -1051,7 +1048,7 @@ function initializeSideScroller(root) {
   gateSubmitButton.addEventListener("click", submitActiveGate);
   gateHintButton.addEventListener("click", requestActiveGateHint);
   gateAnswerButton.addEventListener("click", revealActiveGateAnswer);
-  attachDrag(gateOverlay, {
+  attachDrag(gateAContent, {
     itemSelector: "[data-drag-item]",
     targetSelector: "[data-drag-target]",
     onDrop(column, role) {
@@ -1063,18 +1060,19 @@ function initializeSideScroller(root) {
       return true;
     },
   });
+  attachDrag(phase3GateContent, {
+    itemSelector: "[data-email-index]",
+    targetSelector: "[data-email-bucket]",
+    swipe: true,
+    onDrop(_index, target) {
+      return sortEmail(target === "true");
+    },
+  });
   gateTable.addEventListener("click", handleGateAction);
   featureDrop.addEventListener("click", handleGateAction);
   phase3GateContent.addEventListener("click", handlePhase3Click);
-  phase3GateContent.addEventListener("keydown", handlePhase3Keydown);
+  gateOverlay.addEventListener("keydown", handlePhase3Keydown);
   phase3GateContent.addEventListener("input", handlePhase3Input);
-  phase3GateContent.addEventListener("dragstart", handleEmailDragStart);
-  phase3GateContent.addEventListener("dragover", (event) => {
-    if (event.target instanceof Element && event.target.closest("[data-email-bucket]")) {
-      event.preventDefault();
-    }
-  });
-  phase3GateContent.addEventListener("drop", handleEmailDrop);
   phase3GateContent.addEventListener("pointerdown", handleGateDPointerDown);
   window.addEventListener("pointermove", moveGateDHandleFromPointer);
   window.addEventListener("pointerup", () => {

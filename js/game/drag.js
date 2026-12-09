@@ -1,11 +1,12 @@
 // Pointer and keyboard drag interactions for puzzle tags.
 
-export function attachDrag(root, { itemSelector, targetSelector, onDrop }) {
+export function attachDrag(root, { itemSelector, targetSelector, onDrop, swipe = false }) {
   let active = null;
   let ghost = null;
   let start = null;
 
   function finish(item, target) {
+    if (swipe) item.style.transform = "";
     const accepted = target && onDrop(item.dataset.dragItem, target.dataset.dragTarget);
     if (!accepted && ghost && start) {
       ghost.style.transition = "left 180ms steps(3, end), top 180ms steps(3, end)";
@@ -29,27 +30,40 @@ export function attachDrag(root, { itemSelector, targetSelector, onDrop }) {
     item.setPointerCapture(event.pointerId);
     active = item;
     start = { x: event.clientX, y: event.clientY };
-    ghost = document.createElement("span");
-    ghost.className = "drag-ghost";
-    ghost.textContent = item.textContent;
-    ghost.style.left = `${start.x}px`;
-    ghost.style.top = `${start.y}px`;
-    document.body.append(ghost);
+    if (!swipe) {
+      ghost = document.createElement("span");
+      ghost.className = "drag-ghost";
+      ghost.textContent = item.textContent;
+      ghost.style.left = `${start.x}px`;
+      ghost.style.top = `${start.y}px`;
+      document.body.append(ghost);
+    }
   });
   root.addEventListener("pointermove", (event) => {
-    if (!active || !ghost || !active.hasPointerCapture(event.pointerId)) return;
-    ghost.style.left = `${event.clientX}px`;
-    ghost.style.top = `${event.clientY}px`;
+    if (!active || !active.hasPointerCapture(event.pointerId)) return;
+    if (swipe) {
+      const distance = event.clientX - start.x;
+      active.style.transform = `translateX(${distance}px) rotate(${Math.max(-8, Math.min(8, distance / 15))}deg)`;
+    } else if (ghost) {
+      ghost.style.left = `${event.clientX}px`;
+      ghost.style.top = `${event.clientY}px`;
+    }
   });
   root.addEventListener("pointerup", (event) => {
     if (!active || !active.hasPointerCapture(event.pointerId)) return;
-    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest(targetSelector);
+    const distance = event.clientX - start.x;
+    const target = swipe
+      ? Math.abs(distance) >= 60
+        ? root.querySelector(`${targetSelector}[data-drag-target="${distance > 0}"]`)
+        : null
+      : document.elementFromPoint(event.clientX, event.clientY)?.closest(targetSelector);
     finish(active, target instanceof HTMLElement ? target : null);
   });
   root.addEventListener("pointercancel", () => {
     if (active) finish(active, null);
   });
   root.addEventListener("keydown", (event) => {
+    if (swipe) return;
     const item = event.target instanceof Element && event.target.closest(itemSelector);
     const target = event.target instanceof Element && event.target.closest(targetSelector);
     const options = [...root.querySelectorAll(active ? targetSelector : itemSelector)]

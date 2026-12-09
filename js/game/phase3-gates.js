@@ -25,7 +25,7 @@ import {
 const GATE_COPY = {
   b: {
     title: "Label the emails",
-    instruction: "Use ↑/↓ to move, ←/→ to label, and Enter to select. You can also drag a card or tap a pile.",
+    instruction: "Sort each email: not spam or spam.",
     hints: [
       "Look for subjects making a prize or discount offer.",
       "Compare each label with the six fixed examples.",
@@ -63,34 +63,34 @@ function makeElement(tag, className, text) {
 }
 
 function renderEmailPuzzle(root, gate) {
-  const summary = makeElement("p", "gate-data-summary", `Labeled ${gate.labels.filter((label) => label !== null).length} of 6`);
-  const cardList = makeElement("div", "email-card-list");
-  cardList.setAttribute("aria-label", "Email subjects");
-
-  GATE_B_EMAILS.forEach(({ subject }, index) => {
-    const card = makeElement("button", "email-card");
-    card.type = "button";
-    card.draggable = true;
+  const index = nextGateBEmail(gate.labels);
+  const summary = makeElement("p", "gate-data-summary", index < 6 ? `${index + 1} of 6` : "6 of 6");
+  summary.setAttribute("aria-live", "polite");
+  root.append(summary);
+  if (index < 6) {
+    const card = makeElement("div", "email-card", GATE_B_EMAILS[index].subject);
+    card.tabIndex = 0;
     card.dataset.emailIndex = String(index);
-    card.setAttribute("aria-pressed", String(gate.selectedEmail === index));
-    const assigned = gate.labels[index];
-    const label = assigned === null ? "Unsorted" : assigned ? "Spam" : "Not spam";
-    card.append(
-      makeElement("span", "email-subject", subject),
-      makeElement("span", "email-assignment", label),
-    );
-    cardList.append(card);
-  });
-
+    card.dataset.dragItem = String(index);
+    card.setAttribute("aria-label", `Email ${index + 1}: ${GATE_B_EMAILS[index].subject}. Swipe left or right.`);
+    root.append(card);
+  }
   const bins = makeElement("div", "email-bins");
-  for (const [label, value] of [["Spam", true], ["Not spam", false]]) {
-    const count = gate.labels.filter((entry) => entry === value).length;
-    const bin = makeElement("button", "email-bin", `${label} / ${count}`);
+  for (const [label, value] of [["NOT SPAM", false], ["SPAM", true]]) {
+    const bin = makeElement("button", "email-bin", label);
     bin.type = "button";
     bin.dataset.emailBucket = String(value);
-    bin.setAttribute("aria-label", `${label} pile, ${count} emails`);
+    bin.dataset.dragTarget = String(value);
+    bin.disabled = index === 6;
     bins.append(bin);
   }
+  root.append(bins);
+  const undo = makeElement("button", "email-undo", "Undo");
+  undo.type = "button";
+  undo.dataset.emailUndo = "";
+  undo.disabled = index === 0;
+  root.append(undo);
+  if (index < 6) return;
   const training = makeElement("section", "training-set");
   training.append(
     makeElement("h3", "", "Training set"),
@@ -105,7 +105,7 @@ function renderEmailPuzzle(root, gate) {
     wordList.append(makeElement("li", "", "No spam words yet"));
   }
   training.append(wordList);
-  root.replaceChildren(summary, cardList, bins, training);
+  root.append(training);
 }
 
 function renderNeuronPuzzle(root, gate) {
@@ -363,6 +363,29 @@ export function labelGateBEmail(run, index, isSpam) {
       index >= GATE_B_EMAILS.length || typeof isSpam !== "boolean") return false;
   gate.labels[index] = isSpam;
   gate.selectedEmail = index;
+  return true;
+}
+
+export function nextGateBEmail(labels) {
+  const index = GATE_B_EMAILS.findIndex((email, position) => labels[position] !== email.spam);
+  return index < 0 ? GATE_B_EMAILS.length : index;
+}
+
+export function sortGateBEmail(run, isSpam) {
+  const index = nextGateBEmail(run.gates.b.labels);
+  if (run.gates.b.opened || index >= GATE_B_EMAILS.length) return null;
+  if (GATE_B_EMAILS[index].spam !== isSpam) {
+    recordGateFailure(run.gates.b);
+    return false;
+  }
+  labelGateBEmail(run, index, isSpam);
+  return true;
+}
+
+export function undoGateBEmail(run) {
+  const index = nextGateBEmail(run.gates.b.labels) - 1;
+  if (run.gates.b.opened || index < 0) return false;
+  run.gates.b.labels[index] = null;
   return true;
 }
 

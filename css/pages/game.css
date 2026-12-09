@@ -499,6 +499,36 @@
   background: var(--paper);
   text-align: left;
   box-shadow: 2px 2px 0 var(--ink);
+  justify-content: center;
+  min-height: 7rem;
+  touch-action: none;
+  cursor: grab;
+  transition: transform 150ms steps(3, end);
+}
+
+.email-wrong {
+  animation: email-shake 180ms steps(3, end);
+}
+
+.email-card.swipe-left {
+  animation: email-swipe-left 200ms steps(4, end) forwards;
+}
+
+.email-card.swipe-right {
+  animation: email-swipe-right 200ms steps(4, end) forwards;
+}
+
+@keyframes email-shake {
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
+
+@keyframes email-swipe-left {
+  to { transform: translateX(-110px) rotate(-8deg); opacity: 0; }
+}
+
+@keyframes email-swipe-right {
+  to { transform: translateX(110px) rotate(8deg); opacity: 0; }
 }
 
 .email-card[aria-pressed="true"] {
@@ -1209,6 +1239,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .email-card,
+  .email-wrong,
+  .email-card.swipe-left,
+  .email-card.swipe-right {
+    transition: none;
+    animation: none;
+  }
   .gate-overlay.is-solved .gate-solved-stamp {
     animation: none;
   }

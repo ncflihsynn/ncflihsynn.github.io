@@ -32,6 +32,8 @@ Opened gates leave lesson plaques nearby. Press E beside a plaque to read it; th
 
 At Gate A, drag a column to the label or features, use its buttons, or pick a tag and target with the keyboard. In the world, E picks up nearby signs and skill tokens; a misplaced item stays where it was dropped.
 
+At Gate B, sort each email with the buttons, left/right or N/S keys, or a swipe. Undo returns to the previous email; Check opens the gate after all six are correct.
+
 An early saw teaches crouching. After Gate C, a floor saw, an overhead saw, and a marked safe ledge form a shorter corridor; Easy mode removes all saws.
 
 Press E near the bridge lever to toggle six ground-level segments, even while they are moving. Each pull restarts the six-second timer; at zero the bridge retracts. Falling from it returns you to the checkpoint without a penalty. A shield absorbs one saw hit.

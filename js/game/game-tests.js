@@ -35,9 +35,12 @@ import {
 } from "./puzzles/gate-d.js";
 import {
   labelGateBEmail,
+  nextGateBEmail,
   renderPhase3Gate,
   revealPhase3Gate,
+  sortGateBEmail,
   submitPhase3Gate,
+  undoGateBEmail,
   updateNeuronDisplay,
 } from "./phase3-gates.js";
 import {
@@ -363,6 +366,18 @@ function overheadSawReachable() {
     if (collideWithSaw(run, road, 300, run.elapsedMs)) return true;
   }
   return false;
+}
+
+function gateBStackWorks() {
+  const run = createInitialRun();
+  if (sortGateBEmail(run, false) !== false ||
+      run.gates.b.attempts !== 1 || nextGateBEmail(run.gates.b.labels) !== 0) return false;
+  if (!sortGateBEmail(run, true) || !undoGateBEmail(run) ||
+      nextGateBEmail(run.gates.b.labels) !== 0) return false;
+  for (const email of GATE_B_EMAILS) {
+    if (!sortGateBEmail(run, email.spam)) return false;
+  }
+  return nextGateBEmail(run.gates.b.labels) === 6 && submitPhase3Gate(run, "b").passed;
 }
 
 function bridgeSaveUpgradeWorks() {
@@ -1462,6 +1477,14 @@ const checks = [
         run.zones.skills.bins.intermediate === 2 &&
         run.zones.skills.bins.basic === 2;
     })(),
+  },
+  {
+    group: "Gate B",
+    name: "card stack counts wrong answers and supports undo",
+    input: "wrong answer, undo, then sort six emails",
+    expected: "attempt counted and gate opens",
+    actual: gateBStackWorks() ? "attempt counted and gate opens" : "card stack failed",
+    passed: gateBStackWorks(),
   },
   {
     group: "Gate B",
