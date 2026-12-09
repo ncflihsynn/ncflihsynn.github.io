@@ -62,6 +62,7 @@ import {
   updatePhysics,
 } from "./physics.js";
 import { clearSavedRun, loadSavedRun, SAVE_KEY, saveRun } from "./storage.js";
+import { clampLayoutWidth } from "./world.js";
 import {
   getNearbyZoneItem,
   interactWithResumeZone,
@@ -187,9 +188,10 @@ function placeEducationSign(run, stations, signId, padId) {
 function sortEverySkillToken(run, stations) {
   let finalResult = null;
   for (const token of SKILL_TOKENS) {
-    run.player.x = stations.skills.chuteX - 16;
+    run.player.x = stations.skills.deskX - 16;
     interactWithResumeZone(run, stations);
-    run.player.x = stations.skills.bins.find(({ id }) => id === token.level).x - 16;
+    const binId = token.known ? "known" : "notYet";
+    run.player.x = stations.skills.bins.find(({ id }) => id === binId).x - 16;
     finalResult = interactWithResumeZone(run, stations);
   }
   return finalResult;
@@ -227,14 +229,15 @@ function sawLayoutWorks(width) {
   const gateD = road.gates.find(({ id }) => id === "d");
   const before = road.checkpoints.filter((position) => position < start).at(-1);
   const after = road.checkpoints.find((position) => position > end);
+  const layoutWidth = clampLayoutWidth(width);
   return saws.length === 2 && getActiveSaws(createInitialRun(), road)
-    .filter(({ height }) => height === "head").length === 1 &&
+    .filter(({ height }) => height === "head").length === 2 && road.ceilingBeams.length === 1 &&
     road.teachingSaw.startX < gateC.x &&
-    safeLedge.end - safeLedge.start >= PLAYER_WIDTH &&
+    safeLedge.end - safeLedge.start >= 6 * 48 &&
     before > gateC.x + 16 && after <= gateD.x - 49 &&
     saws.every((saw) => {
       const offset = saw.phase * 1000;
-      const originalSpeed = width * 0.08 / 1200;
+      const originalSpeed = layoutWidth * 0.08 / 1200;
       const speed = (sawPosition(saw, 2000 - offset) -
         sawPosition(saw, 1500 - offset)) / 500;
       return sawPosition(saw, 0 - offset) === saw.startX &&
@@ -255,12 +258,14 @@ function crossSawCorridor(width, elapsedMs) {
   run.elapsedMs = elapsedMs;
   const after = road.checkpoints.find((position) => position > road.duckCorridor.end);
   let jumped = false;
-  for (let frame = 0; frame < 1000 && run.checkpointX < after; frame += 1) {
+  for (let frame = 0; frame < 1600 && run.checkpointX < after; frame += 1) {
     const jump = !jumped &&
       run.player.x >= sawPosition(road.duckCorridor.saws[0], run.elapsedMs) - 70;
     jumped ||= jump;
+    const beam = road.ceilingBeams[0];
+    const underBeam = run.player.x + 16 > beam.x - 70 && run.player.x + 16 < beam.x + beam.width + 20;
     updatePhysics(run, {
-      left: false, right: true, run: false, down: false, jumpPressed: jump, jumpHeld: jumped,
+      left: false, right: true, run: false, down: underBeam, jumpPressed: jump, jumpHeld: jumped,
     }, 1 / 60, 300, width, false, road);
     run.elapsedMs += 1000 / 60;
     if (collideWithSaw(run, road, 300, run.elapsedMs)) return false;
@@ -353,19 +358,23 @@ function sawHitsWork() {
   });
 }
 
-function overheadSawReachable() {
+function headSawRules() {
   const road = getRoadLayout(640);
-  const run = startNewGame();
-  run.player.x = road.duckCorridor.saws[1].startX - PLAYER_WIDTH / 2;
-  run.player.y = 300 - PLAYER_HEIGHT;
-  run.player.grounded = true;
-  for (let frame = 0; frame < 60; frame += 1) {
-    updatePhysics(run, { left: false, right: false, run: false, down: false,
-      jumpPressed: frame === 0, jumpHeld: true }, 1 / 60, 300, 640, false, road);
-    run.elapsedMs += 1000 / 60;
-    if (collideWithSaw(run, road, 300, run.elapsedMs)) return true;
-  }
-  return false;
+  const saw = road.duckCorridor.saws[1];
+  const walk = (down, jump) => {
+    const run = startNewGame();
+    run.player.x = saw.startX - 140;
+    run.player.y = 300 - PLAYER_HEIGHT;
+    run.player.grounded = true;
+    for (let frame = 0; frame < 240; frame += 1) {
+      updatePhysics(run, { left: false, right: true, run: false, down,
+        jumpPressed: jump && frame === 30, jumpHeld: jump }, 1 / 60, 300, 640, false, road);
+      run.elapsedMs += 1000 / 60;
+      if (collideWithSaw(run, road, 300, run.elapsedMs)) return true;
+    }
+    return false;
+  };
+  return walk(false, false) && walk(false, true) && !walk(true, false);
 }
 
 function gateBStackWorks() {
@@ -809,11 +818,11 @@ const checks = [
   },
   {
     group: "Road physics",
-    name: "overhead saw can be reached by jumping",
-    input: "jump under the overhead saw",
-    expected: "saw contact",
-    actual: overheadSawReachable() ? "saw contact" : "no saw contact",
-    passed: overheadSawReachable(),
+    name: "head-height saw hits when walking or jumping but not when crouched",
+    input: "walk, jump, and crouch through the beam saw",
+    expected: "hit, hit, safe",
+    actual: headSawRules() ? "hit, hit, safe" : "rules failed",
+    passed: headSawRules(),
   },
   {
     group: "Road physics",
@@ -1222,7 +1231,7 @@ const checks = [
     group: "Save and reset",
     name: "Phase 1 local save upgrades to the Phase 2 schema",
     input: "old version 2 save",
-    expected: "version 5 with fresh gate state",
+    expected: "version 6 with fresh gate state",
     actual: (() => {
       const run = createInitialRun();
       run.version = 2;
@@ -1238,8 +1247,8 @@ const checks = [
       localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 2, run }));
       const upgraded = loadSavedRun();
       clearSavedRun();
-      return upgraded?.version === 5 && upgraded.gates.a.attempts === 0
-        ? "version 5 with fresh gate state"
+      return upgraded?.version === 6 && upgraded.gates.a.attempts === 0
+        ? "version 6 with fresh gate state"
         : "upgrade failed";
     })(),
     passed: (() => {
@@ -1257,7 +1266,7 @@ const checks = [
       localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 2, run }));
       const upgraded = loadSavedRun();
       clearSavedRun();
-      return upgraded?.version === 5 && upgraded.gates.a.attempts === 0 &&
+      return upgraded?.version === 6 && upgraded.gates.a.attempts === 0 &&
         upgraded.notebook.length === 0 && !upgraded.player.crouched &&
         upgraded.player.crouchAmount === 0;
     })(),
@@ -1266,7 +1275,7 @@ const checks = [
     group: "Save and reset",
     name: "Phase 2 version 3 save migrates without relocking Gate A",
     input: "opened Gate A in a version 3 save",
-    expected: "version 5 and Gate A still open",
+    expected: "version 6 and Gate A still open",
     actual: (() => {
       const run = createInitialRun();
       run.version = 3;
@@ -1284,8 +1293,8 @@ const checks = [
       localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 3, run }));
       const upgraded = loadSavedRun();
       clearSavedRun();
-      return upgraded?.version === 5 && upgraded.gates.a.opened
-        ? "version 5 and Gate A still open"
+      return upgraded?.version === 6 && upgraded.gates.a.opened
+        ? "version 6 and Gate A still open"
         : "gate relocked";
     })(),
     passed: (() => {
@@ -1305,7 +1314,7 @@ const checks = [
       localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 3, run }));
       const upgraded = loadSavedRun();
       clearSavedRun();
-      return upgraded?.version === 5 && upgraded.gates.a.opened &&
+      return upgraded?.version === 6 && upgraded.gates.a.opened &&
         !getGateBarriers(upgraded, getRoadLayout(640), 200)
           .some(({ gateId }) => gateId === "a");
     })(),
@@ -1410,28 +1419,28 @@ const checks = [
   },
   {
     group: "Skills zone",
-    name: "skill tokens use a stable shuffle and include eight technical entries",
+    name: "skill tokens use a stable shuffle and include 13 languages",
     input: "shuffle with seed 1101",
-    expected: "same eight tokens and levels",
+    expected: "same 13 tokens and flags",
     actual: JSON.stringify(SKILL_TOKENS) === JSON.stringify(shuffleSkillTokens())
-      ? "same eight tokens and levels"
+      ? "same 13 tokens and flags"
       : "shuffle changed",
-    passed: SKILL_TOKENS.length === 8 &&
-      new Set(SKILL_TOKENS.map(({ label }) => label)).size === 8 &&
+    passed: SKILL_TOKENS.length === 13 &&
+      new Set(SKILL_TOKENS.map(({ label }) => label)).size === 13 &&
       JSON.stringify(SKILL_TOKENS) === JSON.stringify(shuffleSkillTokens()),
   },
   {
     group: "Skills zone",
-    name: "wrong skill bin drops the token and blinks the sidekick",
+    name: "wrong skill bin drops the token on the floor and the desk lamp blinks",
     input: "carry token to a different level",
     expected: "token on ground; count unchanged",
     actual: (() => {
       const run = createInitialRun();
       const stations = getRoadLayout(320).zoneStations;
       const token = SKILL_TOKENS[0];
-      run.player.x = stations.skills.chuteX - 16;
+      run.player.x = stations.skills.deskX - 16;
       interactWithResumeZone(run, stations);
-      const wrongBin = token.level === "advanced" ? "basic" : "advanced";
+      const wrongBin = token.known ? "notYet" : "known";
       run.player.x = stations.skills.bins.find(({ id }) => id === wrongBin).x - 16;
       const result = interactWithResumeZone(run, stations);
       return result?.message === "Wrong bin. Token dropped." &&
@@ -1445,9 +1454,9 @@ const checks = [
       const run = createInitialRun();
       const stations = getRoadLayout(320).zoneStations;
       const token = SKILL_TOKENS[0];
-      run.player.x = stations.skills.chuteX - 16;
+      run.player.x = stations.skills.deskX - 16;
       interactWithResumeZone(run, stations);
-      const wrongBin = token.level === "advanced" ? "basic" : "advanced";
+      const wrongBin = token.known ? "notYet" : "known";
       run.player.x = stations.skills.bins.find(({ id }) => id === wrongBin).x - 16;
       const result = interactWithResumeZone(run, stations);
       return result?.message === "Wrong bin. Token dropped." &&
@@ -1458,24 +1467,22 @@ const checks = [
   },
   {
     group: "Skills zone",
-    name: "all eight correctly sorted tokens earn the skills stamp",
-    input: "carry each token to its matching level bin",
-    expected: "eight stacked tokens and a resume card",
+    name: "all 13 correctly sorted tokens earn the skills stamp",
+    input: "carry each token to its matching bin",
+    expected: "13 stacked tokens and a resume card",
     actual: (() => {
       const run = createInitialRun();
       const result = sortEverySkillToken(run, getRoadLayout(320).zoneStations);
       return result?.card === "skills" && run.stamps.skills
-        ? "eight stacked tokens and a resume card"
+        ? "13 stacked tokens and a resume card"
         : "sorting incomplete";
     })(),
     passed: (() => {
       const run = createInitialRun();
       const result = sortEverySkillToken(run, getRoadLayout(320).zoneStations);
       return result?.card === "skills" && run.stamps.skills &&
-        run.zones.skills.correctTokens === 8 && run.zones.skills.solved &&
-        run.zones.skills.bins.advanced === 4 &&
-        run.zones.skills.bins.intermediate === 2 &&
-        run.zones.skills.bins.basic === 2;
+        run.zones.skills.correctTokens === 13 && run.zones.skills.solved &&
+        run.zones.skills.bins.known === 7 && run.zones.skills.bins.notYet === 6;
     })(),
   },
   {
@@ -1703,7 +1710,7 @@ const checks = [
     group: "Save and reset",
     name: "version 4 save migrates with Gate A open and fresh Phase 3 gates",
     input: "load an opened Gate A from Phase 2",
-    expected: "version 5; Gate A open; B, C, D fresh",
+    expected: "version 6; Gate A open; B, C, D fresh",
     actual: (() => {
       const run = createInitialRun();
       run.version = 4;
@@ -1718,10 +1725,10 @@ const checks = [
       localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 4, run }));
       const upgraded = loadSavedRun();
       clearSavedRun();
-      return upgraded?.version === 5 && upgraded.gates.a.opened &&
+      return upgraded?.version === 6 && upgraded.gates.a.opened &&
         upgraded.gates.b.labels.every((label) => label === null) &&
         upgraded.gates.c.step === 0 && upgraded.gates.d.round === 1
-        ? "version 5; Gate A open; B, C, D fresh"
+        ? "version 6; Gate A open; B, C, D fresh"
         : "migration failed";
     })(),
     passed: (() => {
@@ -1738,7 +1745,7 @@ const checks = [
       localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 4, run }));
       const upgraded = loadSavedRun();
       clearSavedRun();
-      return upgraded?.version === 5 && upgraded.gates.a.opened &&
+      return upgraded?.version === 6 && upgraded.gates.a.opened &&
         upgraded.gates.b.labels.length === 6 &&
         upgraded.gates.b.labels.every((label) => label === null) &&
         upgraded.gates.c.step === 0 && upgraded.gates.d.round === 1;
@@ -1780,7 +1787,7 @@ const checks = [
   {
     group: "Save and reset",
     name: "older saves gain empty menu pickup and sound state",
-    input: "version 5 save without menu fields",
+    input: "version 6 save without menu fields",
     expected: "existing progress kept; pickups empty and sound off",
     actual: (() => {
       const run = createInitialRun();

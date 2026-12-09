@@ -16,7 +16,7 @@ const ROAD_MARKS = Object.freeze({
   gateB: 2.64,
   gateC: 4.64,
   duckStart: 4.8,
-  duckEnd: 5.62,
+  duckEnd: 5.6,
   gateD: 5.75,
   platformsStart: 7.42 + SHIFT,
   platformsEnd: 7.9 + SHIFT,
