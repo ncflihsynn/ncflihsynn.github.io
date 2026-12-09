@@ -1,8 +1,8 @@
 // Pure threshold-neuron calculations for the AND/OR behavior puzzle.
 
 export const GATE_C_LESSON = Object.freeze({
-  term: "Threshold neuron",
-  lesson: "A neuron [a small calculation unit] combines inputs with weights [how strongly each input counts]. A threshold [the cutoff for outputting 1] lets it act like a re-tuned logic gate.",
+  term: "Neuron",
+  lesson: "Weights adjust inputs.\nA threshold sets output.",
 });
 
 export const GATE_C_CASES = Object.freeze([

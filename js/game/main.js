@@ -25,6 +25,7 @@ import {
 import { RESUME_DATA } from "./data.js";
 import { GATE_B_EMAILS } from "./puzzles/gate-b.js";
 import { createInputController } from "./input.js";
+import { GATE_LESSONS, nearbyPlaque } from "./lessons.js";
 import { startFixedLoop } from "./loop.js";
 import {
   getPlayerHeight,
@@ -77,6 +78,10 @@ function initializeSideScroller(root) {
   const gateOverlay = root.querySelector("[data-gate-overlay]");
   const resumeCardOverlay = root.querySelector("[data-resume-card]");
   const notebookOverlay = root.querySelector("[data-notebook-overlay]");
+  const plaquePanel = root.querySelector("[data-plaque-panel]");
+  const plaqueTitle = root.querySelector("[data-plaque-title]");
+  const plaqueText = root.querySelector("[data-plaque-text]");
+  const plaqueClose = root.querySelector("[data-plaque-close]");
   const newGameButton = root.querySelector("[data-new-game]");
   const continueButton = root.querySelector("[data-continue-game]");
   const resumeButton = root.querySelector("[data-resume-game]");
@@ -115,6 +120,8 @@ function initializeSideScroller(root) {
   if (!(canvas instanceof HTMLCanvasElement) || !context ||
       !(titleScreen instanceof HTMLElement) || !(pauseScreen instanceof HTMLElement) ||
       !(gateOverlay instanceof HTMLElement) || !(notebookOverlay instanceof HTMLElement) ||
+      !(plaquePanel instanceof HTMLElement) || !(plaqueTitle instanceof HTMLElement) ||
+      !(plaqueText instanceof HTMLElement) || !(plaqueClose instanceof HTMLButtonElement) ||
       !(menuOverlay instanceof HTMLElement) ||
       !(resumeCardOverlay instanceof HTMLElement) ||
       !(newGameButton instanceof HTMLButtonElement) ||
@@ -171,12 +178,13 @@ function initializeSideScroller(root) {
   let menuPausedGame = false;
   let newGameConfirmation = false;
   let notebookOpener = null;
+  let plaqueOpen = false;
   let audioContext = null;
   const input = createInputController({
     canvas,
     touchDock,
     onGroundClick: (x, y) => {
-      if (state.screen !== "playing" || y < floorY - 64) return;
+      if (state.screen !== "playing" || plaqueOpen || y < floorY - 64) return;
       const { worldWidth } = getWorldLayout(viewport.width);
       state.player.targetX = Math.max(
         0,
@@ -332,6 +340,7 @@ function initializeSideScroller(root) {
     menuPickupsText.hidden = true;
     menuPickupsButton.setAttribute("aria-expanded", "false");
     notebookOverlay.hidden = true;
+    closePlaque(false);
     draggingGateDHandle = null;
     saveElapsedMs = 0;
     currentTimeMs = 0;
@@ -368,6 +377,7 @@ function initializeSideScroller(root) {
 
   function pauseGame() {
     if (!["playing", "interacting"].includes(state.screen)) return;
+    closePlaque(false);
     transition(state, "paused");
     input.clearHeld();
     const saved = persistRun();
@@ -471,6 +481,24 @@ function initializeSideScroller(root) {
     const saved = persistRun();
     showInterface();
     announceSaveResult(zone.label, saved);
+  }
+
+  function closePlaque(focusCanvas = true) {
+    if (!plaqueOpen) return;
+    plaqueOpen = false;
+    plaquePanel.hidden = true;
+    input.clearHeld();
+    if (focusCanvas) canvas.focus({ preventScroll: true });
+  }
+
+  function openPlaque(gate) {
+    const lesson = GATE_LESSONS[gate.id];
+    plaqueTitle.textContent = lesson.term;
+    plaqueText.textContent = lesson.lesson;
+    plaquePanel.hidden = false;
+    plaqueOpen = true;
+    input.clearHeld();
+    plaquePanel.focus({ preventScroll: true });
   }
 
   function openGate(gate) {
@@ -814,6 +842,12 @@ function initializeSideScroller(root) {
     advanceGateEffects(deltaSeconds * 1000);
     const controls = input.consume();
 
+    if (plaqueOpen) {
+      if (controls.left || controls.right || controls.down ||
+          controls.jumpPressed || controls.interactPressed || controls.pausePressed ||
+          controls.menuPressed || controls.hintPressed) closePlaque();
+      return;
+    }
     if (menuOpen) {
       if (controls.menuPressed && notebookOverlay.hidden) closeMenu();
       return;
@@ -841,8 +875,14 @@ function initializeSideScroller(root) {
 
     if (controls.interactPressed) {
       const playerCenter = state.player.x + PLAYER_WIDTH / 2;
+      const plaque = nearbyPlaque(state, roadLayout);
+      if (plaque) {
+        openPlaque(plaque);
+        return;
+      }
       const nearbyGate = roadLayout.gates.find((gate) =>
-        ACTIVE_GATES.includes(gate.id) && Math.abs(gate.x - playerCenter) < 70,
+        ACTIVE_GATES.includes(gate.id) && !state.gates[gate.id].opened &&
+        Math.abs(gate.x - playerCenter) < 70,
       );
       if (nearbyGate) openGate(nearbyGate);
       else {
@@ -1063,6 +1103,13 @@ function initializeSideScroller(root) {
   });
   notebookOpenButton.addEventListener("click", showNotebook);
   notebookCloseButton.addEventListener("click", closeNotebook);
+  plaqueClose.addEventListener("click", () => closePlaque());
+  window.addEventListener("keydown", (event) => {
+    if (!plaqueOpen) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    closePlaque();
+  }, true);
   continueButton.addEventListener("click", continueSavedGame);
   resumeButton.addEventListener("click", resumeGame);
   pauseButton.addEventListener("click", () => {

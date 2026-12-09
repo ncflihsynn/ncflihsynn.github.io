@@ -28,6 +28,8 @@ Progress is stored locally in the browser. The current save format upgrades earl
 
 Use Menu or Esc during play to resume, review the notebook and controls, toggle sound, or start a new game. New game requires a second press to confirm. The menu inside a gate also offers Restart this gate.
 
+Opened gates leave lesson plaques nearby. Press E beside a plaque to read it; the same short lesson is saved in the Lab notebook.
+
 An early saw teaches crouching. After Gate C, a floor saw, an overhead saw, and a marked safe ledge form a shorter corridor; Easy mode removes all saws.
 
 Press E near the bridge lever to extend six ground-level segments. The timer lasts six seconds, then the bridge retracts; falling from it returns you to the checkpoint without a penalty.

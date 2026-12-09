@@ -23,7 +23,6 @@ const HINTS = [
 export function renderGateA(root, run) {
   const gateAContent = root.querySelector("[data-gate-a-content]");
   const phase3Content = root.querySelector("[data-gate-phase3-content]");
-  const kicker = root.querySelector("[data-gate-kicker]");
   const title = root.querySelector("[data-gate-title]");
   const instructions = root.querySelector("[data-gate-instructions]");
   const table = root.querySelector("[data-gate-table]");
@@ -33,31 +32,23 @@ export function renderGateA(root, run) {
   const label = root.querySelector("[data-gate-selected-label]");
   const attempts = root.querySelector("[data-gate-attempts]");
   const feedback = root.querySelector("[data-gate-feedback]");
-  const sidekick = root.querySelector("[data-gate-sidekick]");
-  const sidekickText = root.querySelector("[data-gate-sidekick-text]");
   const hint = root.querySelector("[data-gate-hint-text]");
   const answerButton = root.querySelector("[data-gate-answer]");
-  const lesson = root.querySelector("[data-gate-lesson]");
-  const lessonTerm = root.querySelector("[data-gate-lesson-term]");
-  const lessonCopy = root.querySelector("[data-gate-lesson-copy]");
   if (!(gateAContent instanceof HTMLElement) || !(phase3Content instanceof HTMLElement) ||
-      !(kicker instanceof HTMLElement) || !(title instanceof HTMLElement) ||
+      !(title instanceof HTMLElement) ||
       !(instructions instanceof HTMLElement) ||
       !(table instanceof HTMLTableElement) || !(tableHead instanceof HTMLTableRowElement) ||
       !(tableBody instanceof HTMLTableSectionElement) || !(features instanceof HTMLElement) ||
       !(label instanceof HTMLElement) || !(attempts instanceof HTMLElement) ||
-      !(feedback instanceof HTMLElement) || !(sidekick instanceof HTMLElement) ||
-      !(sidekickText instanceof HTMLElement) || !(hint instanceof HTMLElement) ||
-      !(answerButton instanceof HTMLButtonElement) || !(lesson instanceof HTMLElement) ||
-      !(lessonTerm instanceof HTMLElement) || !(lessonCopy instanceof HTMLElement)) {
+      !(feedback instanceof HTMLElement) || !(hint instanceof HTMLElement) ||
+      !(answerButton instanceof HTMLButtonElement)) {
     throw new Error("Gate A overlay markup is incomplete.");
   }
 
   gateAContent.hidden = false;
   phase3Content.hidden = true;
-  kicker.textContent = "Gate A / Lab lesson 01";
   title.textContent = "Features and label";
-  instructions.textContent = "Choose price as the label [the value to predict]. Move size, rooms, and district into features [the inputs].";
+  instructions.textContent = "Choose price as the value to predict. Use size, rooms, and district as inputs.";
   const gate = run.gates.a;
   tableHead.replaceChildren();
   tableBody.replaceChildren();
@@ -116,19 +107,12 @@ export function renderGateA(root, run) {
   hint.textContent = gate.hintLevel
     ? `Hint ${gate.hintLevel} of 3: ${HINTS[gate.hintLevel - 1]}`
     : "";
-  lesson.hidden = !gate.opened;
   feedback.textContent = gate.opened
     ? gate.answerShown ? "Answer shown. Gate open." : "Correct. Gate open."
     : feedback.dataset.message ?? "";
   feedback.dataset.message = feedback.textContent;
   feedback.classList.toggle("is-success", gate.opened);
   feedback.classList.toggle("is-error", !gate.opened && gate.attempts > 0);
-  sidekick.hidden = gate.opened || gate.attempts < 2;
-  sidekickText.textContent = gate.attempts >= 4
-    ? "Price is the label. The rest are inputs."
-    : "Check what the model must predict.";
-  lessonTerm.textContent = GATE_A_LESSON.term;
-  lessonCopy.textContent = GATE_A_LESSON.lesson;
 }
 
 export function setGateAColumn(run, column, role) {

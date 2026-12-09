@@ -5,22 +5,22 @@ import { isWithinOneEdit, normalizeInput } from "./input.js";
 export const STATION_IDS = ["education", "skills", "projects", "activities"];
 
 export const COMMAND_HELP = [
-  "help [lists typed shortcuts]: shows what works.",
+  "help: lists typed shortcuts.",
   "go <station>: moves the robot to one station.",
-  "open <station> [moves to a station]: same as go.",
-  "goto <station> [another way to say go to]: same destination.",
+  "open <station>: moves to a station.",
+  "goto <station>: another way to move to a station.",
   "education / skills / projects / activities: move there.",
   "hint: shows the next clue for the current activity.",
   "map: shows which stamps you have collected.",
   "stats: shows your time and hints used.",
   "restart: asks twice before starting over.",
-  "ls [shows what is here]: lists the four stations.",
-  "ls -a [reveals one hidden fact]: shows a fact from my notes.",
-  "inspect <item> [reads one resume item]: shows a selected fact.",
-  "cipher [a secret code]: shows the education letter clue.",
-  "key [a marker for one resume section]: shows stamp progress.",
-  "whoami [says who I am]: shows one line from my profile.",
-  "sudo hire me [pretend administrator command]: shows a dry reply.",
+  "ls: lists the four stations.",
+  "ls -a: shows a hidden fact from my notes.",
+  "inspect <item>: reads one resume item.",
+  "cipher: shows the education letter clue.",
+  "key: shows stamp progress.",
+  "whoami: shows one line from my profile.",
+  "sudo hire me: shows a dry reply.",
 ];
 
 export const COMMAND_SUGGESTIONS = [

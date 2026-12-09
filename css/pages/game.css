@@ -127,6 +127,42 @@
   box-shadow: 7px 7px 0 var(--ink);
 }
 
+.plaque-panel {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  padding: 0.6rem 0.8rem;
+  border-top: 3px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.plaque-panel[hidden] {
+  display: none;
+}
+
+.plaque-panel h2,
+.plaque-panel p {
+  margin: 0;
+}
+
+.plaque-panel h2 {
+  font-size: 1rem;
+}
+
+.plaque-panel [data-plaque-text],
+.notebook-panel li p {
+  white-space: pre-line;
+}
+
+.plaque-panel button {
+  float: right;
+}
+
+.plaque-dismiss-hint {
+  font-size: 0.75rem;
+}
+
 .game-canvas {
   display: block;
   width: 100%;
@@ -782,8 +818,7 @@
   background-color: var(--paper-dark);
 }
 
-.gate-answer-board h3,
-.gate-lesson h3 {
+.gate-answer-board h3 {
   margin: 0;
   font-size: 1rem;
 }
@@ -882,62 +917,6 @@
   font-size: 0.75rem;
 }
 
-.gate-sidekick-line {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.35rem 0.5rem;
-  border: 2px solid var(--ink);
-  background: var(--paper-dark);
-}
-
-.gate-sidekick-line[hidden] {
-  display: none;
-}
-
-.gate-sidekick-line p {
-  margin: 0;
-  font-weight: 700;
-}
-
-.gate-sidekick-glyph {
-  position: relative;
-  display: block;
-  flex: 0 0 1.75rem;
-  width: 1.75rem;
-  height: 1.45rem;
-  border: 2px solid var(--ink);
-  background: var(--paper);
-}
-
-.gate-sidekick-glyph::before {
-  position: absolute;
-  right: 0.2rem;
-  bottom: -0.3rem;
-  left: 0.2rem;
-  height: 0.25rem;
-  border: 1px solid var(--ink);
-  background: var(--accent);
-  content: "";
-}
-
-.gate-sidekick-glyph span,
-.gate-sidekick-glyph i {
-  position: absolute;
-  top: 0.35rem;
-  width: 0.2rem;
-  height: 0.2rem;
-  background: var(--ink);
-}
-
-.gate-sidekick-glyph span {
-  left: 0.35rem;
-}
-
-.gate-sidekick-glyph i {
-  right: 0.35rem;
-}
-
 .gate-hint {
   min-height: 1.35rem;
   font-weight: 600;
@@ -947,28 +926,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
-}
-
-.gate-lesson {
-  margin-top: 0.9rem;
-  padding: 0.7rem;
-  border: 3px solid var(--ink);
-  background-color: var(--accent);
-  box-shadow: 4px 4px 0 var(--ink);
-}
-
-.gate-lesson[hidden] {
-  display: none;
-}
-
-.gate-lesson p {
-  margin: 0.45rem 0 0;
-}
-
-.gate-lesson .notebook-saved {
-  font-family: var(--mono);
-  font-size: 0.75rem;
-  font-weight: 700;
 }
 
 .notebook-panel ol {

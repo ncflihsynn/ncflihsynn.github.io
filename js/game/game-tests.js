@@ -3,6 +3,7 @@
 import { isAcceptedPuzzleAnswer } from "./answers.js";
 import { COMMAND_SUGGESTIONS, parseGameInput, suggestStation } from "./commands.js";
 import { isWithinOneEdit, normalizeInput } from "./input.js";
+import { GATE_LESSONS, getPlaqueX, nearbyPlaque } from "./lessons.js";
 import {
   continueGame,
   completeGate,
@@ -193,11 +194,10 @@ function sortEverySkillToken(run, stations) {
 function getNeuronDiagramResult() {
   const root = document.createElement("div");
   root.innerHTML = `
-    <p data-gate-kicker></p><h2 data-gate-title></h2><p data-gate-instructions></p>
+    <h2 data-gate-title></h2><p data-gate-instructions></p>
     <section data-gate-a-content></section><div data-gate-phase3-content></div>
     <p data-gate-attempts></p><button data-gate-answer></button><p data-gate-feedback></p>
-    <div data-gate-sidekick><p data-gate-sidekick-text></p></div><p data-gate-hint-text></p>
-    <section data-gate-lesson><strong data-gate-lesson-term></strong><span data-gate-lesson-copy></span></section>
+    <p data-gate-hint-text></p>
   `;
   const run = createInitialRun();
   renderPhase3Gate(root, run, "c");
@@ -310,7 +310,43 @@ function bridgeWorks(width) {
 
 const bridgeChecksPass = [320, 640, 1440].every(bridgeWorks);
 
+function plaqueChecks() {
+  const run = startNewGame();
+  const road = getRoadLayout(320);
+  for (const [gateId, lesson] of Object.entries(GATE_LESSONS)) {
+    const lines = lesson.lesson.split("\n");
+    if (lesson.term.split(/\s+/).length > 4 || lines.length > 3 ||
+        lines.some((line) => line.split(/\s+/).length > 10) ||
+        /[\[\]]/.test(lesson.term + lesson.lesson)) return false;
+    completeGate(run, gateId, lesson);
+    const gate = road.gates.find(({ id }) => id === gateId);
+    run.player.x = getPlaqueX(gate) - 16;
+    if (nearbyPlaque(run, road)?.id !== gateId ||
+        !run.notebook.some((entry) => entry.gateId === gateId &&
+          entry.term === lesson.term && entry.lesson === lesson.lesson)) return false;
+    run.carriedItem = "crate";
+    if (nearbyPlaque(run, road)) return false;
+    run.carriedItem = null;
+  }
+  run.notebook[1].lesson = "Old [definition]";
+  run.notebook.pop();
+  const restored = upgradeRun(run);
+  return restored.notebook.length === 4 &&
+    restored.notebook.every((entry) => entry.term === GATE_LESSONS[entry.gateId].term &&
+      entry.lesson === GATE_LESSONS[entry.gateId].lesson);
+}
+
+const plaquesPass = plaqueChecks();
+
 const checks = [
+  {
+    group: "Gate lessons",
+    name: "opened gates have short plaques saved in the notebook",
+    input: "all four gates, including an older saved notebook",
+    expected: "matching nearby plaques and restored notebook entries",
+    actual: plaquesPass ? "plaques and notebook match" : "plaque or notebook mismatch",
+    passed: plaquesPass,
+  },
   ...normalizationCases.map(([name, input, expected]) => ({
     group: "Input normalization",
     name,

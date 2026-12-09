@@ -11,7 +11,7 @@ export const GATE_B_EMAILS = Object.freeze([
 
 export const GATE_B_LESSON = Object.freeze({
   term: "Supervised learning",
-  lesson: "Supervised learning [learning from examples with known answers] learns from labeled examples. Wrong labels can teach a model the wrong pattern.",
+  lesson: "Models learn from\nlabeled examples.\nWrong labels mislead.",
 });
 
 export function checkGateB(labels) {

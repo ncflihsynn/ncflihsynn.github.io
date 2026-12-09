@@ -301,7 +301,7 @@ export function initializeResumeGame(root) {
   function explainWord(word, explanation) {
     if (explainedWords.has(word)) return word;
     explainedWords.add(word);
-    return `${word} [${explanation}]`;
+    return `${word}: ${explanation}`;
   }
 
   function currentElapsedTime() {
@@ -693,7 +693,7 @@ export function initializeResumeGame(root) {
   }
 
   function renderMapOutput() {
-    const mark = (station) => state.keys[station] ? "[x]" : "[ ]";
+    const mark = (station) => state.keys[station] ? "done" : "not yet";
     appendOutput(
       `${mark("education")} Education -- ${mark("skills")} Skills\n` +
       `      |                       |\n` +

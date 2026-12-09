@@ -32,7 +32,6 @@ const GATE_COPY = {
       "Spam: 1, 3, 5. Not spam: 2, 4, 6.",
     ],
     failed: ["Check the subject words.", "Two labels need another look.", "Check the examples that landed in the wrong pile."],
-    sidekick: ["Check the subject words.", "Compare the words in both piles."],
   },
   c: {
     title: "Neuron",
@@ -43,18 +42,16 @@ const GATE_COPY = {
       "Try AND: weights 1 and 1, threshold 2. Try OR: weights 1 and 1, threshold 1.",
     ],
     failed: ["Compare all four rows.", "The output must match every row.", "Check the target row-by-row, including 0,0."],
-    sidekick: ["Check every row.", "One wrong row breaks the match."],
   },
   d: {
     title: "Draw the line",
-    instruction: "Move the two handles to separate the colors. Check at 90% accuracy [the share classified correctly] or more; Round 2 uses new test points [held-back examples].",
+    instruction: "Move the handles to separate the colors. Reach 90% accuracy; the second round uses new points.",
     hints: [
       "Use the colors to separate the two classes.",
       "Most blue points are left; most red points are right.",
       "Place the line at x = 50, from y = 0 to y = 100.",
     ],
     failed: ["Check the live accuracy.", "Most points are separated by a vertical line.", "Try a vertical line near x = 50."],
-    sidekick: ["Check the live accuracy.", "Set the line near x = 50."],
   },
 };
 
@@ -96,8 +93,8 @@ function renderEmailPuzzle(root, gate) {
   }
   const training = makeElement("section", "training-set");
   training.append(
-    makeElement("h3", "", "Training set [labeled examples used to teach]"),
-    makeElement("p", "", "Toy model [a simple word-count rule] copies words from the Spam pile."),
+    makeElement("h3", "", "Training set"),
+    makeElement("p", "", "A simple word-count rule copies words from the Spam pile."),
     makeElement("p", "", "Words in its Spam pile"),
   );
   const words = getSpamWordList(gate.labels);
@@ -318,29 +315,20 @@ export function renderPhase3Gate(root, run, gateId) {
   const gate = run.gates[gateId];
   const content = root.querySelector("[data-gate-phase3-content]");
   const gateAContent = root.querySelector("[data-gate-a-content]");
-  const kicker = root.querySelector("[data-gate-kicker]");
   const title = root.querySelector("[data-gate-title]");
   const instructions = root.querySelector("[data-gate-instructions]");
   const attempts = root.querySelector("[data-gate-attempts]");
   const answerButton = root.querySelector("[data-gate-answer]");
   const feedback = root.querySelector("[data-gate-feedback]");
-  const sidekick = root.querySelector("[data-gate-sidekick]");
-  const sidekickText = root.querySelector("[data-gate-sidekick-text]");
   const hint = root.querySelector("[data-gate-hint-text]");
-  const lesson = root.querySelector("[data-gate-lesson]");
-  const lessonTerm = root.querySelector("[data-gate-lesson-term]");
-  const lessonCopy = root.querySelector("[data-gate-lesson-copy]");
   const config = GATE_COPY[gateId];
-  const lessonData = gateId === "b" ? GATE_B_LESSON : gateId === "c" ? GATE_C_LESSON : GATE_D_LESSON;
-  if (!content || !gateAContent || !kicker || !title || !instructions ||
-      !attempts || !answerButton || !feedback || !sidekick || !sidekickText || !hint || !lesson ||
-      !lessonTerm || !lessonCopy || !config) {
+  if (!content || !gateAContent || !title || !instructions ||
+      !attempts || !answerButton || !feedback || !hint || !config) {
     throw new Error("Phase 3 gate overlay markup is incomplete.");
   }
   gateAContent.hidden = true;
   content.hidden = false;
   content.replaceChildren();
-  kicker.textContent = `Gate ${gateId.toUpperCase()} / Lab lesson`;
   title.textContent = config.title;
   instructions.textContent = config.instruction;
   attempts.textContent = String(gate.attempts);
@@ -355,14 +343,6 @@ export function renderPhase3Gate(root, run, gateId) {
         : gate.attempts > 0 ? config.failed[0] : "";
   feedback.classList.toggle("is-success", gate.opened);
   feedback.classList.toggle("is-error", !gate.opened && gate.attempts > 0);
-  sidekick.hidden = gate.opened || gate.attempts < 2;
-  sidekickText.textContent = gate.attempts >= 4
-    ? config.sidekick[1]
-    : config.sidekick[0];
-  lesson.hidden = !gate.opened;
-  lessonTerm.textContent = lessonData.term;
-  lessonCopy.textContent = lessonData.lesson;
-
   if (gateId === "b") renderEmailPuzzle(content, gate);
   if (gateId === "c") {
     renderNeuronPuzzle(content, gate);

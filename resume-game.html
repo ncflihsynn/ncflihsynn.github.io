@@ -68,6 +68,12 @@
             tabindex="0"
             aria-label="Side-scrolling resume world. Walk with the arrow keys or A and D, jump with Space, and click the ground to move."
           ></canvas>
+          <section class="plaque-panel" data-plaque-panel role="region" aria-labelledby="plaque-title" aria-describedby="plaque-text" tabindex="-1" hidden>
+            <button type="button" data-plaque-close aria-label="Close plaque">Close</button>
+            <h2 id="plaque-title" data-plaque-title></h2>
+            <p id="plaque-text" data-plaque-text></p>
+            <p class="plaque-dismiss-hint">Press any key or tap Close.</p>
+          </section>
           <div class="game-pause-screen" data-pause-screen hidden>
             <h2>Paused</h2>
             <button type="button" data-notebook-open>Lab notebook</button>
@@ -97,14 +103,13 @@
           <div class="gate-panel">
             <div class="gate-panel-heading">
               <div>
-                <p class="game-title-kicker" data-gate-kicker>Gate A / Lab lesson 01</p>
                 <h2 id="gate-title" data-gate-title>House price</h2>
               </div>
               <button type="button" class="gate-close" data-gate-close aria-label="Close gate">Close</button>
               <button type="button" data-gate-menu>Menu</button>
             </div>
             <p class="gate-solved-stamp" aria-hidden="true">SOLVED</p>
-            <p id="gate-instructions" data-gate-instructions>Choose price as the label [the value to predict]. Move size, rooms, and district into features [the inputs].</p>
+            <p id="gate-instructions" data-gate-instructions>Choose price as the value to predict. Use size, rooms, and district as inputs.</p>
             <section data-gate-a-content>
               <p class="gate-table-label">House examples</p>
               <div class="gate-table-wrap">
@@ -131,21 +136,12 @@
               <p class="gate-feedback" data-gate-feedback role="status" aria-live="polite"></p>
               <p class="gate-attempt-count" aria-label="Wrong attempts"><span data-gate-attempts>0</span></p>
             </div>
-            <div class="gate-sidekick-line" data-gate-sidekick hidden aria-live="polite">
-              <span class="gate-sidekick-glyph" aria-hidden="true"><span></span><i></i></span>
-              <p data-gate-sidekick-text></p>
-            </div>
             <p class="gate-hint" data-gate-hint-text aria-live="polite"></p>
             <div class="gate-actions">
               <button type="button" data-gate-submit>Check</button>
               <button type="button" data-gate-hint>Hint</button>
               <button type="button" data-gate-answer hidden>Show me the answer</button>
             </div>
-            <section class="gate-lesson" data-gate-lesson aria-labelledby="gate-lesson-heading" hidden>
-              <h3 id="gate-lesson-heading">What you learned</h3>
-              <p><strong data-gate-lesson-term></strong>: <span data-gate-lesson-copy></span></p>
-              <p class="notebook-saved">Saved to the Lab notebook.</p>
-            </section>
           </div>
         </section>
         <section class="menu-overlay" data-menu-overlay role="dialog" aria-modal="true" aria-labelledby="menu-title" hidden>

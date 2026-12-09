@@ -4,6 +4,7 @@ import { ACTIVE_GATES, GATE_OPEN_DURATION_MS } from "./state.js";
 import { RESUME_DATA } from "./data.js";
 import { SKILL_TOKENS } from "./zones.js";
 import { getActiveSaws, getBridgeSegments, sawPosition } from "./road-games.js";
+import { GATE_LESSONS, getPlaqueX, nearbyPlaque } from "./lessons.js";
 
 export const TILE_SIZE = 48;
 
@@ -272,14 +273,48 @@ function drawRoadObjects(
     context.strokeRect(checkpoint, floorY - 44, 18, 12);
   }
 
+  const nearby = nearbyPlaque(state, road);
   for (const gate of road.gates) {
     if (!ACTIVE_GATES.includes(gate.id)) continue;
-    if (gate.x < cameraX - 70 || gate.x > cameraX + viewport.width + 70) continue;
+    if (gate.x < cameraX - 160 || gate.x > cameraX + viewport.width + 160) continue;
     const gateState = state.gates[gate.id];
     const successOverlayOpen = state.interaction === `gate-${gate.id}` &&
       (state.screen === "interacting" ||
         (state.screen === "paused" && state.resumeFrom === "interacting"));
     const open = gateState?.opened === true && !successOverlayOpen;
+    if (gateState?.opened) {
+      const plaqueX = getPlaqueX(gate);
+      const size = Math.min(110, floorY - 4);
+      const top = Math.max(2, floorY - size - 44);
+      const titleSize = Math.min(12, Math.max(8, Math.floor(size / 8)));
+      const lineSize = Math.min(11, Math.max(7, Math.floor(size / 8)));
+      const lesson = GATE_LESSONS[gate.id];
+      context.fillStyle = palette.paper;
+      context.strokeStyle = palette.ink;
+      context.lineWidth = 3;
+      context.fillRect(plaqueX - size / 2, top, size, size);
+      context.strokeRect(plaqueX - size / 2, top, size, size);
+      context.fillStyle = palette.ink;
+      context.textAlign = "center";
+      context.textBaseline = "top";
+      context.font = `700 ${titleSize}px ${palette.mono}`;
+      context.fillText(lesson.term, plaqueX, top + size * 0.07, size - 10);
+      context.fillStyle = palette.accent;
+      context.fillRect(plaqueX - size / 2 + 5, top + size * 0.23, size - 10, 3);
+      context.fillStyle = palette.ink;
+      context.font = `600 ${lineSize}px ${palette.mono}`;
+      lesson.lesson.split("\n").forEach((line, index) => {
+        context.fillText(line, plaqueX, top + size * 0.32 + index * lineSize * 1.3, size - 10);
+      });
+      if (nearby?.id === gate.id) {
+        context.fillStyle = palette.accent;
+        context.fillRect(plaqueX + size / 2 + 3, top + 4, 17, 18);
+        context.strokeRect(plaqueX + size / 2 + 3, top + 4, 17, 18);
+        context.fillStyle = palette.ink;
+        context.fillText("E", plaqueX + size / 2 + 11.5, top + 7);
+      }
+      context.textAlign = "start";
+    }
     const opening = open
       ? 1 - Math.max(0, gateState.openAnimationMs) / GATE_OPEN_DURATION_MS
       : 0;

@@ -1,5 +1,7 @@
 // Create, validate, and transition the side-scroller's game state.
 
+import { GATE_LESSONS } from "./lessons.js";
+
 export const GAME_STATES = Object.freeze([
   "title",
   "playing",
@@ -362,6 +364,20 @@ export function upgradeRun(run) {
   upgraded.soundOn ??= false;
   upgraded.roadGames.timedBridge.retractMs ??= 0;
   upgraded.player.bridgeFalling ??= false;
+  for (const entry of upgraded.notebook) {
+    const lesson = GATE_LESSONS[entry.gateId];
+    if (lesson) Object.assign(entry, lesson);
+    else {
+      entry.term = entry.term.replace(/\s*\[[^\]]*\]/g, "");
+      entry.lesson = entry.lesson.replace(/\s*\[[^\]]*\]/g, "");
+    }
+  }
+  for (const [gateId, lesson] of Object.entries(GATE_LESSONS)) {
+    if (upgraded.gates[gateId].opened &&
+        !upgraded.notebook.some((entry) => entry.gateId === gateId)) {
+      upgraded.notebook.push({ gateId, ...lesson });
+    }
+  }
   return upgraded;
 }
 

@@ -10,7 +10,7 @@ export const GATE_A_ROWS = Object.freeze([
 ]);
 export const GATE_A_LESSON = Object.freeze({
   term: "Features and label",
-  lesson: "Features are the inputs a model uses. The label is the value it learns to predict.",
+  lesson: "Features are inputs.\nLabels are targets.",
 });
 
 export function checkGateA(answer) {

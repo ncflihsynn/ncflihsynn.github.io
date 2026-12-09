@@ -40,7 +40,7 @@ export const GATE_D_TEST_POINTS = Object.freeze(
 
 export const GATE_D_LESSON = Object.freeze({
   term: "Test data",
-  lesson: "A classifier [a model that sorts examples into classes] draws a boundary between classes. Check it on examples it did not train on.",
+  lesson: "A line sorts classes.\nTest on new data.",
 });
 
 export function getLineAccuracy(points, line) {
