@@ -2,7 +2,7 @@
 
 import { getWorldLayout } from "./world.js";
 import { ACTIVE_GATES } from "./state.js";
-import { getActiveSaws, sawPosition } from "./road-games.js";
+import { getActiveSaws, getBridgeSegments, sawPosition } from "./road-games.js";
 
 export const PLAYER_WIDTH = 32;
 export const PLAYER_HEIGHT = 48;
@@ -165,14 +165,8 @@ export function updatePhysics(
       height: 68,
     }]
     : [];
-  const timedBridgePlatform = road && state.roadGames.timedBridge.timerMs > 0
-    ? [{
-      x: road.bridge.start,
-      y: floorY - 12,
-      width: road.bridge.end - road.bridge.start,
-      height: 12,
-      oneWay: true,
-    }]
+  const timedBridgePlatform = road
+    ? getBridgeSegments(road.bridge, state.roadGames.timedBridge, floorY)
     : [];
   const wasCrouched = player.crouched;
   const wasGrounded = player.grounded;
@@ -253,7 +247,7 @@ export function updatePhysics(
   resolveHorizontal(
     player,
     player.x + player.velocityX * deltaSeconds,
-    allSolids,
+    allSolids.filter((block) => !timedBridgePlatform.includes(block)),
     layout.worldWidth,
     state,
   );
@@ -265,10 +259,10 @@ export function updatePhysics(
   }
   player.velocityY += GRAVITY * deltaSeconds;
   const playerCenter = player.x + PLAYER_WIDTH * 0.5;
+  const inBridge = road && playerCenter > road.bridge.start && playerCenter < road.bridge.end;
   const inPit = road && (
     (playerCenter > road.platformsPit.start && playerCenter < road.platformsPit.end) ||
-    (state.roadGames.timedBridge.timerMs <= 0 &&
-      playerCenter > road.bridge.start && playerCenter < road.bridge.end)
+    inBridge || player.bridgeFalling
   );
   const verticalSolids = player.dropThroughMs > 0
     ? allSolids.filter((block) => !block.oneWay)
@@ -282,6 +276,9 @@ export function updatePhysics(
     reducedMotion,
   );
 
+  if (inBridge && player.y + currentHeight(player) > floorY && !player.grounded) {
+    player.bridgeFalling = true;
+  }
   if (inPit && player.y > floorY + 120) {
     player.x = state.checkpointX;
     player.y = floorY - currentHeight(player);
@@ -292,7 +289,8 @@ export function updatePhysics(
     player.crouchAmount = 0;
     player.standBlocked = false;
     player.stepDownMs = 0;
-    state.respawns += 1;
+    if (!player.bridgeFalling) state.respawns += 1;
+    player.bridgeFalling = false;
   }
 
   player.landMs = Math.max(0, player.landMs - deltaMs);

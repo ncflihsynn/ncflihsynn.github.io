@@ -91,7 +91,7 @@ function createRoadState() {
     duckCorridor: { solved: false, checkpointX: 0 },
     movingPlatforms: { solved: false, checkpointX: 0 },
     cratePlate: { solved: false, crateX: 0, carried: false, platePressed: false },
-    timedBridge: { solved: false, timerMs: 0, checkpointX: 0 },
+    timedBridge: { solved: false, timerMs: 0, retractMs: 0, checkpointX: 0 },
   };
 }
 
@@ -121,6 +121,7 @@ export function createInitialRun({ easyMode = false } = {}) {
       standBlocked: false,
       stepDownMs: 0,
       dropThroughMs: 0,
+      bridgeFalling: false,
     },
     cameraX: 0,
     checkpointX: 0,
@@ -168,6 +169,7 @@ export function isValidRun(run) {
 
   const player = run.player;
   if (![player.x, player.y, player.velocityX, player.velocityY].every(Number.isFinite)) return false;
+  if (player.bridgeFalling !== undefined && typeof player.bridgeFalling !== "boolean") return false;
   if (player.x < 0 || ![-1, 1].includes(player.facing)) return false;
   if (typeof player.grounded !== "boolean") return false;
   if (![player.coyoteMs, player.jumpBufferMs, player.landMs, player.distanceWalked].every(
@@ -299,6 +301,8 @@ export function isValidRun(run) {
         typeof cratePlate.platePressed !== "boolean" ||
         !isRecord(timedBridge) || typeof timedBridge.solved !== "boolean" ||
         !Number.isFinite(timedBridge.timerMs) || timedBridge.timerMs < 0 ||
+        (timedBridge.retractMs !== undefined &&
+          (!Number.isFinite(timedBridge.retractMs) || timedBridge.retractMs < 0)) ||
         !Number.isFinite(timedBridge.checkpointX) ||
         !run.notebook.every((entry) => isRecord(entry) &&
           typeof entry.gateId === "string" &&
@@ -356,6 +360,8 @@ export function upgradeRun(run) {
   upgraded.perks ??= { lyceumLogic: false, campusBoots: false };
   upgraded.shields ??= 0;
   upgraded.soundOn ??= false;
+  upgraded.roadGames.timedBridge.retractMs ??= 0;
+  upgraded.player.bridgeFalling ??= false;
   return upgraded;
 }
 

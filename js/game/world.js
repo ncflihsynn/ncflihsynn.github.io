@@ -3,7 +3,7 @@
 import { ACTIVE_GATES, GATE_OPEN_DURATION_MS } from "./state.js";
 import { RESUME_DATA } from "./data.js";
 import { SKILL_TOKENS } from "./zones.js";
-import { getActiveSaws, sawPosition } from "./road-games.js";
+import { getActiveSaws, getBridgeSegments, sawPosition } from "./road-games.js";
 
 export const TILE_SIZE = 48;
 
@@ -20,7 +20,6 @@ const BLOCK_MARKS = [
   [0.56, 1, 30],
   [0.65, 2, 38],
   [0.77, 1, 26],
-  [0.86, 2, 32],
 ];
 
 export function getWorldLayout(viewportWidth) {
@@ -232,7 +231,7 @@ function drawTiles(context, floorY, cameraX, viewportWidth, blocks, palette, pit
   }
   for (const pit of pits) {
     context.fillStyle = palette.paper;
-    context.fillRect(pit.start, floorY + 2, pit.end - pit.start, floorBottom - floorY);
+    context.fillRect(pit.start, floorY - 2, pit.end - pit.start, floorBottom - floorY + 2);
     context.strokeStyle = palette.ink;
     context.lineWidth = 3;
     context.beginPath();
@@ -634,23 +633,33 @@ function drawRoadObjects(
     context.fillRect(road.crateShutter - 5, floorY - 68, 10, 68);
   }
 
-  const bridgeActive = state.roadGames.timedBridge.timerMs > 0;
+  const bridgeState = state.roadGames.timedBridge;
+  const bridgeActive = bridgeState.timerMs > 0;
   context.fillStyle = palette.paperDark;
   context.strokeStyle = palette.ink;
   context.lineWidth = 3;
-  context.fillRect(road.bridge.lever - 9, floorY - 24, 18, 24);
-  context.strokeRect(road.bridge.lever - 9, floorY - 24, 18, 24);
+  context.fillRect(road.bridge.lever - 14, floorY - 8, 28, 8);
+  context.strokeRect(road.bridge.lever - 14, floorY - 8, 28, 8);
   context.beginPath();
-  context.moveTo(road.bridge.lever, floorY - 23);
-  context.lineTo(road.bridge.lever + 8, floorY - 42);
+  context.moveTo(road.bridge.lever, floorY - 8);
+  context.lineTo(road.bridge.lever + (bridgeActive ? 12 : -12), floorY - 32);
   context.stroke();
-  drawWorldTag("PULL", road.bridge.lever - 12, floorY - 56);
-  if (bridgeActive) {
+  if (Math.abs(state.player.x + 16 - road.bridge.lever) <= 68) {
+    drawWorldTag("E", road.bridge.lever + (floorY < 85 ? 20 : -5),
+      floorY - (floorY < 85 ? 30 : 64));
+  }
+  for (let index = 0; index < 6; index += 1) {
+    const lit = bridgeState.timerMs > index * 1000;
+    const blinking = bridgeState.timerMs <= 2000 &&
+      Math.floor(bridgeState.timerMs / 250) % 2 === 0;
+    context.fillStyle = lit && !blinking ? palette.accent : palette.paperDark;
+    context.fillRect(road.bridge.lever - 18 + index * 6, Math.max(2, floorY - 75), 5, 6);
+  }
+  for (const segment of getBridgeSegments(road.bridge, bridgeState, floorY)) {
+    context.fillStyle = palette.ink;
+    context.fillRect(segment.x, segment.y, segment.width, segment.height);
     context.fillStyle = palette.accent;
-    context.strokeStyle = palette.ink;
-    context.lineWidth = 3;
-    context.fillRect(road.bridge.start, floorY - 12, road.bridge.end - road.bridge.start, 12);
-    context.strokeRect(road.bridge.start, floorY - 12, road.bridge.end - road.bridge.start, 12);
+    context.fillRect(segment.x + 1, segment.y + 1, segment.width - 2, segment.height - 2);
   }
   context.restore();
 }
@@ -686,7 +695,7 @@ export function drawWorld(
   drawProps(context, floorY, state.cameraX, width, layout, reducedMotion, palette);
   const pits = road ? [
     road.platformsPit,
-    ...(state.roadGames.timedBridge.timerMs > 0 ? [] : [road.bridge]),
+    road.bridge,
   ] : [];
   drawTiles(context, floorY, state.cameraX, width, layout.blocks, palette, pits);
   drawRoadObjects(
@@ -703,6 +712,7 @@ export function drawWorld(
 
   if (state.easyMode) {
     const arrowX = Math.min(state.player.x + 92, layout.worldWidth - 42);
+    if (road && arrowX < road.bridge.end && arrowX + 42 > road.bridge.start) return;
     context.save();
     context.translate(-state.cameraX, 0);
     context.fillStyle = palette.accent;

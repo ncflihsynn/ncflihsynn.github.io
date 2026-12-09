@@ -3,6 +3,10 @@
 import { getWorldLayout } from "./world.js";
 import { getZoneStations } from "./zones.js";
 
+export const BRIDGE_SEGMENTS = 6;
+export const BRIDGE_STEP_MS = 80;
+export const BRIDGE_RETRACT_MS = BRIDGE_SEGMENTS * BRIDGE_STEP_MS;
+
 const ROAD_MARKS = Object.freeze({
   gateA: 0.62,
   gateB: 2.64,
@@ -108,6 +112,21 @@ export function getActiveSaws(run, road) {
   return run.easyMode || !road ? [] : [road.teachingSaw, ...road.duckCorridor.saws];
 }
 
+export function getBridgeSegments(bridge, bridgeState, floorY) {
+  const timerMs = bridgeState.timerMs;
+  const count = timerMs > 0
+    ? Math.min(BRIDGE_SEGMENTS, Math.floor((6000 - timerMs) / BRIDGE_STEP_MS))
+    : Math.ceil((bridgeState.retractMs ?? 0) / BRIDGE_STEP_MS);
+  const width = (bridge.end - bridge.start) / BRIDGE_SEGMENTS;
+  return Array.from({ length: Math.max(0, count) }, (_, index) => ({
+    x: bridge.start + index * width,
+    y: floorY,
+    width,
+    height: 12,
+    oneWay: true,
+  }));
+}
+
 export function checkpointBefore(checkpoints, xPosition) {
   return checkpoints.reduce((checkpoint, x) => x <= xPosition ? x : checkpoint, checkpoints[0] ?? 0);
 }
@@ -124,17 +143,24 @@ export function updateRoadProgress(run, road, deltaMs) {
   const previousPlatforms = run.roadGames.movingPlatforms.solved;
   const previousCrate = run.roadGames.cratePlate.solved;
   const previousBridge = run.roadGames.timedBridge.solved;
-  advanceCheckpoint(run, road.checkpoints);
+  if (!run.player.bridgeFalling) advanceCheckpoint(run, road.checkpoints);
   if (run.player.x >= road.duckCorridor.end) {
     run.roadGames.duckCorridor.solved = true;
   }
   if (run.player.x >= road.platformsPit.end && run.player.grounded) {
     run.roadGames.movingPlatforms.solved = true;
   }
-  if (run.roadGames.timedBridge.timerMs > 0) {
-    run.roadGames.timedBridge.timerMs = Math.max(0, run.roadGames.timedBridge.timerMs - deltaMs);
+  const bridge = run.roadGames.timedBridge;
+  if (bridge.timerMs > 0) {
+    const remaining = bridge.timerMs;
+    bridge.timerMs = Math.max(0, remaining - deltaMs);
+    if (bridge.timerMs === 0) {
+      bridge.retractMs = Math.max(0, BRIDGE_RETRACT_MS - (deltaMs - remaining));
+    }
+  } else if (bridge.retractMs > 0) {
+    bridge.retractMs = Math.max(0, bridge.retractMs - deltaMs);
   }
-  if (run.player.x >= road.bridge.end + 36) {
+  if (!run.player.bridgeFalling && run.player.x >= road.bridge.end + 36) {
     run.roadGames.timedBridge.solved = true;
   }
   if (run.roadGames.cratePlate.platePressed) {
@@ -173,6 +199,7 @@ export function interactWithRoadObject(run, road) {
 
   if (Math.abs(player.x + 16 - road.bridge.lever) <= 68) {
     run.roadGames.timedBridge.timerMs = 6000;
+    run.roadGames.timedBridge.retractMs = 0;
     return "Bridge extended. Run now.";
   }
   return null;
