@@ -95,6 +95,7 @@
 .title-actions button,
 .game-pause-screen button,
 .gate-panel button,
+.menu-panel button,
 .notebook-panel button {
   min-height: 2.75rem;
   padding: 0.55rem 0.85rem;
@@ -112,6 +113,7 @@
 .title-actions button:hover,
 .game-pause-screen button:hover,
 .gate-panel button:hover,
+.menu-panel button:hover,
 .notebook-panel button:hover {
   transform: translate(-1px, -1px);
   box-shadow: 4px 4px 0 var(--ink);
@@ -254,6 +256,7 @@
 }
 
 .gate-overlay,
+.menu-overlay,
 .notebook-overlay {
   position: fixed;
   z-index: 40;
@@ -265,11 +268,13 @@
 }
 
 .gate-overlay[hidden],
+.menu-overlay[hidden],
 .notebook-overlay[hidden] {
   display: none;
 }
 
 .gate-panel,
+.menu-panel,
 .notebook-panel {
   width: min(100%, 54rem);
   max-height: min(90svh, 52rem);
@@ -278,6 +283,25 @@
   border: 3px solid var(--ink);
   background-color: var(--paper);
   box-shadow: 7px 7px 0 var(--ink);
+}
+
+.menu-panel {
+  width: min(100%, 32rem);
+}
+
+.menu-panel h2 {
+  margin-top: 0;
+}
+
+.menu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.menu-actions [hidden],
+.menu-panel [hidden] {
+  display: none;
 }
 
 .gate-panel [hidden] {
@@ -1045,6 +1069,7 @@
   }
 
   .gate-overlay,
+  .menu-overlay,
   .notebook-overlay {
     padding: 0.35rem;
   }

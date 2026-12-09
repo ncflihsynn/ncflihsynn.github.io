@@ -54,7 +54,7 @@ const KEY_ACTIONS = new Map([
   ["KeyE", "interact"],
   ["Enter", "interact"],
   ["KeyP", "pause"],
-  ["Escape", "pause"],
+  ["Escape", "menu"],
   ["KeyH", "hint"],
   ["ShiftLeft", "run"],
   ["ShiftRight", "run"],
@@ -78,7 +78,7 @@ export function createInputController({ canvas, touchDock, onGroundClick }) {
     if (!action) return;
     if (["left", "right", "jump", "down", "run"].includes(action)) held.add(action);
     if (!event.repeat) pressed.add(action);
-    if (["left", "right", "jump", "down", "pause"].includes(action)) event.preventDefault();
+    if (["left", "right", "jump", "down", "pause", "menu"].includes(action)) event.preventDefault();
   }
 
   function keyUp(event) {
@@ -163,6 +163,7 @@ export function createInputController({ canvas, touchDock, onGroundClick }) {
       jumpPressed: pressed.has("jump"),
       interactPressed: pressed.has("interact"),
       pausePressed: pressed.has("pause"),
+      menuPressed: pressed.has("menu"),
       hintPressed: pressed.has("hint"),
     };
     pressed.clear();

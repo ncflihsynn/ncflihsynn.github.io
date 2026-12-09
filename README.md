@@ -26,6 +26,8 @@ The current build includes Phases 1–3. Arrow keys or A/D walk, Space jumps, S/
 
 Progress is stored locally in the browser. The current save format upgrades earlier saves, including Phase 2 saves made before the crouch and gate repairs. New game resets the run. Projects, Activities, later gates, the final resume screen, and optional code box are still planned phases, not part of this build.
 
+Use Menu or Esc during play to resume, review the notebook and controls, toggle sound, or start a new game. New game requires a second press to confirm. The menu inside a gate also offers Restart this gate.
+
 Open `game-tests.html` over Live Server for the input, Gate A–D, zone, checkpoint, hazard, road-puzzle, save, and reset checks. The summary reports pass/fail counts for each group. Open `answer-tests.html` to run the earlier terminal-game answer matcher checks.
 
 ### AI ideas in the game

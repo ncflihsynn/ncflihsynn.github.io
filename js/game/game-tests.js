@@ -9,6 +9,7 @@ import {
   createInitialRun,
   startNewGame,
   recordGateFailure,
+  upgradeRun,
 } from "./state.js";
 import {
   requestGateAHint,
@@ -1470,6 +1471,34 @@ const checks = [
   },
   {
     group: "Save and reset",
+    name: "older saves gain empty menu pickup and sound state",
+    input: "version 5 save without menu fields",
+    expected: "existing progress kept; pickups empty and sound off",
+    actual: (() => {
+      const run = createInitialRun();
+      run.stamps.education = true;
+      delete run.perks;
+      delete run.shields;
+      delete run.soundOn;
+      const restored = upgradeRun(run);
+      return restored?.stamps.education && !restored.perks.lyceumLogic &&
+        !restored.perks.campusBoots && restored.shields === 0 && !restored.soundOn
+        ? "existing progress kept; pickups empty and sound off"
+        : "upgrade failed";
+    })(),
+    passed: (() => {
+      const run = createInitialRun();
+      run.stamps.education = true;
+      delete run.perks;
+      delete run.shields;
+      delete run.soundOn;
+      const restored = upgradeRun(run);
+      return restored?.stamps.education && !restored.perks.lyceumLogic &&
+        !restored.perks.campusBoots && restored.shields === 0 && !restored.soundOn;
+    })(),
+  },
+  {
+    group: "Save and reset",
     name: "New game reset clears Phase 3 stamps, puzzle attempts, and tokens",
     input: "start a fresh run after Phase 3 progress",
     expected: "fresh stamps, gates, notebook, zones, and items",
@@ -1489,6 +1518,8 @@ const checks = [
         fresh.zones.skills.correctTokens === 0 &&
         fresh.zones.skills.tokenIndex === 0 &&
         fresh.carriedItem === null && fresh.notebook.length === 0 &&
+        !fresh.perks.lyceumLogic && !fresh.perks.campusBoots &&
+        fresh.shields === 0 && !fresh.soundOn &&
         fresh.zoneCard === null;
     })(),
   },

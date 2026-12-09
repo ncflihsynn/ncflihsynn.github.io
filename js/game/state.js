@@ -127,6 +127,9 @@ export function createInitialRun({ easyMode = false } = {}) {
     respawns: 0,
     hazardCooldownMs: 0,
     stamps: Object.fromEntries(STAMPS.map((stamp) => [stamp, false])),
+    perks: { lyceumLogic: false, campusBoots: false },
+    shields: 0,
+    soundOn: false,
     carriedItem: null,
     zones: createZoneState(),
     gates: createGateState(),
@@ -198,6 +201,12 @@ export function isValidRun(run) {
   )) return false;
 
   if (!STAMPS.every((stamp) => typeof run.stamps[stamp] === "boolean")) return false;
+  if (run.perks !== undefined && (!isRecord(run.perks) ||
+      typeof run.perks.lyceumLogic !== "boolean" ||
+      typeof run.perks.campusBoots !== "boolean")) return false;
+  if (run.shields !== undefined &&
+      (!isNonNegativeInteger(run.shields) || run.shields > 3)) return false;
+  if (run.soundOn !== undefined && typeof run.soundOn !== "boolean") return false;
   if (run.carriedItem !== null && typeof run.carriedItem !== "string") return false;
   if (!Number.isFinite(run.elapsedMs) || run.elapsedMs < 0 || !isNonNegativeInteger(run.moves)) return false;
   if (!HINT_KEYS.every((hint) => isNonNegativeInteger(run.hints[hint]) && run.hints[hint] <= 3)) {
@@ -344,6 +353,9 @@ export function upgradeRun(run) {
       upgraded.gates[id] = { ...fresh.gates[id], ...upgraded.gates[id] };
     }
   }
+  upgraded.perks ??= { lyceumLogic: false, campusBoots: false };
+  upgraded.shields ??= 0;
+  upgraded.soundOn ??= false;
   return upgraded;
 }
 
