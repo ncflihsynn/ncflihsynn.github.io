@@ -31,6 +31,20 @@ import {
   summarizeRun,
 } from "./ending.js";
 import { interactWithMoment } from "./moments.js";
+import {
+  getLevel,
+  isSoundOn,
+  isUnlocked,
+  loadPreferences,
+  play,
+  setHidden,
+  setLevel,
+  setPaused,
+  setReducedMotion,
+  setSoundOn,
+  soundTest,
+  unlock,
+} from "./audio.js";
 import { attachDrag } from "./drag.js";
 import { createInputController } from "./input.js";
 import { GATE_LESSONS, nearbyPlaque } from "./lessons.js";
@@ -39,12 +53,15 @@ import {
   getPlayerHeight,
   PLAYER_HEIGHT,
   PLAYER_WIDTH,
+  physicsEvents,
   setPlayerGrounded,
   updatePhysics,
 } from "./physics.js";
 import {
   collideWithSaw,
+  getActiveSaws,
   getRoadLayout,
+  sawPosition,
   interactWithRoadObject,
   updateRoadProgress,
 } from "./road-games.js";
@@ -130,6 +147,8 @@ function initializeSideScroller(root) {
   const resumeCardLines = root.querySelector("[data-resume-card-lines]");
   const resumeCardDismiss = root.querySelector("[data-resume-card-dismiss]");
   const sortPanel = root.querySelector("[data-sort-panel]");
+  const volumeButtons = [...root.querySelectorAll("[data-menu-volume]")];
+  const soundTestButton = root.querySelector("[data-menu-sound-test]");
   const finalFade = root.querySelector("[data-final-fade]");
   const finalOverlay = root.querySelector("[data-final-overlay]");
   const finalSheet = root.querySelector("[data-final-sheet]");
@@ -144,7 +163,8 @@ function initializeSideScroller(root) {
       !(plaquePanel instanceof HTMLElement) || !(plaqueTitle instanceof HTMLElement) ||
       !(plaqueText instanceof HTMLElement) || !(plaqueClose instanceof HTMLButtonElement) ||
       !(menuOverlay instanceof HTMLElement) ||
-      !(sortPanel instanceof HTMLElement) ||
+      !(sortPanel instanceof HTMLElement) || !(soundTestButton instanceof HTMLButtonElement) ||
+      volumeButtons.length !== 3 ||
       !(finalFade instanceof HTMLElement) || !(finalOverlay instanceof HTMLElement) ||
       !(finalSheet instanceof HTMLElement) || !(finalAgainButton instanceof HTMLButtonElement) ||
       !(finalPrintButton instanceof HTMLButtonElement) ||
@@ -185,6 +205,8 @@ function initializeSideScroller(root) {
 
   const palette = readPalette();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  loadPreferences();
+  setReducedMotion(reducedMotion.matches);
   const isTouchLayout = () => window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 700;
   let savedRun = loadSavedRun();
   let state = savedRun ? structuredClone(savedRun) : createInitialRun();
@@ -209,7 +231,6 @@ function initializeSideScroller(root) {
   }
   let plaqueOpen = false;
   let ending = null;
-  let audioContext = null;
   const input = createInputController({
     canvas,
     touchDock,
@@ -333,6 +354,8 @@ function initializeSideScroller(root) {
     state.zoneCard = cardId;
     state.interaction = "zone-card";
     transition(state, "interacting");
+    play("stampCollected");
+    stampsHeard = STAMPS.filter((stamp) => state.stamps[stamp]).length;
     renderResumeCard();
     const saved = persistRun();
     showInterface();
@@ -417,6 +440,7 @@ function initializeSideScroller(root) {
     state.completed = true;
     if (state.screen === "playing") transition(state, "resumeScreen");
     renderFinal();
+    play("routeComplete");
     const saved = persistRun();
     finalFade.hidden = true;
     showInterface();
@@ -464,6 +488,7 @@ function initializeSideScroller(root) {
     }
     const result = openFinalDoor(state);
     announce(result.message);
+    play(result.opened ? "finalDoor" : "bump");
     if (result.opened) ending = { phase: "opening", ms: 0 };
     persistRun();
     return true;
@@ -479,6 +504,8 @@ function initializeSideScroller(root) {
   function beginNewGame(easyMode = easyToggle.checked) {
     if (state.screen !== "title" && state.screen !== "resumeScreen" && !menuOpen) return;
     ending = null;
+    setPaused(false);
+    unlock();
     finalFade.hidden = true;
     const cleared = clearSavedRun();
     window.clearTimeout(gateSuccessTimer);
@@ -523,6 +550,7 @@ function initializeSideScroller(root) {
   }
 
   function continueSavedGame() {
+    unlock();
     const latestSave = loadSavedRun();
     if (!latestSave || state.screen !== "title") {
       savedRun = null;
@@ -544,6 +572,7 @@ function initializeSideScroller(root) {
     if (!["playing", "interacting"].includes(state.screen)) return;
     closePlaque(false);
     transition(state, "paused");
+    setPaused(true);
     input.clearHeld();
     const saved = persistRun();
     showInterface();
@@ -553,6 +582,7 @@ function initializeSideScroller(root) {
   function resumeGame() {
     if (state.screen !== "paused") return;
     transition(state, state.resumeFrom ?? "playing");
+    setPaused(false);
     input.clearHeld();
     showInterface();
     if (state.interaction?.startsWith("gate-")) gateCloseButton.focus();
@@ -570,12 +600,12 @@ function initializeSideScroller(root) {
     if (menuOpen || !["playing", "interacting", "paused"].includes(state.screen)) return;
     if (state.screen !== "paused") pauseGame();
     menuOpen = true;
+    play("menuOpen");
     resetMenuConfirmation();
     restartGateButton.hidden = !(state.resumeFrom === "interacting" &&
       state.interaction?.startsWith("gate-") &&
       !state.gates[state.interaction.slice("gate-".length)].opened);
-    soundButton.textContent = `Sound: ${state.soundOn ? "on" : "off"}`;
-    soundButton.setAttribute("aria-pressed", String(state.soundOn));
+    syncSoundControls();
     menuPickupsText.hidden = true;
     menuPickupsButton.setAttribute("aria-expanded", "false");
     showInterface();
@@ -591,6 +621,7 @@ function initializeSideScroller(root) {
   }
 
   function openControls(automatic = false) {
+    play("controlsOpen");
     controlsAutoOpen = automatic;
     controlsOverlay.hidden = false;
     input.clearHeld();
@@ -619,27 +650,12 @@ function initializeSideScroller(root) {
     announceSaveResult(`Gate ${gateId.toUpperCase()} restarted.`, saved);
   }
 
-  async function playGateSound(frequency = 180) {
-    try {
-      if (!window.AudioContext) throw new Error("Audio is not supported by this browser.");
-      audioContext ??= new window.AudioContext();
-      await audioContext.resume();
-      const tone = audioContext.createOscillator();
-      const volume = audioContext.createGain();
-      tone.type = "square";
-      tone.frequency.value = frequency;
-      volume.gain.setValueAtTime(0.025, audioContext.currentTime);
-      volume.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.12);
-      tone.connect(volume);
-      volume.connect(audioContext.destination);
-      tone.start();
-      tone.stop(audioContext.currentTime + 0.12);
-      return true;
-    } catch (error) {
-      console.error("Could not play game sound:", error);
-      announce("Sound unavailable.");
-      return false;
-    }
+  function syncSoundControls() {
+    soundButton.textContent = `Sound: ${isSoundOn() ? "on" : "off"}`;
+    soundButton.setAttribute("aria-pressed", String(isSoundOn()));
+    volumeButtons.forEach((button) => {
+      button.setAttribute("aria-pressed", String(Number(button.dataset.menuVolume) === getLevel()));
+    });
   }
 
   function openZoneSign() {
@@ -676,6 +692,7 @@ function initializeSideScroller(root) {
     if (state.gates[gate.id]?.opened) return;
     state.interaction = `gate-${gate.id}`;
     transition(state, "interacting");
+    play("overlayOpen");
     renderCurrentGate();
     const saved = persistRun();
     showInterface();
@@ -698,6 +715,7 @@ function initializeSideScroller(root) {
     pendingGateSuccess = null;
     gateOverlay.classList.remove("is-solved");
     transition(state, "playing");
+    play("overlayClose");
     persistRun();
     showInterface();
     canvas.focus();
@@ -709,15 +727,7 @@ function initializeSideScroller(root) {
     pendingGateSuccess = gateId;
     gateOverlay.classList.add("is-solved");
     announce(`Gate ${gateId.toUpperCase()} solved.`);
-    if (state.soundOn) {
-      const currentRun = state;
-      void playGateSound().then((played) => {
-        if (!played && state === currentRun) {
-          state.soundOn = false;
-          persistRun();
-        }
-      });
-    }
+    play("gate");
     gateSuccessTimer = window.setTimeout(() => {
       gateSuccessTimer = null;
       if (state.screen === "interacting" && state.interaction === `gate-${gateId}`) closeGate();
@@ -773,6 +783,7 @@ function initializeSideScroller(root) {
       : requestPhase3Hint(state, gateId);
     renderCurrentGate();
     persistRun();
+    play("hint");
     announce(`Hint ${result.level} of 3.`);
   }
 
@@ -799,6 +810,7 @@ function initializeSideScroller(root) {
     const card = phase3GateContent.querySelector("[data-email-index]");
     const result = sortGateBEmail(state, isSpam);
     if (result === null) return false;
+    play(result ? "swipe" : "wrong");
     if (result && card instanceof HTMLElement) {
       const bounds = card.getBoundingClientRect();
       const outgoing = card.cloneNode(true);
@@ -940,6 +952,7 @@ function initializeSideScroller(root) {
     if (!(list instanceof HTMLOListElement) || !(empty instanceof HTMLElement)) {
       throw new Error("The Lab notebook markup is incomplete.");
     }
+    play("notebook");
     notebookOpener = document.activeElement;
     list.replaceChildren();
     for (const entry of state.notebook) {
@@ -962,13 +975,61 @@ function initializeSideScroller(root) {
     notebookOpener = null;
   }
 
+  let stampsHeard = STAMPS.filter((stamp) => state.stamps[stamp]).length;
+  let sawWhirMs = 0;
+
+  function snapshotForSound() {
+    const player = state.player;
+    return {
+      grounded: player.grounded,
+      velocityY: player.velocityY,
+      crouched: player.crouched,
+      stepIndex: Math.floor(player.frame / 2),
+      segments: state.roadGames.timedBridge.segments,
+    };
+  }
+
+  function playMovementSounds(before, deltaMs) {
+    const player = state.player;
+    const moving = Math.abs(player.velocityX) > 0;
+    if (before.grounded && !player.grounded && player.velocityY < -100) play("jump");
+    else if (!before.grounded && !player.grounded && player.velocityY < before.velocityY - 400) play("doubleJump");
+    if (!before.grounded && player.grounded) play(before.velocityY > 760 ? "landHard" : "land");
+    if (!before.crouched && player.crouched) play("crouch");
+    else if (before.crouched && !player.crouched) play("stand");
+    const stepIndex = Math.floor(player.frame / 2);
+    if (player.grounded && moving && stepIndex !== before.stepIndex &&
+        (!player.crouched || stepIndex % 2 === 0)) play("step");
+    if (state.roadGames.timedBridge.segments !== before.segments) play("bridgeTick");
+    for (const event of physicsEvents.splice(0)) play(event);
+
+    sawWhirMs = Math.max(0, sawWhirMs - deltaMs);
+    if (sawWhirMs === 0) {
+      let nearest = Infinity;
+      for (const saw of getActiveSaws(state, roadLayout)) {
+        const sawX = sawPosition(saw, state.elapsedMs);
+        if (sawX < state.cameraX - 40 || sawX > state.cameraX + viewport.width + 40) continue;
+        nearest = Math.min(nearest, Math.abs(sawX - (player.x + PLAYER_WIDTH / 2)));
+      }
+      if (nearest < 360) {
+        play("saw", { volume: 1 - nearest / 360 });
+        sawWhirMs = 160;
+      }
+    }
+    const stampCount = STAMPS.filter((stamp) => state.stamps[stamp]).length;
+    if (stampCount > stampsHeard) play("stampCollected");
+    stampsHeard = stampCount;
+  }
+
   function updateRoad(deltaMs) {
     const messages = updateRoadProgress(state, roadLayout, deltaMs);
     if (messages.length) announce(messages.at(-1));
+    if (messages.includes("Checkpoint reached.")) play("checkpoint");
     state.hazardCooldownMs = Math.max(0, state.hazardCooldownMs - deltaMs);
     const shieldsBefore = state.shields;
     if (collideWithSaw(state, roadLayout, floorY, state.elapsedMs, state.hazardCooldownMs)) {
       state.hazardCooldownMs = 550;
+      play(state.shields < shieldsBefore ? "shield" : "hurt");
       announce(state.shields < shieldsBefore ? "Shield absorbed a saw hit." : "Saw contact. Pushed back.");
     }
   }
@@ -1058,15 +1119,7 @@ function initializeSideScroller(root) {
       const zoneResult = interactWithResumeZone(state, roadLayout.zoneStations);
       if (zoneResult) {
         announce(zoneResult.message);
-        if (state.soundOn && zoneResult.message.includes("dropped")) {
-          const currentRun = state;
-          void playGateSound(90).then((played) => {
-            if (!played && state === currentRun) {
-              state.soundOn = false;
-              persistRun();
-            }
-          });
-        }
+        if (zoneResult.sound) play(zoneResult.sound);
         persistRun();
         if (zoneResult.card) openResumeCard(zoneResult.card);
         return;
@@ -1074,6 +1127,7 @@ function initializeSideScroller(root) {
       const momentResult = interactWithMoment(state, roadLayout.moments);
       if (momentResult) {
         announce(momentResult.message);
+        if (momentResult.sound) play(momentResult.sound);
         persistRun();
         if (momentResult.card) openResumeCard(momentResult.card);
         return;
@@ -1093,12 +1147,15 @@ function initializeSideScroller(root) {
         const roadMessage = interactWithRoadObject(state, roadLayout);
         if (roadMessage) {
           announce(roadMessage);
+          play(/Bridge/.test(roadMessage) ? "lever" : /Plate pressed/.test(roadMessage) ? "correct"
+            : /picked up/.test(roadMessage) ? "pickup" : "drop");
           persistRun();
         } else openZoneSign();
       }
       return;
     }
 
+    const before = snapshotForSound();
     updatePhysics(
       state,
       controls,
@@ -1110,6 +1167,7 @@ function initializeSideScroller(root) {
     );
     state.elapsedMs += deltaSeconds * 1000;
     updateRoad(deltaSeconds * 1000);
+    playMovementSounds(before, deltaSeconds * 1000);
     if (updateZoneProgress(state, roadLayout.zoneStations, deltaSeconds * 1000)) {
       const achievement = RESUME_DATA.achievements[state.zones.education.trophyIndex - 1];
       if (achievement) announce(`${achievement.name} ${achievement.result}`);
@@ -1165,12 +1223,26 @@ function initializeSideScroller(root) {
   }
 
   function handleVisibilityChange() {
+    setHidden(document.visibilityState === "hidden");
     if (document.visibilityState === "hidden" &&
         ["playing", "interacting"].includes(state.screen)) {
       openMenu();
     }
   }
 
+  window.addEventListener("keydown", () => {
+    if (!isUnlocked()) unlock();
+  });
+  root.addEventListener("pointerdown", () => {
+    if (!isUnlocked()) unlock();
+  });
+  root.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("button") : null;
+    if (button && !button.matches("[data-menu-sound], [data-menu-volume], [data-menu-sound-test], [data-email-bucket]")) {
+      play("button");
+    }
+  });
+  reducedMotion.addEventListener("change", () => setReducedMotion(reducedMotion.matches));
   newGameButton.addEventListener("click", () => beginNewGame(easyToggle.checked));
   menuButton.addEventListener("click", openMenu);
   gateMenuButton.addEventListener("click", openMenu);
@@ -1189,18 +1261,29 @@ function initializeSideScroller(root) {
     resetMenuConfirmation();
     showNotebook();
   });
-  soundButton.addEventListener("click", async () => {
+  soundButton.addEventListener("click", () => {
     resetMenuConfirmation();
-    const currentRun = state;
-    const wasOn = state.soundOn;
-    const soundOn = wasOn ? false : await playGateSound();
-    if (state !== currentRun) return;
-    if (!wasOn && !soundOn) return;
-    state.soundOn = soundOn;
-    soundButton.textContent = `Sound: ${soundOn ? "on" : "off"}`;
-    soundButton.setAttribute("aria-pressed", String(soundOn));
-    const saved = persistRun();
-    announceSaveResult(`Sound ${soundOn ? "on" : "off"}.`, saved);
+    unlock();
+    setSoundOn(!isSoundOn());
+    syncSoundControls();
+    play("button");
+    announce(`Sound ${isSoundOn() ? "on" : "off"}.`);
+  });
+  volumeButtons.forEach((button) => button.addEventListener("click", () => {
+    setLevel(Number(button.dataset.menuVolume));
+    syncSoundControls();
+    play("button");
+  }));
+  soundTestButton.addEventListener("click", () => {
+    unlock();
+    soundTestButton.disabled = true;
+    announce("Sound test running.");
+    void soundTest((name) => {
+      soundTestButton.textContent = name;
+    }).then(() => {
+      soundTestButton.disabled = false;
+      soundTestButton.textContent = "Sound test";
+    });
   });
   menuControlsButton.addEventListener("click", () => {
     resetMenuConfirmation();

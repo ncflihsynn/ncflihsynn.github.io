@@ -1451,3 +1451,25 @@
     min-width: 0;
   }
 }
+
+.menu-volume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.menu-volume-label {
+  font: 700 0.85rem var(--mono);
+}
+
+.menu-panel .menu-volume button {
+  min-width: 4.2rem;
+  padding: 0.4rem 0.6rem;
+}
+
+.menu-panel .menu-volume button[aria-pressed="true"] {
+  background-color: var(--ink);
+  color: var(--paper);
+}

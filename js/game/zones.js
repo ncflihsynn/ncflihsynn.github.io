@@ -133,6 +133,7 @@ export function sortAtDesk(run, stations, binId) {
       : "Not that bin. Try the other.",
     card: result.completed ? "skills" : null,
     correct: result.correct,
+    sound: result.correct ? "token" : "wrong",
   };
 }
 
@@ -151,7 +152,7 @@ function interactEducation(run, station) {
       education.groundPositions[carriedSign] = run.player.x + 16;
       education.hopMs = 300;
       education.hopId = carriedSign;
-      return { message: "Sign dropped on the ground." };
+      return { message: "Sign dropped on the ground.", sound: "drop" };
     }
     education.groundPositions[carriedSign] = null;
     education.placements[carriedSign] = pad.id;
@@ -159,6 +160,7 @@ function interactEducation(run, station) {
     return {
       message: completed ? "Education stamp earned." : "Sign locked in place.",
       card: completed ? "education" : null,
+      sound: "correct",
     };
   }
 
@@ -199,7 +201,7 @@ export function interactWithResumeZone(run, stations) {
   const item = getNearbyZoneItem(run, stations);
   if (!item) return null;
   run.carriedItem = item.type === "sign" ? `education-sign:${item.id}` : "skill-token";
-  return { message: `${item.label} picked up.` };
+  return { message: `${item.label} picked up.`, sound: "pickup" };
 }
 
 export function updateZoneProgress(run, stations, deltaMs) {

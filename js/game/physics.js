@@ -12,6 +12,11 @@ export const TILE_SIZE = 48;
 export const COYOTE_TIME_MS = 80;
 export const JUMP_BUFFER_MS = 100;
 
+// Events for sound effects; the game loop drains this list after every update.
+export const physicsEvents = [];
+let bumpCooldownMs = 0;
+let fallSignalled = false;
+
 const GRAVITY = 1800;
 const CROUCH_TRANSITION_MS = 80;
 const WALK_SPEED = 220;
@@ -252,14 +257,20 @@ export function updatePhysics(
     ...gateBarriers,
     ...shutterBarriers,
   ];
+  const intendedX = player.x + player.velocityX * deltaSeconds;
   resolveHorizontal(
     player,
-    player.x + player.velocityX * deltaSeconds,
+    intendedX,
     allSolids.filter((block) => !timedBridgePlatform.includes(block)),
     layout.worldWidth,
     state,
   );
   player.distanceWalked += Math.abs(player.x - previousX);
+  bumpCooldownMs = Math.max(0, bumpCooldownMs - deltaMs);
+  if (direction && Math.abs(player.x - intendedX) > 0.5 && bumpCooldownMs === 0) {
+    physicsEvents.push("bump");
+    bumpCooldownMs = 450;
+  }
 
   const previousY = player.y;
   if (!controls.jumpHeld && player.velocityY < -150) {
@@ -287,6 +298,10 @@ export function updatePhysics(
   if (inBridge && player.y + currentHeight(player) > floorY && !player.grounded) {
     player.bridgeFalling = true;
   }
+  if (inPit && !fallSignalled && player.y + currentHeight(player) > floorY + 24) {
+    fallSignalled = true;
+    physicsEvents.push("fall");
+  }
   if (inPit && player.y > floorY + 120) {
     player.x = state.checkpointX;
     player.y = floorY - currentHeight(player);
@@ -298,6 +313,8 @@ export function updatePhysics(
     player.standBlocked = false;
     player.stepDownMs = 0;
     if (!player.bridgeFalling) state.respawns += 1;
+    fallSignalled = false;
+    physicsEvents.push("respawn");
     player.bridgeFalling = false;
   }
 
