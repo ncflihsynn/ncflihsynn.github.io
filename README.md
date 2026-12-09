@@ -28,7 +28,7 @@ Progress is stored locally in the browser. The current save format upgrades earl
 
 Use Menu or Esc during play to resume, review the notebook and controls, toggle sound, or start a new game. New game requires a second press to confirm. The menu inside a gate also offers Restart this gate.
 
-Opened gates leave lesson plaques nearby. Press E beside a plaque to read it; the same short lesson is saved in the Lab notebook.
+Opened gates leave lesson plaques nearby. Press E beside a plaque to read it; the same short lesson is saved in the Lab notebook. Pause or Esc opens the menu; Controls shows the key guide, and M toggles sound.
 
 At Gate A, drag a column to the label or features, use its buttons, or pick a tag and target with the keyboard. In the world, E picks up nearby signs and skill tokens; a misplaced item stays where it was dropped.
 

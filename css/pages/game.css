@@ -93,9 +93,9 @@
 
 .pause-button,
 .title-actions button,
-.game-pause-screen button,
 .gate-panel button,
 .menu-panel button,
+.controls-panel button,
 .notebook-panel button {
   min-height: 2.75rem;
   padding: 0.55rem 0.85rem;
@@ -111,9 +111,9 @@
 
 .pause-button:hover,
 .title-actions button:hover,
-.game-pause-screen button:hover,
 .gate-panel button:hover,
 .menu-panel button:hover,
+.controls-panel button:hover,
 .notebook-panel button:hover {
   transform: translate(-1px, -1px);
   box-shadow: 4px 4px 0 var(--ink);
@@ -270,30 +270,16 @@
   pointer-events: none;
 }
 
-.game-pause-screen {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 1rem;
-  background-color: rgb(245 241 229 / 94%);
-}
-
-.game-pause-screen[hidden],
 .game-title-screen[hidden],
 .rotate-hint[hidden],
 .touch-control-dock[hidden] {
   display: none;
 }
 
-.game-pause-screen h2 {
-  margin: 0;
-}
-
 .gate-overlay,
 .menu-overlay,
-.notebook-overlay {
+.notebook-overlay,
+.controls-overlay {
   position: fixed;
   z-index: 40;
   inset: 0;
@@ -305,13 +291,15 @@
 
 .gate-overlay[hidden],
 .menu-overlay[hidden],
-.notebook-overlay[hidden] {
+.notebook-overlay[hidden],
+.controls-overlay[hidden] {
   display: none;
 }
 
 .gate-panel,
 .menu-panel,
-.notebook-panel {
+.notebook-panel,
+.controls-panel {
   width: min(100%, 54rem);
   max-height: min(90svh, 52rem);
   overflow: auto;
@@ -325,14 +313,83 @@
   width: min(100%, 32rem);
 }
 
-.menu-panel h2 {
-  margin-top: 0;
+.menu-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.menu-heading h2 {
+  margin: 0;
+}
+
+.menu-notebook {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.book-icon {
+  display: inline-block;
+  width: 1rem;
+  height: 1.1rem;
+  border: 2px solid currentColor;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.menu-panel .menu-resume {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: 6rem;
+  height: 6rem;
+  font-size: 1rem;
 }
 
 .menu-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.6rem;
+  margin-top: 0.8rem;
+}
+
+.controls-overlay {
+  z-index: 60;
+}
+
+.controls-panel {
+  width: min(100%, 30rem);
+}
+
+.controls-panel h2 {
+  margin-top: 0;
+}
+
+.controls-list {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.controls-list div {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) 1fr;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.controls-list dd {
+  margin: 0;
+}
+
+.controls-list kbd {
+  display: inline-block;
+  min-width: 1.45rem;
+  padding: 0.15rem 0.3rem;
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  background: var(--paper-dark);
+  font: 0.8rem var(--mono);
+  text-align: center;
 }
 
 .menu-actions [hidden],

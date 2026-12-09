@@ -74,11 +74,6 @@
             <p id="plaque-text" data-plaque-text></p>
             <p class="plaque-dismiss-hint">Press any key or tap Close.</p>
           </section>
-          <div class="game-pause-screen" data-pause-screen hidden>
-            <h2>Paused</h2>
-            <button type="button" data-notebook-open>Lab notebook</button>
-            <button type="button" data-resume-game>Keep walking</button>
-          </div>
         </div>
         <div class="game-controls-legend" data-controls-legend>
           <span>← → walk</span>
@@ -147,18 +142,35 @@
         </section>
         <section class="menu-overlay" data-menu-overlay role="dialog" aria-modal="true" aria-labelledby="menu-title" hidden>
           <div class="menu-panel">
-            <h2 id="menu-title">Menu</h2>
+            <div class="menu-heading">
+              <h2 id="menu-title">Paused</h2>
+              <button type="button" class="menu-notebook" data-menu-notebook><span class="book-icon" aria-hidden="true"></span>Lab notebook</button>
+            </div>
             <div class="menu-actions">
-              <button type="button" data-menu-resume>Resume</button>
-              <button type="button" data-menu-restart-gate hidden>Restart this gate</button>
-              <button type="button" data-menu-new-game>New game</button>
-              <button type="button" data-menu-notebook>Lab notebook</button>
+              <button type="button" class="menu-resume" data-menu-resume>Resume</button>
+              <button type="button" data-menu-controls aria-haspopup="dialog" aria-controls="controls-dialog">Controls</button>
               <button type="button" data-menu-sound aria-pressed="false">Sound: off</button>
-              <button type="button" data-menu-controls aria-expanded="false">Controls</button>
+              <button type="button" data-menu-new-game>New game</button>
+              <button type="button" data-menu-restart-gate hidden>Restart this gate</button>
               <button type="button" data-menu-pickups aria-expanded="false">What I picked up</button>
             </div>
-            <p data-menu-controls-text hidden>Arrow keys or A/D walk. Space jumps, S/Down crouches, E interacts, P pauses, and Esc opens the menu. Touch buttons also work.</p>
             <div data-menu-pickups-text hidden aria-live="polite"></div>
+          </div>
+        </section>
+        <section class="controls-overlay" id="controls-dialog" data-controls-overlay role="dialog" aria-modal="true" aria-labelledby="controls-title" hidden>
+          <div class="controls-panel">
+            <h2 id="controls-title">Controls</h2>
+            <dl class="controls-list">
+              <div><dt><kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd></dt><dd>Walk</dd></div>
+              <div><dt><kbd>Shift</kbd></dt><dd>Run</dd></div>
+              <div><dt><kbd>Space</kbd></dt><dd>Jump</dd></div>
+              <div><dt><kbd>S</kbd> or <kbd>↓</kbd></dt><dd>Crouch or drop through</dd></div>
+              <div><dt><kbd>E</kbd></dt><dd>Pick up or interact</dd></div>
+              <div><dt><kbd>H</kbd></dt><dd>Hint</dd></div>
+              <div><dt><kbd>M</kbd></dt><dd>Mute</dd></div>
+              <div><dt><kbd>Esc</kbd></dt><dd>Menu</dd></div>
+            </dl>
+            <button type="button" data-controls-close>Got it</button>
           </div>
         </section>
         <section class="notebook-overlay" data-notebook-overlay role="dialog" aria-modal="true" aria-labelledby="notebook-title" hidden>

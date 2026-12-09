@@ -74,8 +74,9 @@ function initializeSideScroller(root) {
     ? canvas.getContext("2d", { alpha: false })
     : null;
   const titleScreen = root.querySelector("[data-title-screen]");
-  const pauseScreen = root.querySelector("[data-pause-screen]");
   const menuOverlay = root.querySelector("[data-menu-overlay]");
+  const controlsOverlay = root.querySelector("[data-controls-overlay]");
+  const controlsClose = root.querySelector("[data-controls-close]");
   const gateOverlay = root.querySelector("[data-gate-overlay]");
   const resumeCardOverlay = root.querySelector("[data-resume-card]");
   const notebookOverlay = root.querySelector("[data-notebook-overlay]");
@@ -85,7 +86,6 @@ function initializeSideScroller(root) {
   const plaqueClose = root.querySelector("[data-plaque-close]");
   const newGameButton = root.querySelector("[data-new-game]");
   const continueButton = root.querySelector("[data-continue-game]");
-  const resumeButton = root.querySelector("[data-resume-game]");
   const pauseButton = root.querySelector("[data-pause-game]");
   const menuButton = root.querySelector("[data-menu-open]");
   const gateMenuButton = root.querySelector("[data-gate-menu]");
@@ -95,7 +95,6 @@ function initializeSideScroller(root) {
   const menuNotebookButton = root.querySelector("[data-menu-notebook]");
   const soundButton = root.querySelector("[data-menu-sound]");
   const menuControlsButton = root.querySelector("[data-menu-controls]");
-  const menuControlsText = root.querySelector("[data-menu-controls-text]");
   const menuPickupsButton = root.querySelector("[data-menu-pickups]");
   const menuPickupsText = root.querySelector("[data-menu-pickups-text]");
   const easyToggle = root.querySelector("[data-easy-mode]");
@@ -111,7 +110,6 @@ function initializeSideScroller(root) {
   const phase3GateContent = root.querySelector("[data-gate-phase3-content]");
   const gateTable = root.querySelector("[data-gate-table]");
   const featureDrop = root.querySelector("[data-gate-feature-drop]");
-  const notebookOpenButton = root.querySelector("[data-notebook-open]");
   const notebookCloseButton = root.querySelector("[data-notebook-close]");
   const resumeCardTitle = root.querySelector("[data-resume-card-title]");
   const resumeCardLines = root.querySelector("[data-resume-card-lines]");
@@ -119,15 +117,15 @@ function initializeSideScroller(root) {
   const debug = new URLSearchParams(window.location.search).get("debug") === "1";
 
   if (!(canvas instanceof HTMLCanvasElement) || !context ||
-      !(titleScreen instanceof HTMLElement) || !(pauseScreen instanceof HTMLElement) ||
+      !(titleScreen instanceof HTMLElement) ||
       !(gateOverlay instanceof HTMLElement) || !(notebookOverlay instanceof HTMLElement) ||
+      !(controlsOverlay instanceof HTMLElement) || !(controlsClose instanceof HTMLButtonElement) ||
       !(plaquePanel instanceof HTMLElement) || !(plaqueTitle instanceof HTMLElement) ||
       !(plaqueText instanceof HTMLElement) || !(plaqueClose instanceof HTMLButtonElement) ||
       !(menuOverlay instanceof HTMLElement) ||
       !(resumeCardOverlay instanceof HTMLElement) ||
       !(newGameButton instanceof HTMLButtonElement) ||
       !(continueButton instanceof HTMLButtonElement) ||
-      !(resumeButton instanceof HTMLButtonElement) ||
       !(pauseButton instanceof HTMLButtonElement) ||
       !(menuButton instanceof HTMLButtonElement) ||
       !(gateMenuButton instanceof HTMLButtonElement) ||
@@ -137,7 +135,6 @@ function initializeSideScroller(root) {
       !(menuNotebookButton instanceof HTMLButtonElement) ||
       !(soundButton instanceof HTMLButtonElement) ||
       !(menuControlsButton instanceof HTMLButtonElement) ||
-      !(menuControlsText instanceof HTMLElement) ||
       !(menuPickupsButton instanceof HTMLButtonElement) ||
       !(menuPickupsText instanceof HTMLElement) ||
       !(easyToggle instanceof HTMLInputElement) ||
@@ -153,7 +150,6 @@ function initializeSideScroller(root) {
       !(phase3GateContent instanceof HTMLElement) ||
       !(gateTable instanceof HTMLTableElement) ||
       !(featureDrop instanceof HTMLElement) ||
-      !(notebookOpenButton instanceof HTMLButtonElement) ||
       !(notebookCloseButton instanceof HTMLButtonElement) ||
       !(resumeCardTitle instanceof HTMLElement) ||
       !(resumeCardLines instanceof HTMLElement) ||
@@ -176,9 +172,15 @@ function initializeSideScroller(root) {
   let gateSuccessTimer = null;
   let pendingGateSuccess = null;
   let menuOpen = false;
-  let menuPausedGame = false;
   let newGameConfirmation = false;
   let notebookOpener = null;
+  let controlsAutoOpen = false;
+  let controlsSeen = false;
+  try {
+    controlsSeen = window.localStorage.getItem("resume-game-controls-seen") === "1";
+  } catch (error) {
+    console.warn("Could not read the controls preference:", error);
+  }
   let plaqueOpen = false;
   let audioContext = null;
   const input = createInputController({
@@ -253,7 +255,6 @@ function initializeSideScroller(root) {
   function showInterface() {
     const paused = state.screen === "paused";
     titleScreen.hidden = state.screen !== "title";
-    pauseScreen.hidden = !paused || menuOpen;
     menuOverlay.hidden = !menuOpen;
     gateOverlay.hidden = !(state.screen === "interacting" &&
       state.interaction?.startsWith("gate-"));
@@ -333,11 +334,9 @@ function initializeSideScroller(root) {
     const feedback = root.querySelector("[data-gate-feedback]");
     if (feedback instanceof HTMLElement) feedback.dataset.message = "";
     menuOpen = false;
-    menuPausedGame = false;
     newGameConfirmation = false;
     menuNewGameButton.textContent = "New game";
-    menuControlsText.hidden = true;
-    menuControlsButton.setAttribute("aria-expanded", "false");
+    controlsOverlay.hidden = true;
     menuPickupsText.hidden = true;
     menuPickupsButton.setAttribute("aria-expanded", "false");
     notebookOverlay.hidden = true;
@@ -356,6 +355,17 @@ function initializeSideScroller(root) {
     showInterface();
     canvas.focus();
     announceSaveResult("Walk right. Explore.", saved && cleared);
+    if (!controlsSeen) {
+      controlsSeen = true;
+      try {
+        window.localStorage.setItem("resume-game-controls-seen", "1");
+      } catch (error) {
+        console.warn("Could not save the controls preference:", error);
+        announce("Controls preference could not be saved.");
+      }
+      openMenu();
+      openControls(true);
+    }
   }
 
   function continueSavedGame() {
@@ -384,7 +394,6 @@ function initializeSideScroller(root) {
     const saved = persistRun();
     showInterface();
     announceSaveResult("Paused.", saved);
-    resumeButton.focus();
   }
 
   function resumeGame() {
@@ -405,8 +414,7 @@ function initializeSideScroller(root) {
 
   function openMenu() {
     if (menuOpen || !["playing", "interacting", "paused"].includes(state.screen)) return;
-    menuPausedGame = state.screen !== "paused";
-    if (menuPausedGame) pauseGame();
+    if (state.screen !== "paused") pauseGame();
     menuOpen = true;
     resetMenuConfirmation();
     restartGateButton.hidden = !(state.resumeFrom === "interacting" &&
@@ -414,8 +422,6 @@ function initializeSideScroller(root) {
       !state.gates[state.interaction.slice("gate-".length)].opened);
     soundButton.textContent = `Sound: ${state.soundOn ? "on" : "off"}`;
     soundButton.setAttribute("aria-pressed", String(state.soundOn));
-    menuControlsText.hidden = true;
-    menuControlsButton.setAttribute("aria-expanded", "false");
     menuPickupsText.hidden = true;
     menuPickupsButton.setAttribute("aria-expanded", "false");
     showInterface();
@@ -427,12 +433,22 @@ function initializeSideScroller(root) {
     menuOpen = false;
     resetMenuConfirmation();
     input.clearHeld();
-    if (menuPausedGame) resumeGame();
-    else {
-      showInterface();
-      resumeButton.focus();
-    }
-    menuPausedGame = false;
+    resumeGame();
+  }
+
+  function openControls(automatic = false) {
+    controlsAutoOpen = automatic;
+    controlsOverlay.hidden = false;
+    input.clearHeld();
+    controlsClose.focus();
+  }
+
+  function closeControls() {
+    controlsOverlay.hidden = true;
+    input.clearHeld();
+    if (controlsAutoOpen) closeMenu();
+    else menuControlsButton.focus();
+    controlsAutoOpen = false;
   }
 
   function restartActiveGate() {
@@ -851,7 +867,8 @@ function initializeSideScroller(root) {
       return;
     }
     if (menuOpen) {
-      if (controls.menuPressed && notebookOverlay.hidden) closeMenu();
+      if ((controls.menuPressed || controls.pausePressed) &&
+          notebookOverlay.hidden && controlsOverlay.hidden) closeMenu();
       return;
     }
     if (controls.menuPressed) {
@@ -859,8 +876,8 @@ function initializeSideScroller(root) {
       return;
     }
     if (controls.pausePressed) {
-      if (state.screen === "paused") resumeGame();
-      else pauseGame();
+      if (menuOpen) closeMenu();
+      else openMenu();
       return;
     }
 
@@ -981,7 +998,7 @@ function initializeSideScroller(root) {
   function handleVisibilityChange() {
     if (document.visibilityState === "hidden" &&
         ["playing", "interacting"].includes(state.screen)) {
-      pauseGame();
+      openMenu();
     }
   }
 
@@ -1018,8 +1035,7 @@ function initializeSideScroller(root) {
   });
   menuControlsButton.addEventListener("click", () => {
     resetMenuConfirmation();
-    menuControlsText.hidden = !menuControlsText.hidden;
-    menuControlsButton.setAttribute("aria-expanded", String(!menuControlsText.hidden));
+    openControls();
   });
   menuPickupsButton.addEventListener("click", () => {
     resetMenuConfirmation();
@@ -1101,6 +1117,19 @@ function initializeSideScroller(root) {
     }
     trapDialogTab(event, menuOverlay);
   });
+  controlsOverlay.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeControls();
+      return;
+    }
+    trapDialogTab(event, controlsOverlay);
+  });
+  controlsOverlay.addEventListener("click", (event) => {
+    if (event.target === controlsOverlay) closeControls();
+  });
+  controlsClose.addEventListener("click", closeControls);
   notebookOverlay.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -1110,7 +1139,6 @@ function initializeSideScroller(root) {
     }
     trapDialogTab(event, notebookOverlay);
   });
-  notebookOpenButton.addEventListener("click", showNotebook);
   notebookCloseButton.addEventListener("click", closeNotebook);
   plaqueClose.addEventListener("click", () => closePlaque());
   window.addEventListener("keydown", (event) => {
@@ -1120,10 +1148,15 @@ function initializeSideScroller(root) {
     closePlaque();
   }, true);
   continueButton.addEventListener("click", continueSavedGame);
-  resumeButton.addEventListener("click", resumeGame);
   pauseButton.addEventListener("click", () => {
-    if (state.screen === "paused") resumeGame();
-    else pauseGame();
+    if (menuOpen) closeMenu();
+    else openMenu();
+  });
+  window.addEventListener("keydown", (event) => {
+    if (event.code !== "KeyM" || event.repeat || state.screen === "title" ||
+        (event.target instanceof HTMLElement &&
+         event.target.closest("input, textarea, select, [contenteditable='true']"))) return;
+    soundButton.click();
   });
   easyToggle.addEventListener("change", () => {
     if (state.screen !== "title") return;
