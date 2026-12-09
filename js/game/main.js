@@ -419,6 +419,11 @@ function initializeSideScroller(root) {
       item.append(term, document.createTextNode(` ${entry.lesson.replaceAll("\n", " ")}`));
       notebook.append(item);
     }
+    if (state.notebook.length === 0) {
+      const item = document.createElement("li");
+      item.textContent = "No lessons saved yet.";
+      notebook.append(item);
+    }
     const summary = summarizeRun(state);
     stats.replaceChildren();
     for (const [label, value] of [
