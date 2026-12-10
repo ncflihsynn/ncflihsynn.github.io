@@ -32,7 +32,7 @@ import {
   openFinalDoor,
   summarizeRun,
 } from "./ending.js";
-import { interactWithMoment } from "./moments.js";
+import { flipLogicSwitch, interactWithMoment, switchAt } from "./moments.js";
 import { stampCard, ZONE_HINTS, ZONE_TAGS, zoneCard } from "./card-content.js";
 import {
   clearInfoCards,
@@ -258,7 +258,13 @@ function initializeSideScroller(root) {
     canvas,
     touchDock,
     onGroundClick: (x, y) => {
-      if (state.screen !== "playing" || plaqueOpen || y < floorY - 64) return;
+      if (state.screen !== "playing" || plaqueOpen || ending) return;
+      const clicked = switchAt(roadLayout.moments, floorY, x + state.cameraX, y);
+      if (clicked >= 0) {
+        clickLogicSwitch(clicked);
+        return;
+      }
+      if (y < floorY - 64) return;
       const { worldWidth } = getWorldLayout(viewport.width);
       state.player.targetX = Math.max(
         0,
@@ -267,6 +273,15 @@ function initializeSideScroller(root) {
       state.moves += 1;
     },
   });
+
+  // Clicking the drawn switch flips it, the same as pressing E beside it.
+  function clickLogicSwitch(index) {
+    const result = flipLogicSwitch(state, index);
+    announce(result.message);
+    play(result.sound);
+    persistRun();
+    if (result.card) celebrateStamp(result.card);
+  }
 
   function announce(message) {
     announcer.textContent = "";

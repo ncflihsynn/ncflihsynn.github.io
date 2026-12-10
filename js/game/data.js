@@ -54,7 +54,7 @@ export const RESUME_DATA = {
   github: "https://github.com/ncflihsynn",
 };
 
-// Skills zone tokens: the first list matches the skills above; the second are languages I do not use.
+// Skills zone tokens: the first list matches the skills above; the second are made-up joke languages.
 export const KNOWN_LANGUAGES = [
   { label: "C++", level: "advanced" },
   { label: "Python", level: "advanced" },
@@ -66,12 +66,12 @@ export const KNOWN_LANGUAGES = [
 ];
 
 export const DECOY_LANGUAGES = [
-  { label: "Assembly", fact: "Assembly talks very close to the processor." },
-  { label: "COBOL", fact: "COBOL dates from 1959." },
-  { label: "Fortran", fact: "Fortran dates from 1957." },
-  { label: "Pascal", fact: "Pascal dates from 1970." },
-  { label: "Lisp", fact: "Lisp dates from 1958." },
-  { label: "BASIC", fact: "BASIC dates from 1964." },
+  { label: "Alien Dialect", fact: "Alien Dialect: every program ends with a beep. Joke, not a real language." },
+  { label: "Ancient Scroll Script", fact: "Ancient Scroll Script: comments are carved in stone. Joke, not real." },
+  { label: "Pirate++", fact: "Pirate++: compiles only on Fridays. Joke, not a real language." },
+  { label: "Wizardish", fact: "Wizardish: bugs are called curses. Joke, not a real language." },
+  { label: "Cave Code", fact: "Cave Code: one loop, drawn on a wall. Joke, not a real language." },
+  { label: "Robot Murmur", fact: "Robot Murmur: only whispers in binary. Joke, not a real language." },
 ];
 
 // Two true lines come from the activities list above; the Moon line is a harmless joke.

@@ -53,7 +53,7 @@ function createZoneState() {
       solved: false,
     },
     projects: {
-      logic: { switches: [false, false], notSolved: false, solved: false },
+      logic: { switches: [false, false], rows: [false, false, false, false], notSolved: false, solved: false },
       hourOfCode: { fixed: false, solved: false },
       ev3: { progressMs: 0, steering: 0, solved: false },
       solved: false,
@@ -263,6 +263,7 @@ export function isValidRun(run) {
   if (!isRecord(projects) || !isRecord(projects.logic) || !isRecord(projects.hourOfCode) ||
       !isRecord(projects.ev3) || !hasBooleans(projects.logic.switches) ||
       projects.logic.switches.length !== 2 ||
+      (projects.logic.rows !== undefined && !hasBooleans(projects.logic.rows)) ||
       typeof projects.logic.notSolved !== "boolean" ||
       typeof projects.logic.solved !== "boolean" ||
       typeof projects.hourOfCode.fixed !== "boolean" ||
@@ -417,6 +418,8 @@ export function upgradeRun(run) {
   upgraded.zones.skills.groundX ??= null;
   upgraded.zones.skills.hopMs ??= 0;
   upgraded.gates.a.notUsed ??= [];
+  const logic = upgraded.zones.projects.logic;
+  logic.rows ??= logic.solved || upgraded.zones.projects.solved ? [true, true, true, true] : [false, false, false, false];
   upgraded.gates.b.hintCard ??= null;
   const bridge = upgraded.roadGames.timedBridge;
   if (bridge.segments === undefined) {

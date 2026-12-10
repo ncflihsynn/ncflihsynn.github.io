@@ -27,7 +27,7 @@ export function skillTokenWidth(token) {
   return Math.max(70, token.label.length * 6 + 18);
 }
 
-export function drawSkillsZone(context, state, stations, floorY, palette, nearbyItem) {
+export function drawSkillsZone(context, state, stations, floorY, palette, nearbyItem, viewportWidth = 360) {
   const zone = state.zones.skills;
   const token = SKILL_TOKENS[zone.tokenIndex];
   const { deskX } = stations.skills;
@@ -89,16 +89,29 @@ export function drawSkillsZone(context, state, stations, floorY, palette, nearby
 
   if (zone.fact) {
     context.font = `700 10px ${palette.mono}`;
-    const width = context.measureText(zone.fact).width + 14;
-    const factX = Math.max(state.cameraX + 6, deskX - width / 2);
+    const maxWidth = Math.min(300, viewportWidth - 28);
+    const lines = [];
+    let line = "";
+    for (const word of zone.fact.split(" ")) {
+      const test = line ? `${line} ${word}` : word;
+      if (line && context.measureText(test).width > maxWidth) {
+        lines.push(line);
+        line = word;
+      } else line = test;
+    }
+    lines.push(line);
+    const width = Math.max(...lines.map((text) => context.measureText(text).width)) + 14;
+    const height = lines.length * 13 + 9;
+    const factX = Math.max(state.cameraX + 6, Math.min(state.cameraX + viewportWidth - width - 6, deskX - width / 2));
+    const factY = Math.max(2, wallTop - 8 - height);
     context.fillStyle = palette.accent;
     context.strokeStyle = palette.ink;
     context.lineWidth = 2;
-    context.fillRect(factX, Math.max(2, wallTop - 30), width, 22);
-    context.strokeRect(factX, Math.max(2, wallTop - 30), width, 22);
+    context.fillRect(factX, factY, width, height);
+    context.strokeRect(factX, factY, width, height);
     context.fillStyle = palette.ink;
     context.textBaseline = "middle";
-    context.fillText(zone.fact, factX + 7, Math.max(2, wallTop - 30) + 11);
+    lines.forEach((text, index) => context.fillText(text, factX + 7, factY + 11 + index * 13));
     context.textBaseline = "alphabetic";
   }
 

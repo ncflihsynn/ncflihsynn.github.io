@@ -43,6 +43,7 @@ const RECIPES = {
   menuOpen: () => [tone("triangle", 330, 495, 0.09, 0.2)],
   controlsOpen: () => [note("triangle", 495, 0.05, 0.2), note("triangle", 660, 0.07, 0.2, 0.06)],
   notebook: () => [noise(0.1, 0.12, 3200), note("triangle", 600, 0.04, 0.12, 0.05)],
+  switchFlip: () => [noise(0.015, 0.14, 3200), note("square", 1400, 0.02, 0.1, 0.01), tone("sine", 150, 90, 0.06, 0.22, 0.03)],
   infoCard: () => [note("triangle", 740, 0.04, 0.12), note("triangle", 988, 0.05, 0.12, 0.05)],
   hint: () => [note("triangle", 988, 0.06, 0.2), note("triangle", 1318, 0.09, 0.2, 0.07)],
   swipe: () => [noise(0.1, 0.14, 1800)],

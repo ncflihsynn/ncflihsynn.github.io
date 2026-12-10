@@ -6,7 +6,7 @@ import { getNearbyZoneItem, SKILL_TOKENS } from "./zones.js";
 import { getActiveSaws, getBridgeSegments, sawPosition } from "./road-games.js";
 import { GATE_LESSONS, getPlaqueX, nearbyPlaque } from "./lessons.js";
 import { drawFinalDoor, drawSignposts } from "./props.js";
-import { drawMoments } from "./moments.js";
+import { drawMoments } from "./moments-draw.js";
 import { drawSkillsZone } from "./skills-draw.js";
 import { fx, trophyFrames } from "./fx.js";
 import { drawKeyPrompt, drawTargetOutline, playerHeadRect } from "./prompt.js";
@@ -539,7 +539,7 @@ function drawRoadObjects(
   });
 
   const skillProgress = state.zones.skills;
-  drawSkillsZone(context, state, stations, floorY, palette, nearbyItem);
+  drawSkillsZone(context, state, stations, floorY, palette, nearbyItem, viewport.width);
   const nextSkill = SKILL_TOKENS[skillProgress.tokenIndex];
   context.textAlign = "start";
   context.textBaseline = "alphabetic";
@@ -618,7 +618,7 @@ function drawRoadObjects(
     context.fillRect(road.crateShutter - 5, floorY - 68, 10, 68);
   }
 
-  drawMoments(context, state, road, floorY, cameraX, viewport.width, palette);
+  drawMoments(context, state, road, floorY, cameraX, viewport.width, palette, elapsedMs, reducedMotion);
   drawSignposts(context, road, floorY, cameraX, viewport.width, palette);
   drawFinalDoor(context, state, road, floorY, palette);
 
