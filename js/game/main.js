@@ -18,9 +18,10 @@ import {
   renderPhase3Gate,
   requestPhase3Hint,
   revealPhase3Gate,
-  sortGateBEmail,
+  answerGateBEmail,
+  selectGateBEmail,
+  stepGateBEmail,
   submitPhase3Gate,
-  undoGateBEmail,
   updateNeuronDisplay,
 } from "./phase3-gates.js";
 import { RESUME_DATA } from "./data.js";
@@ -843,35 +844,50 @@ function initializeSideScroller(root) {
     persistRun();
   }
 
+  function slideCardAway(card, isSpam) {
+    if (!(card instanceof HTMLElement) || reducedMotion.matches) return;
+    const bounds = card.getBoundingClientRect();
+    const outgoing = card.cloneNode(true);
+    outgoing.removeAttribute("id");
+    outgoing.removeAttribute("tabindex");
+    outgoing.removeAttribute("data-email-index");
+    outgoing.removeAttribute("data-drag-item");
+    outgoing.setAttribute("aria-hidden", "true");
+    outgoing.classList.add(isSpam ? "swipe-right" : "swipe-left");
+    Object.assign(outgoing.style, {
+      position: "fixed", left: `${bounds.left}px`, top: `${bounds.top}px`,
+      width: `${bounds.width}px`, height: `${bounds.height}px`, zIndex: "70",
+      pointerEvents: "none",
+    });
+    document.body.append(outgoing);
+    window.setTimeout(() => outgoing.remove(), 220);
+  }
+
   function sortEmail(isSpam) {
-    const card = phase3GateContent.querySelector("[data-email-index]");
-    const result = sortGateBEmail(state, isSpam);
+    if (state.interaction !== "gate-b" || state.gates.b.opened || pendingGateSuccess) return false;
+    slideCardAway(phase3GateContent.querySelector("[data-email-index]"), isSpam);
+    const result = answerGateBEmail(state, isSpam);
     if (result === null) return false;
-    play(result ? "swipe" : "wrong");
-    if (result && card instanceof HTMLElement) {
-      const bounds = card.getBoundingClientRect();
-      const outgoing = card.cloneNode(true);
-      outgoing.removeAttribute("id");
-      outgoing.removeAttribute("tabindex");
-      outgoing.removeAttribute("data-email-index");
-      outgoing.removeAttribute("data-drag-item");
-      outgoing.setAttribute("aria-hidden", "true");
-      outgoing.classList.add(isSpam ? "swipe-right" : "swipe-left");
-      Object.assign(outgoing.style, {
-        position: "fixed", left: `${bounds.left}px`, top: `${bounds.top}px`,
-        width: `${bounds.width}px`, height: `${bounds.height}px`, zIndex: "70",
-        pointerEvents: "none",
-      });
-      document.body.append(outgoing);
-      window.setTimeout(() => outgoing.remove(), 220);
-    }
+    play("swipe");
     renderAfterPhase3Action();
-    const next = phase3GateContent.querySelector("[data-email-index]");
-    if (next instanceof HTMLElement) {
-      if (!result) next.classList.add("email-wrong");
-      next.focus();
-    } else gateSubmitButton.focus();
-    return result;
+    if (result.passed) {
+      showGateSuccess("b");
+      updateStampTray(root, state);
+      return true;
+    }
+    if (result.failed) {
+      play("wrong");
+      announce(`${result.wrong.length} wrong. Click a square to change it.`);
+    }
+    phase3GateContent.querySelector("[data-email-index]")?.focus();
+    return true;
+  }
+
+  function goToEmail(change) {
+    if (!change) return;
+    play("button");
+    renderAfterPhase3Action();
+    phase3GateContent.querySelector("[data-email-index]")?.focus();
   }
 
   function handlePhase3Click(event) {
@@ -884,11 +900,13 @@ function initializeSideScroller(root) {
         sortEmail(bucket.dataset.emailBucket === "true");
         return;
       }
-      if (target.closest("[data-email-undo]") && undoGateBEmail(state)) {
-        renderAfterPhase3Action();
-        phase3GateContent.querySelector("[data-email-index]")?.focus();
+      const step = target.closest("[data-email-step]");
+      if (step instanceof HTMLElement) {
+        goToEmail(selectGateBEmail(state, Number(step.dataset.emailStep)));
         return;
       }
+      if (target.closest("[data-email-prev]")) goToEmail(stepGateBEmail(state, -1));
+      else if (target.closest("[data-email-next]")) goToEmail(stepGateBEmail(state, 1));
     }
     if (gateId === "c") {
       const toggle = target.closest("[data-neuron-input]");
@@ -915,10 +933,20 @@ function initializeSideScroller(root) {
       return;
     }
     if (gateId === "b") {
-      if (["ArrowLeft", "ArrowRight", "n", "N", "s", "S"].includes(event.key) && !event.repeat) {
+      if (event.repeat) return;
+      const onButton = target.closest("button");
+      if (["ArrowLeft", "ArrowRight", "n", "N", "s", "S"].includes(event.key)) {
         event.preventDefault();
         event.stopPropagation();
         sortEmail(["ArrowRight", "s", "S"].includes(event.key));
+      } else if (["]", "PageDown"].includes(event.key) || (event.key === "Enter" && !onButton)) {
+        event.preventDefault();
+        event.stopPropagation();
+        goToEmail(stepGateBEmail(state, 1));
+      } else if (["[", "Backspace", "PageUp"].includes(event.key)) {
+        event.preventDefault();
+        event.stopPropagation();
+        goToEmail(stepGateBEmail(state, -1));
       }
       return;
     }

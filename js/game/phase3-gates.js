@@ -1,11 +1,13 @@
 // Render and operate the Phase 3 gates while keeping their checks in puzzle modules.
 
-import { advanceGateHint, completeGate, recordGateFailure } from "./state.js";
+import { completeGate, recordGateFailure, revealThreshold, spendHint } from "./state.js";
 import {
   GATE_B_EMAILS,
   GATE_B_LESSON,
   checkGateB,
   getSpamWordList,
+  isAnswered,
+  wrongEmails,
 } from "./puzzles/gate-b.js";
 import {
   GATE_C_CASES,
@@ -31,7 +33,7 @@ const GATE_COPY = {
       "Compare each label with the six fixed examples.",
       "Spam: 1, 3, 5. Not spam: 2, 4, 6.",
     ],
-    failed: ["Check the subject words.", "Two labels need another look.", "Check the examples that landed in the wrong pile."],
+    failed: ["Some answers are wrong. Click a square.", "Some answers are wrong. Click a square.", "Some answers are wrong. Click a square."],
   },
   c: {
     title: "Neuron",
@@ -62,35 +64,76 @@ function makeElement(tag, className, text) {
   return element;
 }
 
+function stepLabel(gate, index) {
+  const answer = gate.labels[index];
+  const wrong = isAnswered(gate.labels) && wrongEmails(gate.labels).includes(index);
+  return { answer, wrong };
+}
+
 function renderEmailPuzzle(root, gate) {
-  const index = nextGateBEmail(gate.labels);
-  const summary = makeElement("p", "gate-data-summary", index < 6 ? `${index + 1} of 6` : "6 of 6");
+  const current = gate.selectedEmail;
+  const answered = isAnswered(gate.labels);
+  const wrong = answered ? wrongEmails(gate.labels) : [];
+  const steps = makeElement("div", "email-steps");
+  steps.setAttribute("role", "group");
+  steps.setAttribute("aria-label", "Email cards. Click a square to go to that card.");
+  for (let index = 0; index < GATE_B_EMAILS.length; index += 1) {
+    const { answer, wrong: isWrong } = stepLabel(gate, index);
+    const square = makeElement("button", "email-step");
+    square.type = "button";
+    square.dataset.emailStep = String(index);
+    square.classList.toggle("is-answered", typeof answer === "boolean");
+    square.classList.toggle("is-current", index === current);
+    square.classList.toggle("is-wrong", isWrong);
+    square.classList.toggle("is-hinted", gate.hintCard === index && !gate.opened);
+    if (index === current) square.setAttribute("aria-current", "step");
+    square.append(
+      makeElement("span", "email-step-letter", typeof answer === "boolean" ? (answer ? "S" : "N") : ""),
+      makeElement("span", "email-step-mark", isWrong ? "x" : ""),
+    );
+    square.setAttribute("aria-label",
+      `Card ${index + 1}, ${typeof answer === "boolean" ? `answered ${answer ? "spam" : "not spam"}` : "not answered"}${isWrong ? ", wrong" : ""}`);
+    steps.append(square);
+  }
+  root.append(steps);
+  const summary = makeElement("p", "gate-data-summary", `${current + 1} of 6`);
   summary.setAttribute("aria-live", "polite");
   root.append(summary);
-  if (index < 6) {
-    const card = makeElement("div", "email-card", GATE_B_EMAILS[index].subject);
-    card.tabIndex = 0;
-    card.dataset.emailIndex = String(index);
-    card.dataset.dragItem = String(index);
-    card.setAttribute("aria-label", `Email ${index + 1}: ${GATE_B_EMAILS[index].subject}. Swipe left or right.`);
-    root.append(card);
-  }
+  const card = makeElement("div", "email-card", GATE_B_EMAILS[current].subject);
+  card.tabIndex = 0;
+  card.dataset.emailIndex = String(current);
+  card.dataset.dragItem = String(current);
+  card.setAttribute("aria-label", `Email ${current + 1}: ${GATE_B_EMAILS[current].subject}. Swipe left or right.`);
+  root.append(card);
   const bins = makeElement("div", "email-bins");
   for (const [label, value] of [["NOT SPAM", false], ["SPAM", true]]) {
     const bin = makeElement("button", "email-bin", label);
     bin.type = "button";
     bin.dataset.emailBucket = String(value);
     bin.dataset.dragTarget = String(value);
-    bin.disabled = index === 6;
+    bin.setAttribute("aria-pressed", String(gate.labels[current] === value));
+    bin.disabled = gate.opened;
     bins.append(bin);
   }
   root.append(bins);
-  const undo = makeElement("button", "email-undo", "Undo");
-  undo.type = "button";
-  undo.dataset.emailUndo = "";
-  undo.disabled = index === 0;
-  root.append(undo);
-  if (index < 6) return;
+  const nav = makeElement("div", "email-nav");
+  for (const [name, text, disabled] of [
+    ["prev", "Previous", current === 0],
+    ["next", "Next", current === GATE_B_EMAILS.length - 1],
+  ]) {
+    const button = makeElement("button", "email-nav-button", text);
+    button.type = "button";
+    button.dataset[name === "prev" ? "emailPrev" : "emailNext"] = "";
+    button.disabled = disabled;
+    nav.append(button);
+  }
+  root.append(nav);
+  const message = makeElement("p", "email-message",
+    wrong.length ? `${wrong.length} wrong. Click a square to change it.` : "");
+  message.dataset.emailMessage = "";
+  message.setAttribute("aria-live", "polite");
+  root.append(message);
+  if (!answered) return;
   const training = makeElement("section", "training-set");
   training.append(
     makeElement("h3", "", "Training set"),
@@ -332,9 +375,13 @@ export function renderPhase3Gate(root, run, gateId) {
   title.textContent = config.title;
   instructions.textContent = config.instruction;
   attempts.textContent = String(gate.attempts);
-  answerButton.hidden = gate.attempts < 5 || gate.opened;
+  answerButton.hidden = gate.attempts < revealThreshold(run) || gate.opened;
+  const submit = root.querySelector("[data-gate-submit]");
+  if (submit instanceof HTMLElement) submit.hidden = gateId === "b";
   hint.textContent = gate.hintLevel
-    ? `Hint ${gate.hintLevel} of 3: ${config.hints[gate.hintLevel - 1]}`
+    ? gateId === "b" && Number.isInteger(gate.hintCard)
+      ? `Hint ${gate.hintLevel} of 3: Reconsider card ${gate.hintCard + 1}: "${GATE_B_EMAILS[gate.hintCard].subject}"`
+      : `Hint ${gate.hintLevel} of 3: ${config.hints[gate.hintLevel - 1]}`
     : "";
   feedback.textContent = gate.opened
     ? gate.answerShown ? "Answer shown. Gate open." : "Correct. Gate open."
@@ -357,6 +404,10 @@ export function selectGateBEmail(run, index) {
   return true;
 }
 
+export function stepGateBEmail(run, delta) {
+  return selectGateBEmail(run, run.gates.b.selectedEmail + delta);
+}
+
 export function labelGateBEmail(run, index, isSpam) {
   const gate = run.gates.b;
   if (gate.opened || !Number.isInteger(index) || index < 0 ||
@@ -366,31 +417,40 @@ export function labelGateBEmail(run, index, isSpam) {
   return true;
 }
 
-export function nextGateBEmail(labels) {
-  const index = GATE_B_EMAILS.findIndex((email, position) => labels[position] !== email.spam);
-  return index < 0 ? GATE_B_EMAILS.length : index;
-}
-
-export function sortGateBEmail(run, isSpam) {
-  const index = nextGateBEmail(run.gates.b.labels);
-  if (run.gates.b.opened || index >= GATE_B_EMAILS.length) return null;
-  if (GATE_B_EMAILS[index].spam !== isSpam) {
-    recordGateFailure(run.gates.b);
-    return false;
+// Answers the card on screen, right or wrong, then moves on. Nobody gets stuck on a card.
+// When all six are answered the gate checks itself: it opens, or one failed attempt is counted.
+export function answerGateBEmail(run, isSpam) {
+  const gate = run.gates.b;
+  if (gate.opened || typeof isSpam !== "boolean") return null;
+  const index = gate.selectedEmail;
+  gate.labels[index] = isSpam;
+  gate.hintCard = null;
+  const answered = isAnswered(gate.labels);
+  const wrong = answered ? wrongEmails(gate.labels) : [];
+  if (answered && wrong.length === 0) {
+    completeGate(run, "b", GATE_B_LESSON);
+    return { index, answered, wrong, passed: true, failed: false };
   }
-  labelGateBEmail(run, index, isSpam);
-  return true;
+  if (answered) {
+    recordGateFailure(gate, run);
+    gate.selectedEmail = wrong.find((item) => item > index) ?? wrong[0];
+  } else {
+    const after = GATE_B_EMAILS.map((_, step) => (index + 1 + step) % GATE_B_EMAILS.length);
+    gate.selectedEmail = after.find((item) => gate.labels[item] === null) ?? index;
+  }
+  return { index, answered, wrong, passed: false, failed: answered };
 }
 
-export function undoGateBEmail(run) {
-  const index = nextGateBEmail(run.gates.b.labels) - 1;
-  if (run.gates.b.opened || index < 0) return false;
-  run.gates.b.labels[index] = null;
-  return true;
+// The hint names one card to reconsider: the first wrong answer, otherwise the first unanswered card.
+export function gateBHintCard(gate) {
+  const wrong = wrongEmails(gate.labels);
+  if (wrong.length) return wrong[0];
+  const open = gate.labels.indexOf(null);
+  return open >= 0 ? open : 0;
 }
 
 function failedSubmission(run, gateId, feedback) {
-  const result = recordGateFailure(run.gates[gateId]);
+  const result = recordGateFailure(run.gates[gateId], run);
   return { passed: false, canReveal: result.canReveal, feedback };
 }
 
@@ -436,14 +496,15 @@ export function submitPhase3Gate(run, gateId) {
 export function requestPhase3Hint(run, gateId) {
   const config = GATE_COPY[gateId];
   if (!config) throw new RangeError(`Unknown Phase 3 gate: ${gateId}`);
-  run.hintsUsed += 1;
-  const level = advanceGateHint(run.gates[gateId]);
+  const gate = run.gates[gateId];
+  if (gateId === "b") gate.hintCard = gateBHintCard(gate);
+  const { level } = spendHint(run, gate);
   return { level, text: config.hints[level - 1] };
 }
 
 export function revealPhase3Gate(run, gateId) {
   const gate = run.gates[gateId];
-  if (gate.attempts < 5) return false;
+  if (gate.attempts < revealThreshold(run)) return false;
   if (gateId === "b") {
     gate.labels = GATE_B_EMAILS.map(({ spam }) => spam);
     completeGate(run, gateId, { ...GATE_B_LESSON, answerShown: true });

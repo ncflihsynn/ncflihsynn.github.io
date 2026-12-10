@@ -14,6 +14,17 @@ export const GATE_B_LESSON = Object.freeze({
   lesson: "Models learn from\nlabeled examples.\nWrong labels mislead.",
 });
 
+export function isAnswered(labels) {
+  return Array.isArray(labels) && labels.length === GATE_B_EMAILS.length &&
+    labels.every((label) => typeof label === "boolean");
+}
+
+// Positions of answers that do not match the fixed examples.
+export function wrongEmails(labels) {
+  return GATE_B_EMAILS.flatMap((email, index) =>
+    typeof labels[index] === "boolean" && labels[index] !== email.spam ? [index] : []);
+}
+
 export function checkGateB(labels) {
   return Array.isArray(labels) &&
     labels.length === GATE_B_EMAILS.length &&

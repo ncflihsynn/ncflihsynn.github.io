@@ -93,6 +93,8 @@ export function renderGateA(root, run) {
 
   gateAContent.hidden = false;
   phase3Content.hidden = true;
+  const submit = root.querySelector("[data-gate-submit]");
+  if (submit instanceof HTMLElement) submit.hidden = false;
   title.textContent = "Features and label";
   instructions.textContent = "Drag each column into a box. Then Check.";
   const gate = run.gates.a;
