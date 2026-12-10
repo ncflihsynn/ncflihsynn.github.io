@@ -59,6 +59,7 @@ import {
   unlock,
 } from "./audio.js";
 import { attachDrag } from "./drag.js";
+import { addFloater, addPuff, addSplash, resetFx, updateFx, updateTrophies } from "./fx.js";
 import { createInputController } from "./input.js";
 import { GATE_LESSONS, nearbyPlaque } from "./lessons.js";
 import { startFixedLoop } from "./loop.js";
@@ -503,6 +504,7 @@ function initializeSideScroller(root) {
     ending = null;
     clearInfoCards(infoCards);
     infoCardView.clear();
+    resetFx();
     setPaused(false);
     unlock();
     finalFade.hidden = true;
@@ -1105,6 +1107,7 @@ function initializeSideScroller(root) {
     if (collideWithSaw(state, roadLayout, floorY, state.elapsedMs, state.hazardCooldownMs)) {
       state.hazardCooldownMs = 550;
       play(state.shields < shieldsBefore ? "shield" : "hurt");
+      updateStampTray(root, state);
       announce(state.shields < shieldsBefore ? "Shield absorbed a saw hit." : "Saw contact. Pushed back.");
     }
   }
@@ -1150,6 +1153,7 @@ function initializeSideScroller(root) {
   function update(deltaSeconds) {
     currentTimeMs += deltaSeconds * 1000;
     advanceGateEffects(deltaSeconds * 1000);
+    updateFx(deltaSeconds * 1000);
     const controls = input.consume();
     if (state.screen === "playing" && !menuOpen) {
       updateInfoCards(infoCards, deltaSeconds * 1000, state.player.x + PLAYER_WIDTH / 2);
@@ -1244,9 +1248,17 @@ function initializeSideScroller(root) {
     state.elapsedMs += deltaSeconds * 1000;
     updateRoad(deltaSeconds * 1000);
     playMovementSounds(before, deltaSeconds * 1000);
+    updateTrophies(roadLayout.zoneStations.education.trophies, state.player.x + PLAYER_WIDTH / 2,
+      deltaSeconds * 1000, reducedMotion.matches);
     if (updateZoneProgress(state, roadLayout.zoneStations, deltaSeconds * 1000)) {
-      const achievement = RESUME_DATA.achievements[state.zones.education.trophyIndex - 1];
-      if (achievement) announce(`${achievement.name} ${achievement.result}`);
+      const trophyIndex = state.zones.education.trophyIndex - 1;
+      const achievement = RESUME_DATA.achievements[trophyIndex];
+      const trophy = roadLayout.zoneStations.education.trophies[trophyIndex];
+      if (achievement) announce(`${achievement.name} ${achievement.result}. Shield earned.`);
+      if (trophy) addFloater("+1 shield", trophy.x, floorY - 86);
+      play("shieldEarned");
+      updateStampTray(root, state);
+      persistRun();
     }
     updateCamera(state, viewport.width, reducedMotion.matches);
     noteVisibleGates();

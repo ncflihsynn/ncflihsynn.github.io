@@ -3,6 +3,7 @@
 import { DECOY_LANGUAGES, KNOWN_LANGUAGES } from "./data.js";
 
 const SKILL_SEED = 1101;
+const MAX_SHIELDS = 3;
 
 const SKILL_ITEMS = [
   ...KNOWN_LANGUAGES.map(({ label, level }) => ({ label, known: true, level, fact: `${label}: ${level}` })),
@@ -28,7 +29,7 @@ export function getZoneStations(viewportWidth, zones) {
   const skills = zones.find(({ id }) => id === "skills");
   if (!education || !skills) throw new Error("Resume zone layout is incomplete.");
   const padGap = Math.max(width * 0.22, 80);
-  const trophyGap = Math.max(width * 0.13, 52);
+  const trophyGap = Math.max(width * 0.19, 90);
 
   return {
     education: {
@@ -209,6 +210,8 @@ export function updateZoneProgress(run, stations, deltaMs) {
   const trophy = stations.education.trophies.findIndex(({ x }) => isNear(run.player, x, 44));
   if (trophy >= 0) {
     run.zones.education.trophyIndex = Math.max(previousTrophy, trophy + 1);
+    // Each trophy touched for the first time gives one shield, up to three.
+    run.shields = Math.min(MAX_SHIELDS, (run.shields ?? 0) + (run.zones.education.trophyIndex - previousTrophy));
   }
   run.zones.skills.wrongBlinkMs = Math.max(0, run.zones.skills.wrongBlinkMs - deltaMs);
   run.zones.skills.factMs = Math.max(0, (run.zones.skills.factMs ?? 0) - deltaMs);

@@ -8,6 +8,7 @@ import { GATE_LESSONS, getPlaqueX, nearbyPlaque } from "./lessons.js";
 import { drawFinalDoor, drawSignposts } from "./props.js";
 import { drawMoments } from "./moments.js";
 import { drawSkillsZone } from "./skills-draw.js";
+import { fx, trophyFrames } from "./fx.js";
 import { drawKeyPrompt, drawTargetOutline, playerHeadRect } from "./prompt.js";
 
 export const TILE_SIZE = 48;
@@ -483,18 +484,58 @@ function drawRoadObjects(
     const trophy = education.trophies[index];
     if (!trophy) return;
     const lit = state.zones.education.trophyIndex > index;
-    const centerY = Math.max(16, floorY - 48);
+    const frames = trophyFrames(fx.trophies[trophy.id]?.open ?? 0);
+    const bodyTop = floorY - 46;
+    context.lineWidth = 3;
+    context.strokeStyle = palette.ink;
+    context.fillStyle = lit ? palette.accent : palette.paperDark;
+    context.fillRect(trophy.x - 17, bodyTop, 34, 18);
+    context.strokeRect(trophy.x - 17, bodyTop, 34, 18);
+    // The label card slides up out of the box, clipped to the area above it.
+    if (frames.label > 0) {
+      const text = `${achievement.name} ${achievement.result}`;
+      context.font = `700 11px ${palette.mono}`;
+      const labelWidth = context.measureText(text).width + 16;
+      const labelHeight = 22;
+      const rise = (frames.label / 3) * (labelHeight + 14);
+      const labelX = Math.max(cameraX + 4, Math.min(cameraX + viewport.width - labelWidth - 4, trophy.x - labelWidth / 2));
+      context.save();
+      context.beginPath();
+      context.rect(cameraX, 0, viewport.width, bodyTop);
+      context.clip();
+      const labelY = bodyTop - rise;
+      context.fillStyle = palette.accent;
+      context.fillRect(labelX - 3, labelY - 3, labelWidth + 6, labelHeight + 6);
+      context.fillStyle = palette.paper;
+      context.fillRect(labelX, labelY, labelWidth, labelHeight);
+      context.strokeStyle = palette.ink;
+      context.lineWidth = 2;
+      context.strokeRect(labelX, labelY, labelWidth, labelHeight);
+      context.fillStyle = palette.ink;
+      context.textAlign = "left";
+      context.textBaseline = "middle";
+      context.fillText(text, labelX + 8, labelY + labelHeight / 2 + 1);
+      context.restore();
+    }
+    // Lid: closed, raised a little, raised and tilted open.
+    const lift = [0, 4, 9][frames.lid];
     context.fillStyle = lit ? palette.accent : palette.paper;
     context.strokeStyle = palette.ink;
-    context.lineWidth = 2;
-    context.fillRect(trophy.x - 9, centerY - 10, 18, 18);
-    context.strokeRect(trophy.x - 9, centerY - 10, 18, 18);
-    context.strokeRect(trophy.x - 15, centerY - 8, 6, 9);
-    context.strokeRect(trophy.x + 9, centerY - 8, 6, 9);
-    context.fillRect(trophy.x - 8, centerY + 9, 16, 3);
-    if (Math.abs(state.player.x + 16 - trophy.x) <= 58) {
-      drawWorldTag(`${achievement.name} ${achievement.result}`, trophy.x - 44, Math.max(3, centerY - 24));
+    context.lineWidth = 3;
+    context.beginPath();
+    if (frames.lid === 2) {
+      context.moveTo(trophy.x - 17, bodyTop - lift + 6);
+      context.lineTo(trophy.x - 11, bodyTop - lift - 2);
+      context.lineTo(trophy.x + 23, bodyTop - lift - 2);
+      context.lineTo(trophy.x + 17, bodyTop - lift + 6);
+    } else {
+      context.rect(trophy.x - 17, bodyTop - 6 - lift, 34, 6);
     }
+    context.closePath();
+    context.fill();
+    context.stroke();
+    context.textAlign = "start";
+    context.textBaseline = "alphabetic";
   });
 
   const skillProgress = state.zones.skills;
@@ -609,7 +650,52 @@ function drawRoadObjects(
     context.fillStyle = palette.accent;
     context.fillRect(segment.x + 1, segment.y + 1, segment.width - 2, segment.height - 2);
   }
+  drawEffects(context, floorY, palette, reducedMotion);
   context.restore();
+}
+
+// Floating text, the double-jump puff, and the water splash. All move in steps.
+function drawEffects(context, floorY, palette, reducedMotion) {
+  for (const floater of fx.floaters) {
+    const rise = reducedMotion ? 0 : Math.floor(floater.ms / 220) * 6;
+    context.font = `700 11px ${palette.mono}`;
+    const width = context.measureText(floater.text).width + 10;
+    const x = floater.x - width / 2;
+    const y = floater.y - rise;
+    context.fillStyle = palette.accent;
+    context.fillRect(x, y, width, 16);
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 2;
+    context.strokeRect(x, y, width, 16);
+    context.fillStyle = palette.ink;
+    context.textAlign = "left";
+    context.textBaseline = "middle";
+    context.fillText(floater.text, x + 5, y + 9);
+  }
+  if (!reducedMotion) {
+    for (const puff of fx.puffs) {
+      const step = Math.floor(puff.ms / 100);
+      context.fillStyle = palette.paper;
+      context.strokeStyle = palette.ink;
+      context.lineWidth = 2;
+      for (const side of [-1, 1]) {
+        const size = 6 - step * 1.5;
+        context.fillRect(puff.x + side * (6 + step * 6) - size / 2, puff.y - size / 2, size, size);
+        context.strokeRect(puff.x + side * (6 + step * 6) - size / 2, puff.y - size / 2, size, size);
+      }
+    }
+    for (const splash of fx.splashes) {
+      const step = Math.floor(splash.ms / 125);
+      context.fillStyle = palette.ink;
+      [[-14, 16], [-6, 26], [6, 26], [14, 16]].forEach(([dx, height], index) => {
+        const rise = Math.sin(((step + 1) / 4) * Math.PI) * height;
+        const size = index % 2 === 0 ? 4 : 3;
+        context.fillRect(splash.x + dx * (1 + step * 0.4) - size / 2, splash.y - rise, size, size);
+      });
+    }
+  }
+  context.textAlign = "start";
+  context.textBaseline = "alphabetic";
 }
 
 export function updateCamera(state, viewportWidth, reducedMotion = false) {
