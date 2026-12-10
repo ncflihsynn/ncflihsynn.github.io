@@ -88,7 +88,7 @@ export function createInfoCardView(container, model, onClose) {
   }
 
   // Places the visible cards at the top of the stage, each notch pointing toward its object.
-  function render(cameraX, stageWidth) {
+  function render(cameraX, stageWidth, topOffset = 0) {
     const visible = visibleInfoCards(model);
     if (renderedVersion !== model.version) {
       for (const [id, node] of nodes) {
@@ -100,7 +100,7 @@ export function createInfoCardView(container, model, onClose) {
       for (const card of visible) if (!nodes.has(card.id)) nodes.set(card.id, build(card));
       renderedVersion = model.version;
     }
-    let top = 8;
+    let top = 8 + topOffset;
     for (const card of visible) {
       const node = nodes.get(card.id);
       if (!node) continue;

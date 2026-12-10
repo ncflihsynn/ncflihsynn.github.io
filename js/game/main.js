@@ -124,6 +124,8 @@ function initializeSideScroller(root) {
   const controlsClose = root.querySelector("[data-controls-close]");
   const gateOverlay = root.querySelector("[data-gate-overlay]");
   const infoCardLayer = root.querySelector("[data-info-cards]");
+  const objectiveBanner = root.querySelector("[data-objective-banner]");
+  const objectiveText = `Collect ${STAMPS.length} stamps. Open the big door.`;
   const notebookOverlay = root.querySelector("[data-notebook-overlay]");
   const plaquePanel = root.querySelector("[data-plaque-panel]");
   const plaqueTitle = root.querySelector("[data-plaque-title]");
@@ -183,7 +185,7 @@ function initializeSideScroller(root) {
       !(finalFade instanceof HTMLElement) || !(finalOverlay instanceof HTMLElement) ||
       !(finalSheet instanceof HTMLElement) || !(finalAgainButton instanceof HTMLButtonElement) ||
       !(finalPrintButton instanceof HTMLButtonElement) ||
-      !(infoCardLayer instanceof HTMLElement) ||
+      !(infoCardLayer instanceof HTMLElement) || !(objectiveBanner instanceof HTMLElement) ||
       !(newGameButton instanceof HTMLButtonElement) ||
       !(continueButton instanceof HTMLButtonElement) ||
       !(pauseButton instanceof HTMLButtonElement) ||
@@ -217,6 +219,8 @@ function initializeSideScroller(root) {
     throw new Error("The side-scroller page is missing required controls.");
   }
 
+  const controlsObjective = root.querySelector("[data-objective-text]");
+  if (controlsObjective instanceof HTMLElement) controlsObjective.textContent = objectiveText;
   const palette = readPalette();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   loadPreferences();
@@ -237,6 +241,7 @@ function initializeSideScroller(root) {
   let confirmAction = null;
   let confirmOpener = null;
   let notebookOpener = null;
+  let objectiveTimer = null;
   let controlsAutoOpen = false;
   let controlsSeen = false;
   try {
@@ -246,7 +251,6 @@ function initializeSideScroller(root) {
   }
   let plaqueOpen = false;
   let ending = null;
-  let stampFlash = null;
   const infoCards = createInfoCards();
   const infoCardView = createInfoCardView(infoCardLayer, infoCards, (id) => dismissInfoCard(infoCards, id));
   const input = createInputController({
@@ -353,7 +357,6 @@ function initializeSideScroller(root) {
     const earned = STAMPS.filter((stamp) => state.stamps[stamp]).length;
     play("stampCollected");
     stampsHeard = earned;
-    stampFlash = { id: cardId, ms: 600 };
     showInfoCard(stampCard(cardId, earned));
     showInfoCard(zoneCard(cardId));
     const saved = persistRun();
@@ -523,6 +526,7 @@ function initializeSideScroller(root) {
     saveElapsedMs = 0;
     currentTimeMs = 0;
     state = createNewGame(easyMode);
+    showObjectiveBanner();
     state.player.x = roadLayout.checkpoints[0] + 24;
     state.checkpointX = roadLayout.checkpoints[0];
     state.roadGames.cratePlate.crateX = roadLayout.crate;
@@ -544,6 +548,19 @@ function initializeSideScroller(root) {
       openMenu();
       openControls(true);
     }
+  }
+
+  // The one-line goal shows for six seconds at the start of every new game.
+  function showObjectiveBanner() {
+    window.clearTimeout(objectiveTimer);
+    objectiveBanner.textContent = objectiveText;
+    objectiveBanner.hidden = false;
+    objectiveBanner.style.animation = "none";
+    void objectiveBanner.offsetWidth;
+    objectiveBanner.style.animation = "";
+    objectiveTimer = window.setTimeout(() => {
+      objectiveBanner.hidden = true;
+    }, 6000);
   }
 
   function continueSavedGame() {
@@ -1255,7 +1272,7 @@ function initializeSideScroller(root) {
       currentTimeMs,
       reducedMotion.matches,
     );
-    infoCardView.render(state.cameraX, viewport.width);
+    infoCardView.render(state.cameraX, viewport.width, objectiveBanner.hidden ? 0 : objectiveBanner.offsetHeight + 8);
     if (debug) {
       drawDebugWorld(context, state, viewport, floorY, palette, fps, getPlayerHeight(state.player));
     }

@@ -27,20 +27,31 @@
         <h1 class="visually-hidden">Walk through my resume</h1>
         <div class="scroller-topbar">
           <div class="progress-tray">
-            <div class="stamp-tray" role="group" aria-label="Resume stamps">
-              <span class="stamp-slot" role="img" aria-label="Education stamp, not collected" data-stamp="education"></span>
-              <span class="stamp-slot" role="img" aria-label="Skills stamp, not collected" data-stamp="skills"></span>
-              <span class="stamp-slot" role="img" aria-label="Projects stamp, not collected" data-stamp="projects"></span>
-              <span class="stamp-slot" role="img" aria-label="Activities stamp, not collected" data-stamp="activities"></span>
+            <div class="hud-group" role="group" aria-labelledby="hud-stamps-label">
+              <p class="hud-label" id="hud-stamps-label">Stamps <b data-stamp-count>0 of 4</b></p>
+              <div class="stamp-tray">
+                <span class="stamp-slot" role="img" aria-label="Education stamp, not collected" title="Education stamp" data-stamp="education"><span aria-hidden="true">E</span></span>
+                <span class="stamp-slot" role="img" aria-label="Skills stamp, not collected" title="Skills stamp" data-stamp="skills"><span aria-hidden="true">S</span></span>
+                <span class="stamp-slot" role="img" aria-label="Projects stamp, not collected" title="Projects stamp" data-stamp="projects"><span aria-hidden="true">P</span></span>
+                <span class="stamp-slot" role="img" aria-label="Activities stamp, not collected" title="Activities stamp" data-stamp="activities"><span aria-hidden="true">A</span></span>
+              </div>
             </div>
-            <div class="gate-counter" role="group" aria-label="Gate progress">
-              <span class="gate-counter-label" data-gate-count>0 / 4</span>
-              <span class="gate-counter-slots">
-                <span class="gate-slot" role="img" aria-label="Gate A, closed" data-gate-slot="a"></span>
-                <span class="gate-slot" role="img" aria-label="Gate B, closed" data-gate-slot="b"></span>
-                <span class="gate-slot" role="img" aria-label="Gate C, closed" data-gate-slot="c"></span>
-                <span class="gate-slot" role="img" aria-label="Gate D, closed" data-gate-slot="d"></span>
-              </span>
+            <div class="hud-group hud-door" role="group" aria-label="Final door">
+              <svg class="door-icon" data-door-icon viewBox="0 0 24 24" aria-hidden="true">
+                <rect class="door-body" x="3" y="11" width="18" height="12"></rect>
+                <path class="door-shackle" d="M7 11 V6 H17 V11"></path>
+              </svg>
+              <p class="hud-label" data-door-text>Final door: 4 stamps</p>
+            </div>
+            <div class="hud-group" role="group" aria-labelledby="hud-gates-label">
+              <p class="hud-label" id="hud-gates-label">Gates <b data-gate-count>0 of 4</b></p>
+              <div class="gate-bar" data-gate-bar></div>
+            </div>
+            <div class="hud-group" role="group" aria-label="Perks and shields" data-hud-power>
+              <p class="hud-label">Shield</p>
+              <div class="shield-row" data-shield-row></div>
+              <span class="perk-badge" data-perk-badge="lyceumLogic" title="Lyceum logic: first hint is free" hidden>Logic</span>
+              <span class="perk-badge" data-perk-badge="campusBoots" title="Campus boots: double jump" hidden>Boots</span>
             </div>
           </div>
           <a class="plain-resume-link" href="about.html#resume-summary">Skip game, read plain resume</a>
@@ -68,6 +79,7 @@
             tabindex="0"
             aria-label="Side-scrolling resume world. Walk with the arrow keys or A and D, jump with Space, and click the ground to move."
           ></canvas>
+          <p class="objective-banner" data-objective-banner hidden>Collect 4 stamps. Open the big door.</p>
           <div class="info-cards" data-info-cards></div>
           <div class="sort-panel" data-sort-panel role="group" aria-label="Sort this token" hidden>
             <button type="button" data-sort-bin="known"><kbd>1</kbd> I KNOW IT</button>
@@ -176,6 +188,7 @@
         <section class="controls-overlay" id="controls-dialog" data-controls-overlay role="dialog" aria-modal="true" aria-labelledby="controls-title" hidden>
           <div class="controls-panel">
             <h2 id="controls-title">Controls</h2>
+            <p class="controls-objective" data-objective-text>Collect 4 stamps. Open the big door.</p>
             <dl class="controls-list">
               <div><dt><kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd></dt><dd>Walk</dd></div>
               <div><dt><kbd>Shift</kbd></dt><dd>Run</dd></div>
