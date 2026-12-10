@@ -2,7 +2,7 @@
 
 import "../nav.js";
 import { drawCharacter } from "./character.js";
-import { drawInteractionCard, updateStampTray } from "./hud.js";
+import { updateStampTray } from "./hud.js";
 import {
   renderGateA,
   removeGateAFeature,
@@ -31,6 +31,17 @@ import {
   summarizeRun,
 } from "./ending.js";
 import { interactWithMoment } from "./moments.js";
+import { stampCard, ZONE_HINTS, ZONE_TAGS, zoneCard } from "./card-content.js";
+import {
+  clearInfoCards,
+  createInfoCardView,
+  createInfoCards,
+  dismissAllInfoCards,
+  dismissInfoCard,
+  pushInfoCard,
+  updateInfoCards,
+  visibleInfoCards,
+} from "./infocards.js";
 import {
   getLevel,
   isSoundOn,
@@ -109,7 +120,7 @@ function initializeSideScroller(root) {
   const controlsOverlay = root.querySelector("[data-controls-overlay]");
   const controlsClose = root.querySelector("[data-controls-close]");
   const gateOverlay = root.querySelector("[data-gate-overlay]");
-  const resumeCardOverlay = root.querySelector("[data-resume-card]");
+  const infoCardLayer = root.querySelector("[data-info-cards]");
   const notebookOverlay = root.querySelector("[data-notebook-overlay]");
   const plaquePanel = root.querySelector("[data-plaque-panel]");
   const plaqueTitle = root.querySelector("[data-plaque-title]");
@@ -143,9 +154,6 @@ function initializeSideScroller(root) {
   const gateTable = root.querySelector("[data-gate-table]");
   const featureDrop = root.querySelector("[data-gate-feature-drop]");
   const notebookCloseButton = root.querySelector("[data-notebook-close]");
-  const resumeCardTitle = root.querySelector("[data-resume-card-title]");
-  const resumeCardLines = root.querySelector("[data-resume-card-lines]");
-  const resumeCardDismiss = root.querySelector("[data-resume-card-dismiss]");
   const sortPanel = root.querySelector("[data-sort-panel]");
   const volumeButtons = [...root.querySelectorAll("[data-menu-volume]")];
   const soundTestButton = root.querySelector("[data-menu-sound-test]");
@@ -168,7 +176,7 @@ function initializeSideScroller(root) {
       !(finalFade instanceof HTMLElement) || !(finalOverlay instanceof HTMLElement) ||
       !(finalSheet instanceof HTMLElement) || !(finalAgainButton instanceof HTMLButtonElement) ||
       !(finalPrintButton instanceof HTMLButtonElement) ||
-      !(resumeCardOverlay instanceof HTMLElement) ||
+      !(infoCardLayer instanceof HTMLElement) ||
       !(newGameButton instanceof HTMLButtonElement) ||
       !(continueButton instanceof HTMLButtonElement) ||
       !(pauseButton instanceof HTMLButtonElement) ||
@@ -196,10 +204,7 @@ function initializeSideScroller(root) {
       !(gateAContent instanceof HTMLElement) ||
       !(gateTable instanceof HTMLTableElement) ||
       !(featureDrop instanceof HTMLElement) ||
-      !(notebookCloseButton instanceof HTMLButtonElement) ||
-      !(resumeCardTitle instanceof HTMLElement) ||
-      !(resumeCardLines instanceof HTMLElement) ||
-      !(resumeCardDismiss instanceof HTMLButtonElement)) {
+      !(notebookCloseButton instanceof HTMLButtonElement)) {
     throw new Error("The side-scroller page is missing required controls.");
   }
 
@@ -231,6 +236,9 @@ function initializeSideScroller(root) {
   }
   let plaqueOpen = false;
   let ending = null;
+  let stampFlash = null;
+  const infoCards = createInfoCards();
+  const infoCardView = createInfoCardView(infoCardLayer, infoCards, (id) => dismissInfoCard(infoCards, id));
   const input = createInputController({
     canvas,
     touchDock,
@@ -272,6 +280,7 @@ function initializeSideScroller(root) {
     canvas.height = Math.round(viewport.height * ratio);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.imageSmoothingEnabled = false;
+    infoCards.maxVisible = viewport.height < 300 ? 1 : 2;
     const compactLandscape = isTouchLayout() &&
       viewport.height < 500 &&
       viewport.width > viewport.height;
@@ -306,8 +315,6 @@ function initializeSideScroller(root) {
     menuOverlay.hidden = !menuOpen;
     gateOverlay.hidden = !(state.screen === "interacting" &&
       state.interaction?.startsWith("gate-"));
-    resumeCardOverlay.hidden = !(state.screen === "interacting" &&
-      state.interaction === "zone-card");
     finalOverlay.hidden = state.screen !== "resumeScreen";
     sortPanel.hidden = true;
     document.body.classList.toggle("final-open", state.screen === "resumeScreen");
@@ -327,49 +334,21 @@ function initializeSideScroller(root) {
     controlsLegend.classList.toggle("is-faded", state.player.distanceWalked >= 280);
   }
 
-  function renderResumeCard() {
-    const cardId = state.zoneCard;
-    const lines = cardId === "education"
-      ? [
-        RESUME_DATA.education[0],
-        `${RESUME_DATA.education[1].split(";")[0]}.`,
-        RESUME_DATA.education[1].split(";")[1].trim().replace(/^./, (letter) => letter.toUpperCase()),
-      ]
-      : cardId === "skills"
-        ? RESUME_DATA.skills.map(({ detail }) => detail)
-        : cardId === "projects"
-          ? RESUME_DATA.projects.slice(0, 3).map(({ title, detail }) => `${title}: ${detail}`)
-          : RESUME_DATA.activities;
-    resumeCardTitle.textContent = `${cardId[0].toUpperCase()}${cardId.slice(1)} record`;
-    resumeCardLines.replaceChildren();
-    for (const line of lines) {
-      const paragraph = document.createElement("p");
-      paragraph.textContent = line;
-      resumeCardLines.append(paragraph);
-    }
+  function showInfoCard(card, anchorX = state.player.x + PLAYER_WIDTH / 2) {
+    if (pushInfoCard(infoCards, { ...card, anchorX })) play("infoCard");
   }
 
-  function openResumeCard(cardId) {
-    if (!STAMPS.includes(cardId) || state.screen !== "playing") return;
-    state.zoneCard = cardId;
-    state.interaction = "zone-card";
-    transition(state, "interacting");
+  function celebrateStamp(cardId) {
+    if (!STAMPS.includes(cardId)) return;
+    const earned = STAMPS.filter((stamp) => state.stamps[stamp]).length;
     play("stampCollected");
-    stampsHeard = STAMPS.filter((stamp) => state.stamps[stamp]).length;
-    renderResumeCard();
+    stampsHeard = earned;
+    stampFlash = { id: cardId, ms: 600 };
+    showInfoCard(stampCard(cardId, earned));
+    showInfoCard(zoneCard(cardId));
     const saved = persistRun();
-    showInterface();
-    announceSaveResult(`${cardId} stamp earned. Resume note.`, saved);
-    resumeCardDismiss.focus();
-  }
-
-  function closeResumeCard() {
-    if (state.screen !== "interacting" || state.interaction !== "zone-card") return;
-    state.zoneCard = null;
-    transition(state, "playing");
-    persistRun();
-    showInterface();
-    canvas.focus();
+    updateStampTray(root, state);
+    announceSaveResult(`${cardId} stamp earned. ${earned} of ${STAMPS.length}.`, saved);
   }
 
   function sortToken(binId) {
@@ -378,7 +357,7 @@ function initializeSideScroller(root) {
     if (!result) return;
     announce(result.message);
     persistRun();
-    if (result.card) openResumeCard(result.card);
+    if (result.card) celebrateStamp(result.card);
   }
 
   function updateSortPanel() {
@@ -509,6 +488,8 @@ function initializeSideScroller(root) {
   function beginNewGame(easyMode = easyToggle.checked) {
     if (state.screen !== "title" && state.screen !== "resumeScreen" && !menuOpen) return;
     ending = null;
+    clearInfoCards(infoCards);
+    infoCardView.clear();
     setPaused(false);
     unlock();
     finalFade.hidden = true;
@@ -664,15 +645,12 @@ function initializeSideScroller(root) {
   }
 
   function openZoneSign() {
-    const playerCenter = state.player.x + 16;
+    const playerCenter = state.player.x + PLAYER_WIDTH / 2;
     const { zones } = getWorldLayout(viewport.width);
     const zone = zones.find(({ start, end }) => playerCenter >= start && playerCenter <= end);
     if (!zone) return;
-    state.interaction = zone.id;
-    transition(state, "interacting");
-    const saved = persistRun();
-    showInterface();
-    announceSaveResult(zone.label, saved);
+    showInfoCard({ tag: ZONE_TAGS[zone.id] ?? zone.label, lines: [ZONE_HINTS[zone.id]] });
+    announce(ZONE_HINTS[zone.id]);
   }
 
   function closePlaque(focusCanvas = true) {
@@ -703,13 +681,6 @@ function initializeSideScroller(root) {
     showInterface();
     announceSaveResult(`Gate ${gate.id.toUpperCase()} puzzle opened.`, saved);
     gateCloseButton.focus();
-  }
-
-  function closeZoneSign() {
-    if (state.screen !== "interacting") return;
-    transition(state, "playing");
-    showInterface();
-    announce("Walk right. Explore.");
   }
 
   function closeGate() {
@@ -944,13 +915,6 @@ function initializeSideScroller(root) {
     moveGateDHandleFromPointer(event);
   }
 
-  function handleResumeCardKeydown(event) {
-    if (resumeCardOverlay.hidden) return;
-    event.preventDefault();
-    event.stopPropagation();
-    closeResumeCard();
-  }
-
   function showNotebook() {
     const list = root.querySelector("[data-notebook-entries]");
     const empty = root.querySelector("[data-notebook-empty]");
@@ -1081,6 +1045,9 @@ function initializeSideScroller(root) {
     currentTimeMs += deltaSeconds * 1000;
     advanceGateEffects(deltaSeconds * 1000);
     const controls = input.consume();
+    if (state.screen === "playing" && !menuOpen) {
+      updateInfoCards(infoCards, deltaSeconds * 1000, state.player.x + PLAYER_WIDTH / 2);
+    }
 
     if (plaqueOpen) {
       if (controls.left || controls.right || controls.down ||
@@ -1091,6 +1058,10 @@ function initializeSideScroller(root) {
     if (menuOpen) {
       if ((controls.menuPressed || controls.pausePressed) &&
           notebookOverlay.hidden && controlsOverlay.hidden) closeMenu();
+      return;
+    }
+    if (controls.menuPressed && visibleInfoCards(infoCards).some((card) => !card.leaving)) {
+      dismissAllInfoCards(infoCards);
       return;
     }
     if (controls.menuPressed) {
@@ -1107,12 +1078,7 @@ function initializeSideScroller(root) {
       return;
     }
 
-    if (state.screen === "interacting") {
-      if (state.interaction === "zone-card" || state.interaction?.startsWith("gate-")) return;
-      if (
-          (controls.interactPressed || controls.jumpPressed)) closeZoneSign();
-      return;
-    }
+    if (state.screen === "interacting") return;
 
     if (ending) {
       updateEnding(deltaSeconds * 1000);
@@ -1126,7 +1092,7 @@ function initializeSideScroller(root) {
         announce(zoneResult.message);
         if (zoneResult.sound) play(zoneResult.sound);
         persistRun();
-        if (zoneResult.card) openResumeCard(zoneResult.card);
+        if (zoneResult.card) celebrateStamp(zoneResult.card);
         return;
       }
       const momentResult = interactWithMoment(state, roadLayout.moments);
@@ -1134,7 +1100,7 @@ function initializeSideScroller(root) {
         announce(momentResult.message);
         if (momentResult.sound) play(momentResult.sound);
         persistRun();
-        if (momentResult.card) openResumeCard(momentResult.card);
+        if (momentResult.card) celebrateStamp(momentResult.card);
         return;
       }
       if (interactWithFinalDoor()) return;
@@ -1201,7 +1167,7 @@ function initializeSideScroller(root) {
       currentTimeMs,
       reducedMotion.matches,
     );
-    drawInteractionCard(context, state, viewport, palette);
+    infoCardView.render(state.cameraX, viewport.width);
     if (debug) {
       drawDebugWorld(context, state, viewport, floorY, palette, fps, getPlayerHeight(state.player));
     }
@@ -1338,9 +1304,6 @@ function initializeSideScroller(root) {
   window.addEventListener("pointerup", () => {
     draggingGateDHandle = null;
   });
-  resumeCardOverlay.addEventListener("click", closeResumeCard);
-  resumeCardOverlay.addEventListener("keydown", handleResumeCardKeydown);
-  resumeCardDismiss.addEventListener("click", closeResumeCard);
   function trapDialogTab(event, dialog) {
     if (event.key !== "Tab") return;
     const focusable = [...dialog.querySelectorAll(

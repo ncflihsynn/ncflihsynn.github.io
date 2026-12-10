@@ -1,6 +1,5 @@
-// Update the stamp tray and draw the interaction card.
+// Update the stamp and gate counters in the top bar.
 
-import { getWorldLayout } from "./world.js";
 import { ACTIVE_GATES } from "./state.js";
 
 export function updateStampTray(root, state) {
@@ -27,30 +26,4 @@ export function updateStampTray(root, state) {
       `Gate ${gateId?.toUpperCase() ?? ""}, ${opened ? "open" : "closed"}`,
     );
   }
-}
-
-export function drawInteractionCard(context, state, viewport, palette) {
-  if (state.screen !== "interacting" || !state.interaction) return;
-  const { zones } = getWorldLayout(viewport.width);
-  const zone = zones.find(({ id }) => id === state.interaction);
-  if (!zone) return;
-
-  const width = Math.min(290, viewport.width - 32);
-  const left = Math.round((viewport.width - width) / 2);
-  const top = 84;
-  context.save();
-  context.fillStyle = palette.paper;
-  context.strokeStyle = palette.ink;
-  context.lineWidth = 3;
-  context.fillRect(left, top, width, 84);
-  context.strokeRect(left, top, width, 84);
-  context.fillStyle = palette.accent;
-  context.fillRect(left + 12, top + 12, width - 24, 4);
-  context.fillStyle = palette.ink;
-  context.font = `700 22px ${palette.display}`;
-  context.textBaseline = "top";
-  context.fillText(zone.label, left + 14, top + 24);
-  context.font = `500 12px ${palette.mono}`;
-  context.fillText("Press E to return", left + 14, top + 56);
-  context.restore();
 }

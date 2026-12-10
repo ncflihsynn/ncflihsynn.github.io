@@ -68,6 +68,7 @@
             tabindex="0"
             aria-label="Side-scrolling resume world. Walk with the arrow keys or A and D, jump with Space, and click the ground to move."
           ></canvas>
+          <div class="info-cards" data-info-cards></div>
           <div class="sort-panel" data-sort-panel role="group" aria-label="Sort this token" hidden>
             <button type="button" data-sort-bin="known"><kbd>1</kbd> I KNOW IT</button>
             <button type="button" data-sort-bin="notYet"><kbd>2</kbd> NOT YET</button>
@@ -192,15 +193,6 @@
             </div>
             <ol data-notebook-entries></ol>
             <p data-notebook-empty>No lessons saved yet.</p>
-          </div>
-        </section>
-        <section class="resume-card-overlay" data-resume-card hidden role="dialog" aria-modal="true" aria-labelledby="resume-card-title">
-          <div class="resume-card-panel">
-            <p class="game-title-kicker">Resume note</p>
-            <h2 id="resume-card-title" data-resume-card-title></h2>
-            <div data-resume-card-lines></div>
-            <button type="button" data-resume-card-dismiss>Continue</button>
-            <p class="resume-card-hint">Press any key or tap to close.</p>
           </div>
         </section>
         <div class="final-fade" data-final-fade hidden></div>
