@@ -1,6 +1,7 @@
 // Draw the final door and the hint signposts on the blueprint floor.
 
 import { canOpenFinalDoor, stampsCollected } from "./ending.js";
+import { drawKeyPrompt, playerHeadRect } from "./prompt.js";
 import { GATE_OPEN_DURATION_MS, STAMPS } from "./state.js";
 
 export const FINAL_DOOR_WIDTH = 64;
@@ -48,8 +49,10 @@ export function drawFinalDoor(context, state, road, floorY, palette) {
     context.strokeRect(slotX, 26, 9, 9);
   });
   const distance = Math.abs(state.player.x + 16 - x);
-  if (!opened && distance < 140) {
-    const text = canOpenFinalDoor(state) ? "E opens" : `${stampsCollected(state)} of ${STAMPS.length} stamps`;
+  if (!opened && distance < 140 && canOpenFinalDoor(state)) {
+    drawKeyPrompt(context, palette, { x: x - 10, y: 24, width: 20, height: 14 }, { avoid: playerHeadRect(state.player), top: 0 });
+  } else if (!opened && distance < 140) {
+    const text = `${stampsCollected(state)} of ${STAMPS.length} stamps`;
     context.font = `700 10px ${palette.mono}`;
     const width = context.measureText(text).width + 14;
     context.fillStyle = palette.paper;

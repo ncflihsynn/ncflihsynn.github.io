@@ -1,6 +1,7 @@
 // Draw the Skills zone: two sorting bins, the sorting desk, its token, and the counter.
 
 import { SKILL_TOKENS } from "./zones.js";
+import { drawKeyPrompt, drawTargetOutline, playerHeadRect } from "./prompt.js";
 
 const BIN_WIDTH = 84;
 const BIN_HEIGHT = 44;
@@ -107,12 +108,6 @@ export function drawSkillsZone(context, state, stations, floorY, palette, nearby
     const x = onDesk ? deskX : zone.groundX;
     const base = onDesk ? deskTop : floorY;
     const hop = Math.sin((zone.hopMs / 300) * Math.PI) * 12;
-    if (nearbyItem?.type === "skill") {
-      context.strokeStyle = palette.accent;
-      context.lineWidth = 5;
-      context.strokeRect(x - width / 2 - 3, base - 29 - hop, width + 6, 26);
-      tag(context, palette, "E", x - 5, base - 51 - hop);
-    }
     context.fillStyle = palette.accent;
     context.strokeStyle = palette.ink;
     context.lineWidth = 2;
@@ -125,5 +120,10 @@ export function drawSkillsZone(context, state, stations, floorY, palette, nearby
     context.fillText(token.label, x, base - 16 - hop);
     context.textAlign = "start";
     context.textBaseline = "alphabetic";
+    if (nearbyItem?.type === "skill") {
+      const rect = { x: x - width / 2, y: base - 26 - hop, width, height: 20 };
+      drawTargetOutline(context, palette, rect, 1);
+      drawKeyPrompt(context, palette, rect, { avoid: playerHeadRect(state.player) });
+    }
   }
 }

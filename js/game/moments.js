@@ -1,6 +1,7 @@
 // Short zone moments: the Projects logic-gate lamps and the Activities spot-the-lie signs.
 
 import { SPOT_THE_LIE } from "./data.js";
+import { drawKeyPrompt, drawTargetOutline, playerHeadRect } from "./prompt.js";
 
 const SWITCH_REACH = 40;
 const SIGN_REACH = 52;
@@ -226,10 +227,9 @@ export function drawMoments(context, state, road, floorY, cameraX, viewportWidth
       context.fillRect(x + (on ? 12 : -12) - 5, floorY - 40, 10, 8);
       context.strokeRect(x + (on ? 12 : -12) - 5, floorY - 40, 10, 8);
       if (near?.type === "switch" && near.index === index) {
-        context.strokeStyle = palette.accent;
-        context.lineWidth = 5;
-        context.strokeRect(x - 24, floorY - 44, 48, 48);
-        tag(context, palette, "E", x - 5, floorY - 62);
+        const rect = { x: x - 20, y: floorY - 40, width: 40, height: 40 };
+        drawTargetOutline(context, palette, rect);
+        drawKeyPrompt(context, palette, rect, { avoid: playerHeadRect(state.player) });
       }
       tag(context, palette, index === 0 ? "A" : "B", x - 5, floorY - (compact ? 56 : 80));
     });
@@ -261,10 +261,9 @@ export function drawMoments(context, state, road, floorY, cameraX, viewportWidth
       });
       if (checked || found) tag(context, palette, found ? "FALSE" : "TRUE", sign.x - 18, top - 17);
       if (near?.type === "sign" && near.index === index) {
-        context.strokeStyle = palette.accent;
-        context.lineWidth = 5;
-        context.strokeRect(sign.x - boardWidth / 2 - 3, top - 3, boardWidth + 6, 58);
-        tag(context, palette, "E", sign.x - 5, top - 35);
+        const rect = { x: sign.x - boardWidth / 2, y: top, width: boardWidth, height: 52 };
+        drawTargetOutline(context, palette, rect);
+        drawKeyPrompt(context, palette, rect, { avoid: playerHeadRect(state.player) });
       }
     });
     if (!state.zones.activities.solved) {

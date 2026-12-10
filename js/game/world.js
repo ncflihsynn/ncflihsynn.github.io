@@ -8,6 +8,7 @@ import { GATE_LESSONS, getPlaqueX, nearbyPlaque } from "./lessons.js";
 import { drawFinalDoor, drawSignposts } from "./props.js";
 import { drawMoments } from "./moments.js";
 import { drawSkillsZone } from "./skills-draw.js";
+import { drawKeyPrompt, drawTargetOutline, playerHeadRect } from "./prompt.js";
 
 export const TILE_SIZE = 48;
 
@@ -247,11 +248,8 @@ function drawRoadObjects(
         context.fillText(line, plaqueX, top + size * 0.32 + index * lineSize * 1.3, size - 10);
       });
       if (nearby?.id === gate.id) {
-        context.fillStyle = palette.accent;
-        context.fillRect(plaqueX + size / 2 + 3, top + 4, 17, 18);
-        context.strokeRect(plaqueX + size / 2 + 3, top + 4, 17, 18);
-        context.fillStyle = palette.ink;
-        context.fillText("E", plaqueX + size / 2 + 11.5, top + 7);
+        drawKeyPrompt(context, palette, { x: plaqueX - size / 2, y: top, width: size, height: size },
+          { avoid: playerHeadRect(state.player) });
       }
       context.textAlign = "start";
     }
@@ -317,11 +315,12 @@ function drawRoadObjects(
     const notice = state.gateNotice?.gateId === gate.id &&
       state.gateNotice.remainingMs > 0;
     if (!open && (notice || playerDistance <= TILE_SIZE * 2)) {
-      const message = notice ? "Locked. Press E." : "Solve it";
-      const pulse = reducedMotion
-        ? 1
-        : 0.86 + Math.sin(elapsedMs / 700) * 0.1;
-      drawGateBubble(context, gate.x, 62, message, notice, palette, pulse);
+      if (notice) {
+        drawGateBubble(context, gate.x, 62, "Locked. Press E.", true, palette, 1);
+      } else {
+        drawKeyPrompt(context, palette, { x: gate.x - 10, y: floorY * 0.5 - 17, width: 20, height: 27 },
+          { avoid: playerHeadRect(state.player) });
+      }
     }
   }
 
@@ -423,6 +422,7 @@ function drawRoadObjects(
     context.fillText(text, x + 4, y + 8);
   };
 
+  const head = playerHeadRect(state.player);
   const stations = road.zoneStations;
   const nearbyItem = getNearbyZoneItem(state, stations);
   const education = stations.education;
@@ -433,12 +433,6 @@ function drawRoadObjects(
     const signX = state.zones.education.groundPositions?.[sign.id] ?? sign.x;
     const hop = state.zones.education.hopId === sign.id
       ? Math.sin((state.zones.education.hopMs / 300) * Math.PI) * 12 : 0;
-    if (nearbyItem?.type === "sign" && nearbyItem.id === sign.id) {
-      context.strokeStyle = palette.accent;
-      context.lineWidth = 5;
-      context.strokeRect(signX - signWidth / 2 - 3, floorY - 33 - hop, signWidth + 6, 30);
-      drawWorldTag("E", signX - 5, floorY - 54 - hop);
-    }
     context.fillStyle = palette.paper;
     context.strokeStyle = palette.ink;
     context.lineWidth = 3;
@@ -449,6 +443,11 @@ function drawRoadObjects(
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillText(sign.label, signX, floorY - 18 - hop, signWidth - 8);
+    if (nearbyItem?.type === "sign" && nearbyItem.id === sign.id) {
+      const rect = { x: signX - signWidth / 2, y: floorY - 30 - hop, width: signWidth, height: 24 };
+      drawTargetOutline(context, palette, rect);
+      drawKeyPrompt(context, palette, rect, { avoid: head });
+    }
   }
   for (const pad of education.pads) {
     const locked = placements[pad.sign] === pad.id;
@@ -594,8 +593,8 @@ function drawRoadObjects(
   context.lineTo(road.bridge.lever + (bridgeActive ? 12 : -12), floorY - 32);
   context.stroke();
   if (Math.abs(state.player.x + 16 - road.bridge.lever) <= 68) {
-    drawWorldTag("E", road.bridge.lever + (floorY < 85 ? 20 : -5),
-      floorY - (floorY < 85 ? 30 : 64));
+    drawKeyPrompt(context, palette, { x: road.bridge.lever - 14, y: floorY - 32, width: 28, height: 32 },
+      { avoid: head });
   }
   for (let index = 0; index < 6; index += 1) {
     const lit = bridgeState.timerMs > index * 1000;
