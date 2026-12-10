@@ -136,6 +136,11 @@ function initializeSideScroller(root) {
   const menuResumeButton = root.querySelector("[data-menu-resume]");
   const restartGateButton = root.querySelector("[data-menu-restart-gate]");
   const menuNewGameButton = root.querySelector("[data-menu-new-game]");
+  const confirmOverlay = root.querySelector("[data-confirm-overlay]");
+  const confirmTitle = root.querySelector("[data-confirm-title]");
+  const confirmText = root.querySelector("[data-confirm-text]");
+  const confirmCancel = root.querySelector("[data-confirm-cancel]");
+  const confirmOk = root.querySelector("[data-confirm-ok]");
   const menuNotebookButton = root.querySelector("[data-menu-notebook]");
   const soundButton = root.querySelector("[data-menu-sound]");
   const menuControlsButton = root.querySelector("[data-menu-controls]");
@@ -186,6 +191,9 @@ function initializeSideScroller(root) {
       !(menuResumeButton instanceof HTMLButtonElement) ||
       !(restartGateButton instanceof HTMLButtonElement) ||
       !(menuNewGameButton instanceof HTMLButtonElement) ||
+      !(confirmOverlay instanceof HTMLElement) || !(confirmTitle instanceof HTMLElement) ||
+      !(confirmText instanceof HTMLElement) || !(confirmCancel instanceof HTMLButtonElement) ||
+      !(confirmOk instanceof HTMLButtonElement) ||
       !(menuNotebookButton instanceof HTMLButtonElement) ||
       !(soundButton instanceof HTMLButtonElement) ||
       !(menuControlsButton instanceof HTMLButtonElement) ||
@@ -225,7 +233,8 @@ function initializeSideScroller(root) {
   let gateSuccessTimer = null;
   let pendingGateSuccess = null;
   let menuOpen = false;
-  let newGameConfirmation = false;
+  let confirmAction = null;
+  let confirmOpener = null;
   let notebookOpener = null;
   let controlsAutoOpen = false;
   let controlsSeen = false;
@@ -502,8 +511,8 @@ function initializeSideScroller(root) {
     const feedback = root.querySelector("[data-gate-feedback]");
     if (feedback instanceof HTMLElement) feedback.dataset.message = "";
     menuOpen = false;
-    newGameConfirmation = false;
-    menuNewGameButton.textContent = "New game";
+    confirmOverlay.hidden = true;
+    confirmAction = null;
     controlsOverlay.hidden = true;
     menuPickupsText.hidden = true;
     menuPickupsButton.setAttribute("aria-expanded", "false");
@@ -578,9 +587,28 @@ function initializeSideScroller(root) {
     else announce("Keep walking.");
   }
 
-  function resetMenuConfirmation() {
-    newGameConfirmation = false;
-    menuNewGameButton.textContent = "New game";
+  // One modal for every "are you sure" question. Cancel has focus first.
+  function openConfirm({ title, text, ok }, action) {
+    confirmTitle.textContent = title;
+    confirmText.textContent = text;
+    confirmOk.textContent = ok;
+    confirmAction = action;
+    confirmOpener = document.activeElement;
+    confirmOverlay.hidden = false;
+    play("overlayOpen");
+    confirmCancel.focus();
+  }
+
+  function closeConfirm(restoreFocus = true) {
+    if (confirmOverlay.hidden) return;
+    confirmOverlay.hidden = true;
+    confirmAction = null;
+    if (restoreFocus && confirmOpener instanceof HTMLElement && !menuOverlay.hidden) confirmOpener.focus();
+    confirmOpener = null;
+  }
+
+  function subDialogOpen() {
+    return !notebookOverlay.hidden || !controlsOverlay.hidden || !confirmOverlay.hidden;
   }
 
   function openMenu() {
@@ -588,7 +616,6 @@ function initializeSideScroller(root) {
     if (state.screen !== "paused") pauseGame();
     menuOpen = true;
     play("menuOpen");
-    resetMenuConfirmation();
     restartGateButton.hidden = !(state.resumeFrom === "interacting" &&
       state.interaction?.startsWith("gate-") &&
       !state.gates[state.interaction.slice("gate-".length)].opened);
@@ -602,7 +629,7 @@ function initializeSideScroller(root) {
   function closeMenu() {
     if (!menuOpen) return;
     menuOpen = false;
-    resetMenuConfirmation();
+    closeConfirm(false);
     input.clearHeld();
     resumeGame();
   }
@@ -624,6 +651,14 @@ function initializeSideScroller(root) {
   }
 
   function restartActiveGate() {
+    if (restartGateButton.hidden || state.screen !== "paused") return;
+    openConfirm(
+      { title: "Restart this gate?", text: "This clears your answers in this gate.", ok: "Restart" },
+      doRestartActiveGate,
+    );
+  }
+
+  function doRestartActiveGate() {
     if (restartGateButton.hidden || state.screen !== "paused") return;
     const gateId = state.interaction.slice("gate-".length);
     const seen = state.gates[gateId].seen;
@@ -1082,8 +1117,7 @@ function initializeSideScroller(root) {
       return;
     }
     if (menuOpen) {
-      if ((controls.menuPressed || controls.pausePressed) &&
-          notebookOverlay.hidden && controlsOverlay.hidden) closeMenu();
+      if ((controls.menuPressed || controls.pausePressed) && !subDialogOpen()) closeMenu();
       return;
     }
     if (controls.menuPressed && visibleInfoCards(infoCards).some((card) => !card.leaving)) {
@@ -1246,20 +1280,33 @@ function initializeSideScroller(root) {
   menuResumeButton.addEventListener("click", closeMenu);
   restartGateButton.addEventListener("click", restartActiveGate);
   menuNewGameButton.addEventListener("click", () => {
-    if (!newGameConfirmation) {
-      newGameConfirmation = true;
-      menuNewGameButton.textContent = "Confirm new game";
-      announce("Press again to start a new game.");
+    openConfirm(
+      { title: "Start over?", text: "This erases your stamps, perks and notebook.", ok: "Start over" },
+      () => beginNewGame(state.easyMode),
+    );
+  });
+  confirmCancel.addEventListener("click", () => closeConfirm());
+  confirmOk.addEventListener("click", () => {
+    const action = confirmAction;
+    closeConfirm(false);
+    action?.();
+  });
+  confirmOverlay.addEventListener("click", (event) => {
+    if (event.target === confirmOverlay) closeConfirm();
+  });
+  confirmOverlay.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeConfirm();
       return;
     }
-    beginNewGame(state.easyMode);
+    trapDialogTab(event, confirmOverlay);
   });
   menuNotebookButton.addEventListener("click", () => {
-    resetMenuConfirmation();
     showNotebook();
   });
   soundButton.addEventListener("click", () => {
-    resetMenuConfirmation();
     unlock();
     setSoundOn(!isSoundOn());
     syncSoundControls();
@@ -1283,11 +1330,9 @@ function initializeSideScroller(root) {
     });
   });
   menuControlsButton.addEventListener("click", () => {
-    resetMenuConfirmation();
     openControls();
   });
   menuPickupsButton.addEventListener("click", () => {
-    resetMenuConfirmation();
     menuPickupsText.hidden = !menuPickupsText.hidden;
     menuPickupsButton.setAttribute("aria-expanded", String(!menuPickupsText.hidden));
     const perks = [

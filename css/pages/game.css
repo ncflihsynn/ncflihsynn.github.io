@@ -279,6 +279,7 @@
 .gate-overlay,
 .menu-overlay,
 .notebook-overlay,
+.confirm-overlay,
 .controls-overlay {
   position: fixed;
   z-index: 40;
@@ -292,6 +293,7 @@
 .gate-overlay[hidden],
 .menu-overlay[hidden],
 .notebook-overlay[hidden],
+.confirm-overlay[hidden],
 .controls-overlay[hidden] {
   display: none;
 }
@@ -299,6 +301,7 @@
 .gate-panel,
 .menu-panel,
 .notebook-panel,
+.confirm-panel,
 .controls-panel {
   width: min(100%, 54rem);
   max-height: min(90svh, 52rem);
@@ -355,6 +358,42 @@
 
 .controls-overlay {
   z-index: 60;
+}
+
+.confirm-overlay {
+  z-index: 70;
+}
+
+.confirm-panel {
+  width: min(100%, 26rem);
+}
+
+.confirm-panel h2 {
+  margin-top: 0;
+}
+
+.confirm-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.confirm-actions button {
+  min-height: 2.75rem;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background-color: var(--accent);
+  color: var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  font-family: var(--mono);
+  font-weight: 700;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.confirm-actions [data-confirm-cancel] {
+  background-color: var(--paper);
 }
 
 .controls-panel {
