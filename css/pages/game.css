@@ -651,6 +651,43 @@
   background-color: var(--paper-dark);
 }
 
+.neuron-table {
+  width: min(100%, 34rem);
+}
+
+.neuron-table .neuron-gap {
+  width: 1.6rem;
+  padding-inline: 0.1rem;
+  border-block-color: transparent;
+  border-inline: 0;
+  background: transparent;
+  font-weight: 700;
+}
+
+.neuron-table th.neuron-head-output {
+  background-color: var(--paper);
+}
+
+.neuron-table .neuron-goal,
+.neuron-table th.neuron-head-goal {
+  border-left: 4px solid var(--ink);
+  background-color: #dcd6c6;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M-1 1 L1 -1 M0 8 L8 0 M7 9 L9 7' stroke='%23b8b09c' stroke-width='1.5'/%3E%3C/svg%3E");
+  font-family: var(--mono);
+  font-weight: 700;
+}
+
+.neuron-table .neuron-match-cell,
+.neuron-table th.neuron-head-match {
+  width: 3.2rem;
+  font-family: var(--mono);
+  font-weight: 700;
+}
+
+.neuron-table tr.is-match .neuron-match-cell {
+  background-color: var(--accent);
+}
+
 .gate-data-summary,
 .gate-key-help {
   font-family: var(--mono);

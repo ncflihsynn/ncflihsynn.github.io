@@ -228,7 +228,14 @@ function renderNeuronPuzzle(root, gate) {
   const table = makeElement("table", "neuron-table");
   const caption = makeElement("caption", "", "All four input combinations");
   const header = makeElement("tr");
-  for (const label of ["x1", "x2", "Output", "Target"]) header.append(makeElement("th", "", label));
+  for (const [label, className] of [
+    ["x1", ""], ["x2", ""], ["YOUR OUTPUT", "neuron-head-output"], ["", "neuron-gap"],
+    ["GOAL", "neuron-head-goal"], ["MATCH", "neuron-head-match"],
+  ]) {
+    const cell = makeElement("th", className, label);
+    if (className === "neuron-gap") cell.setAttribute("aria-hidden", "true");
+    header.append(cell);
+  }
   const thead = makeElement("thead");
   thead.append(header);
   const tbody = makeElement("tbody");
@@ -243,7 +250,12 @@ function renderNeuronPuzzle(root, gate) {
     const lamp = makeElement("span", `neuron-lamp${result ? " is-on" : ""}`, result ? "1" : "0");
     lamp.dataset.neuronLamp = `${x1}${x2}`;
     outputCell.append(lamp);
-    row.append(outputCell, makeElement("td", "", String(target)));
+    const gap = makeElement("td", "neuron-gap", "→");
+    gap.setAttribute("aria-hidden", "true");
+    const matchCell = makeElement("td", "neuron-match-cell", result === target ? "✓" : "x");
+    matchCell.dataset.neuronMatch = `${x1}${x2}`;
+    matchCell.setAttribute("aria-label", result === target ? "Match" : "No match");
+    row.append(outputCell, gap, makeElement("td", "neuron-goal", String(target)), matchCell);
     tbody.append(row);
   }
   table.append(caption, thead, tbody);
@@ -558,6 +570,11 @@ export function updateNeuronDisplay(root, gate) {
     lamp.classList.toggle("is-on", output === 1);
     const target = gate.step === 0 ? Number(x1 === 1 && x2 === 1) : Number(x1 === 1 || x2 === 1);
     root.querySelector(`[data-neuron-row="${x1}${x2}"]`)?.classList.toggle("is-match", output === target);
+    const matchCell = root.querySelector(`[data-neuron-match="${x1}${x2}"]`);
+    if (matchCell instanceof HTMLElement) {
+      matchCell.textContent = output === target ? "✓" : "x";
+      matchCell.setAttribute("aria-label", output === target ? "Match" : "No match");
+    }
   }
 }
 
