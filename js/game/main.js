@@ -5,12 +5,13 @@ import { drawCharacter } from "./character.js";
 import { updateStampTray } from "./hud.js";
 import {
   renderGateA,
-  removeGateAFeature,
   requestGateAHint,
   revealGateA,
-  setGateAColumn,
+  selectGateATag,
+  setGateAZone,
   submitGateA,
 } from "./gates.js";
+import { checkGateA } from "./puzzles/gate-a.js";
 import {
   moveGateDHandle,
   renderGateDMovement,
@@ -80,6 +81,7 @@ import {
   ACTIVE_GATES,
   continueGame,
   createInitialRun,
+  revealThreshold,
   STAMPS,
   startNewGame as createNewGame,
   transition,
@@ -151,8 +153,7 @@ function initializeSideScroller(root) {
   const gateAnswerButton = root.querySelector("[data-gate-answer]");
   const phase3GateContent = root.querySelector("[data-gate-phase3-content]");
   const gateAContent = root.querySelector("[data-gate-a-content]");
-  const gateTable = root.querySelector("[data-gate-table]");
-  const featureDrop = root.querySelector("[data-gate-feature-drop]");
+  const dragStatus = root.querySelector("[data-drag-status]");
   const notebookCloseButton = root.querySelector("[data-notebook-close]");
   const sortPanel = root.querySelector("[data-sort-panel]");
   const volumeButtons = [...root.querySelectorAll("[data-menu-volume]")];
@@ -202,8 +203,7 @@ function initializeSideScroller(root) {
       !(gateAnswerButton instanceof HTMLButtonElement) ||
       !(phase3GateContent instanceof HTMLElement) ||
       !(gateAContent instanceof HTMLElement) ||
-      !(gateTable instanceof HTMLTableElement) ||
-      !(featureDrop instanceof HTMLElement) ||
+      !(dragStatus instanceof HTMLElement) ||
       !(notebookCloseButton instanceof HTMLButtonElement)) {
     throw new Error("The side-scroller page is missing required controls.");
   }
@@ -496,6 +496,7 @@ function initializeSideScroller(root) {
     const cleared = clearSavedRun();
     window.clearTimeout(gateSuccessTimer);
     gateSuccessTimer = null;
+    cancelGateAAutoSolve();
     pendingGateSuccess = null;
     gateOverlay.classList.remove("is-solved");
     const feedback = root.querySelector("[data-gate-feedback]");
@@ -688,6 +689,7 @@ function initializeSideScroller(root) {
     const wasOpened = state.gates[state.interaction.slice("gate-".length)].opened;
     window.clearTimeout(gateSuccessTimer);
     gateSuccessTimer = null;
+    cancelGateAAutoSolve();
     pendingGateSuccess = null;
     gateOverlay.classList.remove("is-solved");
     transition(state, "playing");
@@ -710,23 +712,47 @@ function initializeSideScroller(root) {
     }, 500);
   }
 
+  let gateAAutoSolveTimer = null;
+
+  function cancelGateAAutoSolve() {
+    window.clearTimeout(gateAAutoSolveTimer);
+    gateAAutoSolveTimer = null;
+  }
+
+  // A correct arrangement solves the gate by itself 0.4 seconds later.
+  function scheduleGateAAutoSolve() {
+    cancelGateAAutoSolve();
+    if (state.interaction !== "gate-a" || state.gates.a.opened || !checkGateA(state.gates.a)) return;
+    gateAAutoSolveTimer = window.setTimeout(() => {
+      gateAAutoSolveTimer = null;
+      if (state.interaction === "gate-a" && state.screen === "interacting" && checkGateA(state.gates.a)) {
+        submitActiveGate();
+      }
+    }, 400);
+  }
+
+  function moveGateATag(column, zone) {
+    if (!setGateAZone(state, column, zone)) return false;
+    renderGateA(root, state);
+    persistRun();
+    play("button");
+    scheduleGateAAutoSolve();
+    return true;
+  }
+
   function handleGateAction(event) {
     const target = event.target;
     if (!(target instanceof Element)) return;
-    const labelButton = target.closest("[data-gate-label]");
-    const featureButton = target.closest("[data-gate-feature]");
-    const removeButton = target.closest("[data-gate-remove-feature]");
-    if (labelButton instanceof HTMLButtonElement) {
-      setGateAColumn(state, labelButton.dataset.gateLabel, "label");
+    const move = target.closest("[data-gate-move]");
+    const tag = target.closest(".gate-drag-tag");
+    if (move instanceof HTMLButtonElement) {
+      moveGateATag(move.dataset.gateMove, move.dataset.gateZone);
+      gateAContent.querySelector(`[data-gate-tag="${move.dataset.gateMove}"] .gate-drag-tag`)?.focus();
+    } else if (tag instanceof HTMLElement) {
+      selectGateATag(tag.dataset.dragItem);
       renderGateA(root, state);
-    } else if (featureButton instanceof HTMLButtonElement) {
-      setGateAColumn(state, featureButton.dataset.gateFeature, "feature");
-      renderGateA(root, state);
-    } else if (removeButton instanceof HTMLButtonElement) {
-      removeGateAFeature(state, removeButton.dataset.gateRemoveFeature);
-      renderGateA(root, state);
+      gateAContent.querySelector(`[data-gate-tag="${tag.dataset.dragItem}"] .gate-drag-tag`)?.focus();
     }
-    persistRun();
   }
 
   function submitActiveGate() {
@@ -765,7 +791,7 @@ function initializeSideScroller(root) {
 
   function revealActiveGateAnswer() {
     const gateId = state.interaction?.slice("gate-".length);
-    if (!gateId || state.gates[gateId].attempts < 5) return;
+    if (!gateId || state.gates[gateId].attempts < revealThreshold(state)) return;
     if (gateId === "a") revealGateA(state);
     else if (!revealPhase3Gate(state, gateId)) return;
     renderCurrentGate();
@@ -1277,13 +1303,9 @@ function initializeSideScroller(root) {
   attachDrag(gateAContent, {
     itemSelector: "[data-drag-item]",
     targetSelector: "[data-drag-target]",
-    onDrop(column, role) {
-      if ((column === "price") !== (role === "label")) return false;
-      if (role === "feature" && state.gates.a.features.includes(column)) return false;
-      if (!setGateAColumn(state, column, role)) return false;
-      renderGateA(root, state);
-      persistRun();
-      return true;
+    onDrop: moveGateATag,
+    onStatus: (message) => {
+      dragStatus.textContent = message;
     },
   });
   attachDrag(phase3GateContent, {
@@ -1294,8 +1316,7 @@ function initializeSideScroller(root) {
       return sortEmail(target === "true");
     },
   });
-  gateTable.addEventListener("click", handleGateAction);
-  featureDrop.addEventListener("click", handleGateAction);
+  gateAContent.addEventListener("click", handleGateAction);
   phase3GateContent.addEventListener("click", handlePhase3Click);
   gateOverlay.addEventListener("keydown", handlePhase3Keydown);
   phase3GateContent.addEventListener("input", handlePhase3Input);

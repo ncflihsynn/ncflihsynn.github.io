@@ -80,7 +80,8 @@ function createGateState() {
       features: [],
       completed: false,
     };
-    if (id === "b") Object.assign(gate, { labels: Array(6).fill(null), selectedEmail: 0 });
+    if (id === "a") gate.notUsed = [];
+    if (id === "b") Object.assign(gate, { labels: Array(6).fill(null), selectedEmail: 0, hintCard: null });
     if (id === "c") {
       Object.assign(gate, { step: 0, w1: 0, w2: 0, threshold: 1, inputX1: 0, inputX2: 0 });
     }
@@ -292,7 +293,9 @@ export function isValidRun(run) {
           typeof gate.opened !== "boolean" || typeof gate.answerShown !== "boolean" ||
           typeof gate.completed !== "boolean" ||
           (gate.label !== null && typeof gate.label !== "string") ||
-          !Array.isArray(gate.features) || !gate.features.every((feature) => typeof feature === "string")) {
+          !Array.isArray(gate.features) || !gate.features.every((feature) => typeof feature === "string") ||
+          (gate.notUsed !== undefined && (!Array.isArray(gate.notUsed) ||
+            !gate.notUsed.every((column) => typeof column === "string")))) {
         return false;
       }
       if (run.version >= 4 && (
@@ -413,6 +416,8 @@ export function upgradeRun(run) {
   upgraded.zones.education.hopMs ??= 0;
   upgraded.zones.skills.groundX ??= null;
   upgraded.zones.skills.hopMs ??= 0;
+  upgraded.gates.a.notUsed ??= [];
+  upgraded.gates.b.hintCard ??= null;
   const bridge = upgraded.roadGames.timedBridge;
   if (bridge.segments === undefined) {
     const retractMs = bridge.retractMs ?? 0;
@@ -444,18 +449,30 @@ export function upgradeRun(run) {
   return upgraded;
 }
 
-export function recordGateFailure(gate) {
+// "Show me the answer" appears after 5 failed attempts, or 3 with the Lyceum logic perk.
+export function revealThreshold(run) {
+  return run?.perks?.lyceumLogic === true ? 3 : 5;
+}
+
+export function recordGateFailure(gate, run = null) {
   gate.attempts += 1;
   return {
     attempts: gate.attempts,
     feedback: gate.attempts >= 4 ? "clue" : gate.attempts >= 2 ? "nudge" : "try-again",
-    canReveal: gate.attempts >= 5,
+    canReveal: gate.attempts >= revealThreshold(run),
   };
 }
 
 export function advanceGateHint(gate) {
   gate.hintLevel = Math.min(3, gate.hintLevel + 1);
   return gate.hintLevel;
+}
+
+// The first hint in every gate is free with the Lyceum logic perk: it is not counted in the hints used.
+export function spendHint(run, gate) {
+  const free = run.perks?.lyceumLogic === true && gate.hintLevel === 0;
+  if (!free) run.hintsUsed += 1;
+  return { level: advanceGateHint(gate), free };
 }
 
 export function completeGate(run, gateId, { answerShown = false, term, lesson }) {

@@ -907,17 +907,111 @@
   text-transform: uppercase;
 }
 
+.gate-zone {
+  position: relative;
+  min-height: 4.2rem;
+  padding: 0.5rem;
+  border: 2px solid var(--ink);
+  background-color: var(--paper-dark);
+}
+
+.gate-zone:focus-visible,
+.gate-zone.is-drop-hover {
+  outline: 4px solid var(--accent);
+  outline-offset: 1px;
+  background-color: var(--paper);
+}
+
+.gate-zone h3 {
+  margin: 0 0 0.35rem;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+}
+
+.gate-shelf {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+  padding-top: 1.7rem;
+}
+
+.gate-shelf::before {
+  content: "SHELF";
+  position: absolute;
+  top: 0.35rem;
+  left: 0.5rem;
+  font: 700 0.8rem var(--mono);
+}
+
+.gate-answer-board {
+  display: grid;
+  grid-template-columns: minmax(7rem, 0.7fr) minmax(0, 1.5fr) minmax(0, 1.2fr);
+  gap: 0.6rem;
+  margin-block: 0.6rem;
+}
+
+.gate-zone-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 0.4rem;
+  min-height: 2.2rem;
+}
+
+.gate-zone-tags[data-empty]:empty::after {
+  content: "Drop here";
+  font: 0.7rem var(--mono);
+  opacity: 0.7;
+}
+
+.gate-tag {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border: 2px solid var(--ink);
+  background-color: var(--paper);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.gate-tag.is-selected {
+  outline: 3px solid var(--ink);
+  outline-offset: 1px;
+}
+
 .gate-panel .gate-drag-tag {
   min-height: 2rem;
-  padding: 0.25rem 0.4rem;
+  padding: 0.25rem 0.5rem;
+  background-color: var(--accent);
+  text-transform: uppercase;
   touch-action: none;
   cursor: grab;
 }
 
-.gate-drag-tags {
+.gate-panel .gate-drag-tag.is-dragging {
+  opacity: 0.35;
+}
+
+.gate-panel .gate-drag-tag.is-picked {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.gate-tag-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem;
+  gap: 0.2rem;
+}
+
+.gate-panel .gate-tag-action {
+  min-height: 1.75rem;
+  padding: 0.1rem 0.3rem;
+  background-color: var(--paper);
+  box-shadow: 1px 1px 0 var(--ink);
+  font-size: 0.62rem;
 }
 
 .drag-ghost {
@@ -932,103 +1026,11 @@
   transform: translate(-50%, -50%);
 }
 
-.gate-table .gate-column-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-  margin-top: 0.35rem;
-}
-
-.gate-panel .gate-column-action {
-  min-height: 2rem;
-  padding: 0.25rem 0.35rem;
-  font-size: 0.68rem;
-  box-shadow: 2px 2px 0 var(--ink);
-}
-
 .gate-panel button:disabled {
   opacity: 0.56;
   cursor: not-allowed;
   transform: none;
   box-shadow: 2px 2px 0 var(--ink);
-}
-
-.gate-answer-board {
-  display: grid;
-  grid-template-columns: minmax(7rem, 0.65fr) minmax(0, 1.8fr);
-  gap: 0.75rem;
-  margin-block: 0.75rem;
-}
-
-.gate-answer-board > div {
-  min-height: 5rem;
-  padding: 0.55rem;
-  border: 2px solid var(--ink);
-  background-color: var(--paper-dark);
-}
-
-.gate-answer-board h3 {
-  margin: 0;
-  font-size: 1rem;
-}
-
-.gate-answer-board p {
-  margin: 0.45rem 0 0;
-}
-
-.gate-drop-hint {
-  font-family: var(--mono);
-  font-size: 0.72rem;
-}
-
-.gate-features-box {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: start;
-  gap: 0.35rem;
-  min-height: 2rem;
-  margin-top: 0.45rem;
-}
-
-.gate-feature-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.2rem 0.3rem;
-  border: 1px solid var(--ink);
-  background-color: var(--paper);
-  font-family: var(--mono);
-  font-size: 0.75rem;
-}
-
-.gate-overlay.is-revealing .gate-feature-chip {
-  animation: gate-answer-set 180ms steps(3, end) both;
-}
-
-.gate-overlay.is-revealing .gate-feature-chip:nth-child(2) {
-  animation-delay: 180ms;
-}
-
-.gate-overlay.is-revealing .gate-feature-chip:nth-child(3) {
-  animation-delay: 360ms;
-}
-
-@keyframes gate-answer-set {
-  from {
-    transform: translateY(-8px);
-    opacity: 0.35;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-.gate-feature-chip button {
-  min-height: 1.6rem;
-  padding: 0.15rem 0.25rem;
-  box-shadow: none;
-  font-size: 0.65rem;
 }
 
 .gate-feedback-row {
@@ -1072,9 +1074,19 @@
 }
 
 .gate-actions {
+  position: sticky;
+  bottom: calc(-1 * clamp(0.8rem, 3vw, 1.5rem));
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
+  margin-inline: calc(-1 * clamp(0.8rem, 3vw, 1.5rem));
+  padding: 0.5rem clamp(0.8rem, 3vw, 1.5rem);
+  border-top: 2px solid var(--ink);
+  background-color: var(--paper);
+}
+
+.gate-feedback {
+  white-space: pre-line;
 }
 
 .notebook-panel ol {
@@ -1186,7 +1198,7 @@
   }
 
   .gate-answer-board {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .neuron-stepper {
@@ -1286,8 +1298,7 @@
   .gate-overlay.is-solved .gate-solved-stamp {
     animation: none;
   }
-  .game-controls-legend,
-  .gate-overlay.is-revealing .gate-feature-chip {
+  .game-controls-legend {
     transition: none;
     animation: none;
   }

@@ -1,9 +1,10 @@
-// Gate A puzzle actions and the shared attempt, hint, and notebook framework.
+// Gate A puzzle actions and rendering; attempts, hints, and the notebook use the shared framework in state.js.
 
 import {
-  advanceGateHint,
   completeGate,
   recordGateFailure,
+  revealThreshold,
+  spendHint,
 } from "./state.js";
 import {
   GATE_A_COLUMNS,
@@ -11,107 +12,116 @@ import {
   GATE_A_LABEL,
   GATE_A_LESSON,
   GATE_A_ROWS,
+  GATE_A_ZONES,
   checkGateA,
+  columnZone,
+  explainGateA,
+  placeGateAColumn,
 } from "./puzzles/gate-a.js";
 
 const HINTS = [
   "Look for the column the model must guess.",
-  "The price is the answer; the other columns are clues.",
-  "Set price as the label. Use size, rooms, and district as features.",
+  "Price is the answer. An ID number is no clue.",
+  "Label: price. Features: size, rooms, district. Listing ID: not used.",
 ];
+
+const ZONE_ACTIONS = [
+  ["label", "Set label"],
+  ["feature", "Add feature"],
+  ["notUsed", "Not used"],
+  ["shelf", "Remove"],
+];
+
+function makeElement(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+// The tag the player picked shows its four buttons; the others stay small so the boxes fit on screen.
+let selectedColumn = null;
+
+export function selectGateATag(column) {
+  selectedColumn = GATE_A_COLUMNS.includes(column) ? column : null;
+}
+
+function createTag(column, zone) {
+  const selected = selectedColumn === column;
+  const wrapper = makeElement("div", `gate-tag${selected ? " is-selected" : ""}`);
+  wrapper.dataset.gateTag = column;
+  const handle = makeElement("button", "gate-drag-tag", column);
+  handle.type = "button";
+  handle.dataset.dragItem = column;
+  handle.setAttribute("aria-label", `${column}, in ${zone === "notUsed" ? "not used" : zone}. Drag it, or press Enter to pick it up.`);
+  wrapper.append(handle);
+  if (!selected) return wrapper;
+  const actions = makeElement("span", "gate-tag-actions");
+  for (const [target, text] of ZONE_ACTIONS) {
+    if (target === zone) continue;
+    const button = makeElement("button", "gate-tag-action", text);
+    button.type = "button";
+    button.dataset.gateMove = column;
+    button.dataset.gateZone = target;
+    button.setAttribute("aria-label", `${text}: ${column}`);
+    actions.append(button);
+  }
+  wrapper.append(actions);
+  return wrapper;
+}
 
 export function renderGateA(root, run) {
   const gateAContent = root.querySelector("[data-gate-a-content]");
   const phase3Content = root.querySelector("[data-gate-phase3-content]");
   const title = root.querySelector("[data-gate-title]");
   const instructions = root.querySelector("[data-gate-instructions]");
-  const table = root.querySelector("[data-gate-table]");
   const tableHead = root.querySelector("[data-gate-table-head]");
   const tableBody = root.querySelector("[data-gate-table-body]");
-  const tags = root.querySelector("[data-gate-drag-tags]");
-  const features = root.querySelector("[data-gate-features]");
-  const label = root.querySelector("[data-gate-selected-label]");
   const attempts = root.querySelector("[data-gate-attempts]");
   const feedback = root.querySelector("[data-gate-feedback]");
   const hint = root.querySelector("[data-gate-hint-text]");
   const answerButton = root.querySelector("[data-gate-answer]");
+  const zones = Object.fromEntries(GATE_A_ZONES.map((zone) => [zone, root.querySelector(`[data-gate-zone-box="${zone}"]`)]));
   if (!(gateAContent instanceof HTMLElement) || !(phase3Content instanceof HTMLElement) ||
-      !(title instanceof HTMLElement) ||
-      !(instructions instanceof HTMLElement) ||
-      !(table instanceof HTMLTableElement) || !(tableHead instanceof HTMLTableRowElement) ||
-      !(tableBody instanceof HTMLTableSectionElement) || !(tags instanceof HTMLElement) ||
-      !(features instanceof HTMLElement) ||
-      !(label instanceof HTMLElement) || !(attempts instanceof HTMLElement) ||
-      !(feedback instanceof HTMLElement) || !(hint instanceof HTMLElement) ||
-      !(answerButton instanceof HTMLButtonElement)) {
+      !(title instanceof HTMLElement) || !(instructions instanceof HTMLElement) ||
+      !(tableHead instanceof HTMLTableRowElement) || !(tableBody instanceof HTMLTableSectionElement) ||
+      !(attempts instanceof HTMLElement) || !(feedback instanceof HTMLElement) ||
+      !(hint instanceof HTMLElement) || !(answerButton instanceof HTMLButtonElement) ||
+      !Object.values(zones).every((zone) => zone instanceof HTMLElement)) {
     throw new Error("Gate A overlay markup is incomplete.");
   }
 
   gateAContent.hidden = false;
   phase3Content.hidden = true;
   title.textContent = "Features and label";
-  instructions.textContent = "Choose price as the value to predict. Use size, rooms, and district as inputs.";
+  instructions.textContent = "Drag each column into a box. Then Check.";
   const gate = run.gates.a;
+  if (selectedColumn === null || !GATE_A_COLUMNS.includes(selectedColumn)) {
+    selectedColumn = GATE_A_COLUMNS.find((column) => columnZone(gate, column) === "shelf") ?? null;
+  }
+  for (const zone of GATE_A_ZONES) zones[zone].replaceChildren();
+  for (const column of GATE_A_COLUMNS) {
+    const zone = columnZone(gate, column);
+    zones[zone].append(createTag(column, zone));
+  }
+  zones.label.dataset.empty = gate.label ? "false" : "true";
+  for (const zone of ["feature", "notUsed"]) zones[zone].dataset.empty = zones[zone].children.length ? "false" : "true";
+
   tableHead.replaceChildren();
   tableBody.replaceChildren();
-  tags.replaceChildren();
   for (const column of GATE_A_COLUMNS) {
-    const header = document.createElement("th");
+    const header = makeElement("th", "", column);
     header.scope = "col";
-    const tag = document.createElement("button");
-    tag.type = "button";
-    tag.className = "gate-drag-tag";
-    tag.dataset.dragItem = column;
-    tag.textContent = column;
-    tag.setAttribute("aria-label", `Move ${column}`);
-    tags.append(tag);
-    header.textContent = column;
-    const actionGroup = document.createElement("div");
-    actionGroup.className = "gate-column-actions";
-    const labelAction = document.createElement("button");
-    labelAction.type = "button";
-    labelAction.className = "gate-column-action";
-    labelAction.textContent = gate.label === column ? "Label" : "Set label";
-    labelAction.dataset.gateLabel = column;
-    labelAction.setAttribute("aria-label", `Set ${column} as the label`);
-    const featureAction = document.createElement("button");
-    featureAction.type = "button";
-    featureAction.className = "gate-column-action";
-    featureAction.textContent = gate.features.includes(column) ? "Added" : "Add feature";
-    featureAction.dataset.gateFeature = column;
-    featureAction.setAttribute("aria-label", `Add ${column} to features`);
-    featureAction.disabled = column === gate.label;
-    actionGroup.append(labelAction, featureAction);
-    header.append(actionGroup);
     tableHead.append(header);
   }
   for (const row of GATE_A_ROWS) {
     const tableRow = document.createElement("tr");
-    for (const column of GATE_A_COLUMNS) {
-      const cell = document.createElement("td");
-      cell.textContent = row[column];
-      tableRow.append(cell);
-    }
+    for (const column of GATE_A_COLUMNS) tableRow.append(makeElement("td", "", String(row[column])));
     tableBody.append(tableRow);
   }
 
-  label.textContent = gate.label ?? "No label chosen";
-  features.replaceChildren();
-  for (const feature of gate.features) {
-    const chip = document.createElement("span");
-    chip.className = "gate-feature-chip";
-    const text = document.createElement("span");
-    text.textContent = feature;
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.textContent = "Remove";
-    remove.dataset.gateRemoveFeature = feature;
-    remove.setAttribute("aria-label", `Remove ${feature} from features`);
-    chip.append(text, remove);
-    features.append(chip);
-  }
   attempts.textContent = String(gate.attempts);
-  answerButton.hidden = gate.attempts < 5 || gate.opened;
+  answerButton.hidden = gate.attempts < revealThreshold(run) || gate.opened;
   hint.textContent = gate.hintLevel
     ? `Hint ${gate.hintLevel} of 3: ${HINTS[gate.hintLevel - 1]}`
     : "";
@@ -120,29 +130,15 @@ export function renderGateA(root, run) {
     : feedback.dataset.message ?? "";
   feedback.dataset.message = feedback.textContent;
   feedback.classList.toggle("is-success", gate.opened);
-  feedback.classList.toggle("is-error", !gate.opened && gate.attempts > 0);
+  feedback.classList.toggle("is-error", !gate.opened && gate.attempts > 0 && feedback.textContent !== "");
 }
 
-export function setGateAColumn(run, column, role) {
-  if (!GATE_A_COLUMNS.includes(column) || !["label", "feature"].includes(role)) return false;
-  const gate = run.gates.a;
-  if (gate.opened) return false;
-  if (role === "label") {
-    gate.label = column;
-    gate.features = gate.features.filter((item) => item !== column);
-    return true;
-  }
-  if (column === gate.label) return false;
-  gate.features = gate.features.includes(column)
-    ? gate.features.filter((item) => item !== column)
-    : [...gate.features, column];
-  return true;
+export function setGateAZone(run, column, zone) {
+  selectedColumn = column;
+  return placeGateAColumn(run.gates.a, column, zone);
 }
 
-export function removeGateAFeature(run, column) {
-  run.gates.a.features = run.gates.a.features.filter((item) => item !== column);
-}
-
+// Attempts count only here, when the player presses Check on a wrong arrangement.
 export function submitGateA(run) {
   const gate = run.gates.a;
   if (gate.opened) return { passed: true, canReveal: gate.answerShown };
@@ -150,28 +146,25 @@ export function submitGateA(run) {
     completeGate(run, "a", GATE_A_LESSON);
     return { passed: true, canReveal: false };
   }
-
-  const result = recordGateFailure(gate);
+  const result = recordGateFailure(gate, run);
+  const lines = explainGateA(gate);
   return {
     passed: false,
     canReveal: result.canReveal,
-    feedback: result.feedback === "clue"
-      ? "The answer needs one label and the other three inputs."
-      : result.feedback === "nudge"
-        ? "Close. Check which value the model predicts."
-        : "Not yet. Choose the price column as the label.",
+    feedback: lines.join("\n"),
   };
 }
 
 export function requestGateAHint(run) {
-  run.hintsUsed += 1;
-  return { level: advanceGateHint(run.gates.a), text: HINTS[run.gates.a.hintLevel - 1] };
+  const { level } = spendHint(run, run.gates.a);
+  return { level, text: HINTS[level - 1] };
 }
 
 export function revealGateA(run) {
   const gate = run.gates.a;
   gate.label = GATE_A_LABEL;
   gate.features = [...GATE_A_FEATURES];
+  gate.notUsed = GATE_A_COLUMNS.filter((column) => column !== GATE_A_LABEL && !GATE_A_FEATURES.includes(column));
   completeGate(run, "a", { ...GATE_A_LESSON, answerShown: true });
   return gate;
 }

@@ -111,16 +111,19 @@
             <p class="gate-solved-stamp" aria-hidden="true">SOLVED</p>
             <p id="gate-instructions" data-gate-instructions>Choose price as the value to predict. Use size, rooms, and district as inputs.</p>
             <section data-gate-a-content>
-              <div class="gate-drag-tags" data-gate-drag-tags aria-label="Column tags"></div>
+              <div class="gate-zone gate-shelf" data-drag-target="shelf" data-gate-zone-box="shelf" tabindex="0" aria-label="Shelf of columns"></div>
               <div class="gate-answer-board">
-                <div data-drag-target="label" tabindex="0" aria-label="Label drop target">
+                <div class="gate-zone" data-drag-target="label" tabindex="0" aria-label="Label box. Holds one column.">
                   <h3>Label</h3>
-                  <p data-gate-selected-label>No label chosen</p>
+                  <div class="gate-zone-tags" data-gate-zone-box="label"></div>
                 </div>
-                <div data-drag-target="feature" tabindex="0" aria-label="Features drop target">
+                <div class="gate-zone" data-drag-target="feature" tabindex="0" aria-label="Features box">
                   <h3>Features</h3>
-                  <p class="gate-drop-hint">Drag columns here, or use Add feature.</p>
-                  <div class="gate-features-box" data-gate-features aria-label="Selected features" data-gate-feature-drop></div>
+                  <div class="gate-zone-tags" data-gate-zone-box="feature"></div>
+                </div>
+                <div class="gate-zone" data-drag-target="notUsed" tabindex="0" aria-label="Not used box">
+                  <h3>Not used</h3>
+                  <div class="gate-zone-tags" data-gate-zone-box="notUsed"></div>
                 </div>
               </div>
               <p class="gate-table-label">House examples</p>
@@ -131,6 +134,7 @@
                   <tbody data-gate-table-body></tbody>
                 </table>
               </div>
+              <p class="visually-hidden" data-drag-status role="status" aria-live="polite"></p>
             </section>
             <div class="phase3-gate-content" data-gate-phase3-content hidden></div>
             <div class="gate-feedback-row">
