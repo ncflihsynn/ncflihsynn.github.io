@@ -52,6 +52,9 @@ export function getLevelObjects(viewportWidth) {
   objects.push(box("shutter", "Blocks the way until the plate is pressed", road.crateShutter - 5, road.crateShutter + 5));
   objects.push(box("lever", "Toggles the timed bridge", road.bridge.lever - 14, road.bridge.lever + 14));
   objects.push(box("bridge", "Six segments cross the pit", road.bridge.start, road.bridge.end));
+  if (Number.isFinite(road.bridge.farLever)) {
+    objects.push(box("lever", "Toggles the timed bridge", road.bridge.farLever - 14, road.bridge.farLever + 14));
+  }
   for (const sign of road.signposts) objects.push(box("signpost", "One-line hint", sign.x - 50, sign.x + 50));
   objects.push(box("door", "Final door opens with four stamps", road.finalDoor - 32, road.finalDoor + 32));
   return objects;

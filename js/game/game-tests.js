@@ -45,6 +45,7 @@ import {
 } from "./phase3-gates.js";
 import {
   collideWithSaw,
+  disableCheckpoint,
   getActiveSaws,
   getBridgeSegments,
   getRoadLayout,
@@ -543,27 +544,27 @@ const checks = [
   })),
   {
     group: "Gate A",
-    name: "house label and all features accepted",
-    input: "price; size, rooms, district",
+    name: "house label, features, and listing id accepted",
+    input: "price; size, district; notUsed: listing id",
     expected: "accepted",
-    actual: checkGateA({ label: GATE_A_LABEL, features: GATE_A_FEATURES }) ? "accepted" : "rejected",
-    passed: checkGateA({ label: GATE_A_LABEL, features: GATE_A_FEATURES }),
+    actual: checkGateA({ label: GATE_A_LABEL, features: GATE_A_FEATURES, notUsed: ["listing id"] }) ? "accepted" : "rejected",
+    passed: checkGateA({ label: GATE_A_LABEL, features: GATE_A_FEATURES, notUsed: ["listing id"] }),
   },
   {
     group: "Gate A",
     name: "wrong label rejected",
-    input: "rooms; size, district, price",
+    input: "size; district, price",
     expected: "rejected",
-    actual: checkGateA({ label: "rooms", features: ["size", "district", "price"] }) ? "accepted" : "rejected",
-    passed: !checkGateA({ label: "rooms", features: ["size", "district", "price"] }),
+    actual: checkGateA({ label: "size", features: ["district", "price"], notUsed: ["listing id"] }) ? "accepted" : "rejected",
+    passed: !checkGateA({ label: "size", features: ["district", "price"], notUsed: ["listing id"] }),
   },
   {
     group: "Gate A",
     name: "missing feature rejected",
-    input: "price; size, rooms",
+    input: "price; size",
     expected: "rejected",
-    actual: checkGateA({ label: "price", features: ["size", "rooms"] }) ? "accepted" : "rejected",
-    passed: !checkGateA({ label: "price", features: ["size", "rooms"] }),
+    actual: checkGateA({ label: "price", features: ["size"], notUsed: ["listing id"] }) ? "accepted" : "rejected",
+    passed: !checkGateA({ label: "price", features: ["size"], notUsed: ["listing id"] }),
   },
   {
     group: "Gate attempts",
@@ -722,6 +723,7 @@ const checks = [
       const gate = road.gates.find(({ id }) => id === "a");
       setGateAColumn(run, "price", "label");
       for (const column of GATE_A_FEATURES) setGateAColumn(run, column, "feature");
+      setGateAColumn(run, "listing id", "notUsed");
       submitGateA(run);
       return run.gates.a.openAnimationMs === 600 &&
         !getGateBarriers(run, road, 200).some(({ gateId }) => gateId === "a") &&
@@ -735,6 +737,7 @@ const checks = [
       const gate = road.gates.find(({ id }) => id === "a");
       setGateAColumn(run, "price", "label");
       for (const column of GATE_A_FEATURES) setGateAColumn(run, column, "feature");
+      setGateAColumn(run, "listing id", "notUsed");
       const result = submitGateA(run);
       return result.passed && run.gates.a.openAnimationMs === 600 &&
         !getGateBarriers(run, road, 200).some(({ gateId }) => gateId === "a") &&
@@ -1927,15 +1930,59 @@ addCheck("Ending", "final door stays locked until all four stamps", "open with 3
       run.finalDoor.openAnimationMs > 0 && gone;
   });
 
-addCheck("Ending", "logic moment needs AND, then NOT, for the Projects stamp", "switch A, B, then A",
-  "stamp after the third step", () => {
+addCheck("Ending", "logic moment needs A and B ON for the Projects stamp", "switch A, then B",
+  "stamp after both switches ON", () => {
     const run = createInitialRun();
-    toggleLogicSwitch(run, 0);
-    const first = run.zones.projects.logic.solved;
-    toggleLogicSwitch(run, 1);
-    const and = run.zones.projects.logic.solved && !run.stamps.projects;
-    const last = toggleLogicSwitch(run, 0);
-    return !first && and && last.completed && run.stamps.projects;
+    const first = toggleLogicSwitch(run, 0);
+    const second = toggleLogicSwitch(run, 1);
+    return !first.completed && !run.zones.projects.logic.solved &&
+      second.completed && run.zones.projects.logic.solved && run.stamps.projects;
+  });
+
+addCheck("Road games", "moving platform carries a standing player horizontally", "stand idle on platform",
+  "player x moves with platform", () => {
+    const run = startNewGame();
+    const road = getRoadLayout(640);
+    const platform = road.platforms[0];
+    run.elapsedMs = 0;
+    const initialPlatformX = platform.startX + (Math.sin(0 + platform.phase) + 1) / 2 * platform.travel;
+    run.player.x = initialPlatformX + 10;
+    run.player.y = 300 - platform.yOffset - PLAYER_HEIGHT;
+    run.player.grounded = true;
+    const startX = run.player.x;
+    for (let frame = 0; frame < 20; frame += 1) {
+      updatePhysics(run, { left: false, right: false, run: false }, 1 / 60, 300, 640, false, road);
+      run.elapsedMs += 1000 / 60;
+    }
+    return run.player.grounded && Math.abs(run.player.x - startX) > 5;
+  });
+
+addCheck("Road games", "bridge stays open while player is on it and far lever toggles it", "stand on bridge then flip far lever",
+  "stays open, then toggles", () => {
+    const run = startNewGame();
+    const road = getRoadLayout(640);
+    run.player.x = road.bridge.lever - 16;
+    interactWithRoadObject(run, road);
+    run.player.x = (road.bridge.start + road.bridge.end) / 2;
+    for (let index = 0; index < 400; index += 1) updateRoadProgress(run, road, 25);
+    const stayedOpen = run.roadGames.timedBridge.extending && run.roadGames.timedBridge.segments === 6;
+    run.player.x = road.bridge.farLever - 16;
+    const msg = interactWithRoadObject(run, road);
+    return stayedOpen && msg === "Bridge retracting." && !run.roadGames.timedBridge.extending;
+  });
+
+addCheck("Road games", "R disables checkpoint respawn until passing a flag again", "disable then cross flag",
+  "resets to start, then reactivates", () => {
+    const run = startNewGame();
+    const road = getRoadLayout(640);
+    run.player.x = road.checkpoints[2] + 5;
+    updateRoadProgress(run, road, 16);
+    disableCheckpoint(run);
+    updateRoadProgress(run, road, 16);
+    const stayedDisabled = run.checkpointEnabled === false && run.checkpointX === 0;
+    run.player.x = road.checkpoints[3] + 5;
+    updateRoadProgress(run, road, 16);
+    return stayedDisabled && run.checkpointEnabled === true && run.checkpointX === road.checkpoints[3];
   });
 
 addCheck("Ending", "spot the lie: only the false sign earns the Activities stamp", "check each sign",

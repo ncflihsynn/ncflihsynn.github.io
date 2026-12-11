@@ -215,23 +215,19 @@ function drawLogicBench(context, state, road, floorY, cameraX, viewportWidth, pa
   if (bench.switches[0] - 80 > cameraX + viewportWidth || bench.table + 80 < cameraX) return;
   const near = nearbyMoment(state, road.moments);
   const logic = state.zones.projects.logic;
-  const { andOn, lampOn } = logicOutputs(logic);
+  const { lampOn } = logicOutputs(logic);
   const [aOn, bOn] = logic.switches;
   const wireA = floorY - 92;
   const wireB = floorY - 76;
   const mid = floorY - 84;
   const boxTop = floorY - 104;
-  const smallY = floorY - 142;
+  const lampX = bench.not;
 
   drawWire(context, palette, [[bench.switches[0], floorY - SWITCH_HEIGHT], [bench.switches[0], wireA], [bench.and - 30, wireA]], aOn, elapsedMs, reducedMotion);
   drawWire(context, palette, [[bench.switches[1], floorY - SWITCH_HEIGHT], [bench.switches[1], wireB], [bench.and - 30, wireB]], bOn, elapsedMs, reducedMotion);
-  drawWire(context, palette, [[bench.and + 30, mid], [bench.not - 30, mid]], andOn, elapsedMs, reducedMotion);
-  drawWire(context, palette, [[bench.andLamp, mid], [bench.andLamp, smallY + 20]], andOn, elapsedMs, reducedMotion);
-  drawWire(context, palette, [[bench.not + 30, mid], [bench.lamp - 14, mid]], lampOn, elapsedMs, reducedMotion);
+  drawWire(context, palette, [[bench.and + 30, mid], [lampX - 14, mid]], lampOn, elapsedMs, reducedMotion);
   drawBox(context, palette, bench.and, boxTop, "AND", "and");
-  drawBox(context, palette, bench.not, boxTop, "NOT", "not");
-  drawBulb(context, palette, bench.andLamp, smallY, 0.85, andOn, "AND OUT", elapsedMs, reducedMotion);
-  drawBulb(context, palette, bench.lamp, mid, 1, lampOn, "LAMP", elapsedMs, reducedMotion);
+  drawBulb(context, palette, lampX, mid, 1, lampOn, "LAMP", elapsedMs, reducedMotion);
   bench.switches.forEach((x, index) => {
     drawSwitch(context, palette, x, floorY, logic.switches[index], index === 0 ? "A" : "B");
     if (near?.type === "switch" && near.index === index) {
@@ -241,6 +237,9 @@ function drawLogicBench(context, state, road, floorY, cameraX, viewportWidth, pa
     }
   });
   drawTruthPlate(context, palette, logic, bench.table, floorY, state.zones.projects.solved);
+  if (!state.zones.projects.solved) {
+    tag(context, palette, "Flip A and B ON", bench.and - 44, Math.max(4, boxTop - 28));
+  }
   context.textAlign = "start";
   context.textBaseline = "alphabetic";
 }

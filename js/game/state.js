@@ -53,7 +53,7 @@ function createZoneState() {
       solved: false,
     },
     projects: {
-      logic: { switches: [false, false], rows: [false, false, false, false], notSolved: false, solved: false },
+      logic: { switches: [false, false], rows: [true, false, false, false], notSolved: false, solved: false },
       hourOfCode: { fixed: false, solved: false },
       ev3: { progressMs: 0, steering: 0, solved: false },
       solved: false,
@@ -137,6 +137,7 @@ export function createInitialRun({ easyMode = false } = {}) {
     },
     cameraX: 0,
     checkpointX: 0,
+    checkpointEnabled: true,
     respawns: 0,
     hazardCooldownMs: 0,
     stamps: Object.fromEntries(STAMPS.map((stamp) => [stamp, false])),
@@ -198,6 +199,7 @@ export function isValidRun(run) {
     !isRecord(run.gates) || !isRecord(run.roadGames) || !Array.isArray(run.notebook) ||
     !isNonNegativeInteger(run.hintsUsed)
   )) return false;
+  if (run.checkpointEnabled !== undefined && typeof run.checkpointEnabled !== "boolean") return false;
   if (run.version >= 4 && (
     !Number.isFinite(player.crouchAmount) || player.crouchAmount < 0 ||
     player.crouchAmount > 1 || typeof player.standBlocked !== "boolean" ||
@@ -299,7 +301,8 @@ export function isValidRun(run) {
             !gate.notUsed.every((column) => typeof column === "string")))) {
         return false;
       }
-      if (run.version >= 4 && (
+      if (run.checkpointEnabled !== undefined && typeof run.checkpointEnabled !== "boolean") return false;
+  if (run.version >= 4 && (
         typeof gate.seen !== "boolean" ||
         !Number.isFinite(gate.openAnimationMs) || gate.openAnimationMs < 0 ||
         gate.openAnimationMs > GATE_OPEN_DURATION_MS
@@ -418,8 +421,14 @@ export function upgradeRun(run) {
   upgraded.zones.skills.groundX ??= null;
   upgraded.zones.skills.hopMs ??= 0;
   upgraded.gates.a.notUsed ??= [];
+  const validGateACols = new Set(["size", "district", "listing id", "price"]);
+  if (upgraded.gates.a.label && !validGateACols.has(upgraded.gates.a.label)) upgraded.gates.a.label = null;
+  upgraded.gates.a.features = (upgraded.gates.a.features ?? []).filter((col) => validGateACols.has(col));
+  upgraded.gates.a.notUsed = upgraded.gates.a.notUsed.filter((col) => validGateACols.has(col));
+  upgraded.checkpointEnabled ??= true;
   const logic = upgraded.zones.projects.logic;
-  logic.rows ??= logic.solved || upgraded.zones.projects.solved ? [true, true, true, true] : [false, false, false, false];
+  logic.rows ??= logic.solved || upgraded.zones.projects.solved ? [true, true, true, true] : [true, false, false, false];
+  logic.rows[0] = true;
   upgraded.gates.b.hintCard ??= null;
   const bridge = upgraded.roadGames.timedBridge;
   if (bridge.segments === undefined) {

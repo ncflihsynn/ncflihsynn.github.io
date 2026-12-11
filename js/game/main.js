@@ -73,6 +73,7 @@ import {
 } from "./physics.js";
 import {
   collideWithSaw,
+  disableCheckpoint,
   getActiveSaws,
   getRoadLayout,
   sawPosition,
@@ -147,6 +148,7 @@ function initializeSideScroller(root) {
   const confirmOk = root.querySelector("[data-confirm-ok]");
   const menuNotebookButton = root.querySelector("[data-menu-notebook]");
   const soundButton = root.querySelector("[data-menu-sound]");
+  const menuEasyButton = root.querySelector("[data-menu-easy]");
   const menuControlsButton = root.querySelector("[data-menu-controls]");
   const menuPickupsButton = root.querySelector("[data-menu-pickups]");
   const menuPickupsText = root.querySelector("[data-menu-pickups-text]");
@@ -203,6 +205,7 @@ function initializeSideScroller(root) {
       !(confirmOk instanceof HTMLButtonElement) ||
       !(menuNotebookButton instanceof HTMLButtonElement) ||
       !(soundButton instanceof HTMLButtonElement) ||
+      !(menuEasyButton instanceof HTMLButtonElement) ||
       !(menuControlsButton instanceof HTMLButtonElement) ||
       !(menuPickupsButton instanceof HTMLButtonElement) ||
       !(menuPickupsText instanceof HTMLElement) ||
@@ -231,7 +234,7 @@ function initializeSideScroller(root) {
   setReducedMotion(reducedMotion.matches);
   const isTouchLayout = () => window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 700;
   let savedRun = loadSavedRun();
-  let state = savedRun ? structuredClone(savedRun) : createInitialRun();
+  let state = savedRun ? continueGame(savedRun) : createNewGame(false);
   let viewport = { width: 1, height: 1 };
   let roadLayout = getRoadLayout(1);
   let floorY = 1;
@@ -329,12 +332,7 @@ function initializeSideScroller(root) {
       : Math.max(112, viewport.height - 46);
     const layout = getWorldLayout(viewport.width);
     roadLayout = getRoadLayout(viewport.width);
-    if (!savedRun && state.screen === "title") {
-      state.player.x = roadLayout.checkpoints[0] + 24;
-      state.checkpointX = roadLayout.checkpoints[0];
-    } else {
-      state.player.x = Math.min(state.player.x, layout.worldWidth - PLAYER_WIDTH);
-    }
+    state.player.x = Math.min(state.player.x, layout.worldWidth - PLAYER_WIDTH);
     if (state.roadGames.cratePlate.crateX === 0) {
       state.roadGames.cratePlate.crateX = roadLayout.crate;
     }
@@ -556,7 +554,9 @@ function initializeSideScroller(root) {
     state = createNewGame(easyMode);
     showObjectiveBanner();
     state.player.x = roadLayout.checkpoints[0] + 24;
+    state.player.prevX = state.player.x;
     state.checkpointX = roadLayout.checkpoints[0];
+    state.checkpointEnabled = true;
     state.roadGames.cratePlate.crateX = roadLayout.crate;
     setPlayerGrounded(state, floorY);
     savedRun = null;
@@ -565,17 +565,6 @@ function initializeSideScroller(root) {
     showInterface();
     canvas.focus();
     announceSaveResult("Walk right. Explore.", saved && cleared);
-    if (!controlsSeen) {
-      controlsSeen = true;
-      try {
-        window.localStorage.setItem("resume-game-controls-seen", "1");
-      } catch (error) {
-        console.warn("Could not save the controls preference:", error);
-        announce("Controls preference could not be saved.");
-      }
-      openMenu();
-      openControls(true);
-    }
   }
 
   // The one-line goal shows for six seconds at the start of every new game.
@@ -723,6 +712,9 @@ function initializeSideScroller(root) {
   function syncSoundControls() {
     soundButton.textContent = `Sound: ${isSoundOn() ? "on" : "off"}`;
     soundButton.setAttribute("aria-pressed", String(isSoundOn()));
+    menuEasyButton.textContent = `Easy mode: ${state.easyMode ? "on" : "off"}`;
+    menuEasyButton.setAttribute("aria-pressed", String(state.easyMode));
+    easyToggle.checked = state.easyMode;
     volumeSlider.value = String(getVolume());
     volumeOutput.textContent = `${getVolume()}%`;
     speakerButton.setAttribute("aria-pressed", String(!isSoundOn()));
@@ -1108,7 +1100,10 @@ function initializeSideScroller(root) {
     if (player.grounded && moving && stepIndex !== before.stepIndex &&
         (!player.crouched || stepIndex % 2 === 0)) play("step");
     if (state.roadGames.timedBridge.segments !== before.segments) play("bridgeTick");
-    for (const event of physicsEvents.splice(0)) play(event);
+    for (const event of physicsEvents.splice(0)) {
+      if (event === "fall") addSplash(player.x + PLAYER_WIDTH / 2, floorY + 14);
+      play(event);
+    }
 
     sawWhirMs = Math.max(0, sawWhirMs - deltaMs);
     if (sawWhirMs === 0) {
@@ -1218,6 +1213,18 @@ function initializeSideScroller(root) {
     }
 
     if (state.screen === "interacting") return;
+
+    if (controls.disableCheckpointPressed && !ending) {
+      if (state.checkpointEnabled !== false) {
+        disableCheckpoint(state);
+        addFloater("Restart off", state.player.x + PLAYER_WIDTH / 2, state.player.y - 16);
+        play("button");
+        persistRun();
+        announce("Restart point disabled. Pass a flag to set one.");
+      } else {
+        announce("Restart point already disabled. Pass a flag to set one.");
+      }
+    }
 
     if (ending) {
       updateEnding(deltaSeconds * 1000);
@@ -1406,6 +1413,13 @@ function initializeSideScroller(root) {
     play("button");
     announce(`Sound ${isSoundOn() ? "on" : "off"}.`);
   });
+  menuEasyButton.addEventListener("click", () => {
+    state.easyMode = !state.easyMode;
+    syncSoundControls();
+    persistRun();
+    needsRender = true;
+    announce(`Easy mode ${state.easyMode ? "on" : "off"}.`);
+  });
   volumeSlider.addEventListener("input", () => {
     unlock();
     setVolume(Number(volumeSlider.value));
@@ -1585,8 +1599,36 @@ function initializeSideScroller(root) {
     });
   }
   resizeCanvas();
+  const startX = roadLayout.checkpoints[0] + 24;
+  if (savedRun) {
+    const respawnX = state.checkpointEnabled !== false && state.checkpointX > 0
+      ? state.checkpointX
+      : startX;
+    state.player.x = respawnX;
+    state.player.prevX = respawnX;
+    state.player.velocityX = 0;
+    state.player.velocityY = 0;
+    state.player.targetX = null;
+    state.player.grounded = true;
+    state.player.crouched = false;
+    state.player.crouchAmount = 0;
+    state.player.standBlocked = false;
+    state.player.bridgeFalling = false;
+    setPlayerGrounded(state, floorY);
+    updateCamera(state, viewport.width, true);
+  } else {
+    state.player.x = startX;
+    state.player.prevX = startX;
+    state.checkpointX = roadLayout.checkpoints[0];
+    state.checkpointEnabled = true;
+    state.roadGames.cratePlate.crateX = roadLayout.crate;
+    setPlayerGrounded(state, floorY);
+    updateCamera(state, viewport.width, true);
+    showObjectiveBanner();
+  }
   showInterface();
   syncSoundControls();
   updateStampTray(root, state);
+  canvas.focus({ preventScroll: true });
   startFixedLoop(update, render);
 }

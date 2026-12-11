@@ -77,6 +77,19 @@ export function getGateBarriers(state, road, floorY) {
 }
 
 function resolveHorizontal(player, nextX, solids, worldWidth, state) {
+  const carriedPlatformIndex = wasGrounded && player.dropThroughMs <= 0
+    ? prevPlatforms.findIndex((platform) =>
+      player.x + PLAYER_WIDTH > platform.x &&
+      player.x < platform.x + platform.width &&
+      Math.abs(player.y + currentHeight(player) - platform.y) <= 2,
+    )
+    : -1;
+  if (carriedPlatformIndex >= 0) {
+    const carryDx = movingPlatforms[carriedPlatformIndex].x - prevPlatforms[carriedPlatformIndex].x;
+    player.x = Math.max(0, Math.min(layout.worldWidth - PLAYER_WIDTH, player.x + carryDx));
+    if (player.targetX !== null) player.targetX += carryDx;
+  }
+
   const previousX = player.x;
   player.x = nextX;
 
@@ -134,6 +147,11 @@ function resolveVertical(player, nextY, previousY, floorY, solids, reducedMotion
   if (player.grounded && !wasGrounded && !reducedMotion) player.landMs = 120;
 }
 
+function platformXAt(platform, elapsedMs) {
+  return platform.startX +
+    (Math.sin(elapsedMs / 850 + platform.phase) + 1) / 2 * platform.travel;
+}
+
 export function updatePhysics(
   state,
   controls,
@@ -161,9 +179,13 @@ export function updatePhysics(
       }))
       : []),
   ];
+  const prevPlatforms = (road?.platforms ?? []).map((platform) => ({
+    x: platformXAt(platform, state.elapsedMs),
+    y: floorY - platform.yOffset,
+    width: platform.width,
+  }));
   const movingPlatforms = (road?.platforms ?? []).map((platform) => ({
-    x: platform.startX +
-      (Math.sin(state.elapsedMs / 850 + platform.phase) + 1) / 2 * platform.travel,
+    x: platformXAt(platform, state.elapsedMs + deltaMs),
     y: floorY - platform.yOffset,
     width: platform.width,
     height: 16,
@@ -249,6 +271,19 @@ export function updatePhysics(
     player.velocityX = 0;
   }
 
+  const carriedPlatformIndex = wasGrounded && player.dropThroughMs <= 0
+    ? prevPlatforms.findIndex((platform) =>
+      player.x + PLAYER_WIDTH > platform.x &&
+      player.x < platform.x + platform.width &&
+      Math.abs(player.y + currentHeight(player) - platform.y) <= 2,
+    )
+    : -1;
+  if (carriedPlatformIndex >= 0) {
+    const carryDx = movingPlatforms[carriedPlatformIndex].x - prevPlatforms[carriedPlatformIndex].x;
+    player.x = Math.max(0, Math.min(layout.worldWidth - PLAYER_WIDTH, player.x + carryDx));
+    if (player.targetX !== null) player.targetX += carryDx;
+  }
+
   const previousX = player.x;
   const allSolids = [
     ...staticSolids,
@@ -303,7 +338,9 @@ export function updatePhysics(
     physicsEvents.push("fall");
   }
   if (inPit && player.y > floorY + 120) {
-    player.x = state.checkpointX;
+    const startFallback = road?.checkpoints?.[0] !== undefined ? road.checkpoints[0] + 24 : 0;
+    player.x = state.checkpointEnabled === false ? startFallback : state.checkpointX;
+    player.prevX = player.x;
     player.y = floorY - currentHeight(player);
     player.velocityX = 0;
     player.velocityY = 0;

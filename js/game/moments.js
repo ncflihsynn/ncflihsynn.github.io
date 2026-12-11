@@ -1,4 +1,4 @@
-// Zone moments: the Projects logic bench (AND then NOT) and the Activities spot-the-lie signs.
+// Zone moments: the Projects logic bench (AND gate) and the Activities spot-the-lie signs.
 
 import { SPOT_THE_LIE } from "./data.js";
 
@@ -35,30 +35,32 @@ export function logicRowIndex(switches) {
   return (switches[0] ? 2 : 0) + (switches[1] ? 1 : 0);
 }
 
-// The bench is "AND, then NOT": the lamp is on unless both switches are on.
+// The bench is a direct AND gate: the lamp lights up when both switches are ON.
 export function lampFor(a, b) {
-  return !(a && b);
+  return Boolean(a && b);
 }
 
 export function logicOutputs(logic) {
   const andOn = Boolean(logic.switches[0] && logic.switches[1]);
-  return { andOn, lampOn: !andOn };
+  return { andOn, lampOn: andOn };
 }
 
 export function discoveredRows(logic) {
-  return (logic.rows ?? [false, false, false, false]).filter(Boolean).length;
+  return (logic.rows ?? [true, false, false, false]).filter(Boolean).length;
 }
 
-// Flips one switch. Each new combination fills its row; four rows solve it. Switches keep working afterwards.
+// Flips one switch. Turning both A and B ON lights the lamp and solves the zone. Switches keep working afterwards.
 export function toggleLogicSwitch(run, index) {
   const projects = run.zones.projects;
   const logic = projects.logic;
   if (!(index in logic.switches)) return { changed: false, completed: false };
-  logic.rows ??= [false, false, false, false];
+  logic.rows ??= [true, false, false, false];
+  logic.rows[0] = true;
   logic.rows[logicRowIndex(logic.switches)] = true;
   logic.switches[index] = !logic.switches[index];
   logic.rows[logicRowIndex(logic.switches)] = true;
-  const completed = !projects.solved && logic.rows.every(Boolean);
+  const { lampOn } = logicOutputs(logic);
+  const completed = !projects.solved && lampOn;
   if (completed) {
     projects.solved = true;
     logic.solved = true;
@@ -114,13 +116,17 @@ export function switchAt(moments, floorY, worldX, y) {
 function switchResult(run, index) {
   const result = toggleLogicSwitch(run, index);
   const name = index === 0 ? "A" : "B";
+  const other = index === 0 ? "B" : "A";
   const on = run.zones.projects.logic.switches[index];
+  const { lampOn } = logicOutputs(run.zones.projects.logic);
   return {
     message: result.completed
-      ? "Projects stamp earned."
-      : `Switch ${name} ${on ? "on" : "off"}. ${discoveredRows(run.zones.projects.logic)} of 4 rows.`,
+      ? "Lamp lit! Projects stamp earned."
+      : lampOn
+        ? `Switch ${name} on. Lamp is lit.`
+        : `Switch ${name} ${on ? "on" : "off"}. Flip both A and B on to light the lamp.${on ? ` Next: ${other}.` : ""}`,
     card: result.completed ? "projects" : null,
-    sound: "switchFlip",
+    sound: result.completed ? "correct" : "switchFlip",
   };
 }
 

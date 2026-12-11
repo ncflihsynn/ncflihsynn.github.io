@@ -1,15 +1,15 @@
 // Fixed house examples and pure checks for the feature-label puzzle.
 
-export const GATE_A_COLUMNS = ["size", "rooms", "district", "floor", "year built", "balcony", "listing id", "price"];
+export const GATE_A_COLUMNS = ["size", "district", "listing id", "price"];
 export const GATE_A_LABEL = "price";
-export const GATE_A_FEATURES = Object.freeze(["size", "rooms", "district"]);
-export const GATE_A_OPTIONAL = Object.freeze(["floor", "year built", "balcony"]);
+export const GATE_A_FEATURES = Object.freeze(["size", "district"]);
+export const GATE_A_OPTIONAL = Object.freeze([]);
 export const GATE_A_ID_COLUMN = "listing id";
 export const GATE_A_ZONES = Object.freeze(["shelf", "label", "feature", "notUsed"]);
 export const GATE_A_ROWS = Object.freeze([
-  Object.freeze({ size: "small", rooms: 2, district: "north", floor: 2, "year built": 1985, balcony: "yes", "listing id": 4817, price: "$180k" }),
-  Object.freeze({ size: "medium", rooms: 3, district: "east", floor: 5, "year built": 2012, balcony: "no", "listing id": 2203, price: "$275k" }),
-  Object.freeze({ size: "large", rooms: 5, district: "west", floor: 1, "year built": 1998, balcony: "yes", "listing id": 9051, price: "$410k" }),
+  Object.freeze({ size: "small", district: "north", "listing id": 4817, price: "$180k" }),
+  Object.freeze({ size: "medium", district: "east", "listing id": 2203, price: "$275k" }),
+  Object.freeze({ size: "large", district: "west", "listing id": 9051, price: "$410k" }),
 ]);
 export const GATE_A_LESSON = Object.freeze({
   term: "Features and label",

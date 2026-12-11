@@ -71,6 +71,7 @@ export function getRoadLayout(viewportWidth) {
     start: x(ROAD_MARKS.bridgeStart),
     end: x(ROAD_MARKS.bridgeEnd),
     lever: x(ROAD_MARKS.bridgeStart - 0.08),
+    farLever: x(ROAD_MARKS.bridgeEnd + 0.08),
   };
   return {
     worldWidth: world.worldWidth,
@@ -149,17 +150,41 @@ export function checkpointBefore(checkpoints, xPosition) {
 
 export function advanceCheckpoint(run, checkpoints) {
   for (const checkpoint of checkpoints) {
-    if (run.player.x >= checkpoint) run.checkpointX = checkpoint;
+    if (run.player.x >= checkpoint) {
+      run.checkpointX = checkpoint;
+      run.checkpointEnabled = true;
+    }
   }
+}
+
+export function disableCheckpoint(run) {
+  run.checkpointEnabled = false;
+  run.checkpointX = 0;
+  run.player.prevX = run.player.x;
 }
 
 export function updateRoadProgress(run, road, deltaMs) {
   const previousCheckpoint = run.checkpointX;
+  const previousEnabled = run.checkpointEnabled !== false;
   const previousDuck = run.roadGames.duckCorridor.solved;
   const previousPlatforms = run.roadGames.movingPlatforms.solved;
   const previousCrate = run.roadGames.cratePlate.solved;
   const previousBridge = run.roadGames.timedBridge.solved;
-  if (!run.player.bridgeFalling) advanceCheckpoint(run, road.checkpoints);
+  const prevX = run.player.prevX ?? run.player.x;
+  if (!run.player.bridgeFalling) {
+    if (run.checkpointEnabled === false) {
+      const crossed = road.checkpoints.find((cp) =>
+        (prevX < cp && run.player.x >= cp) || (prevX > cp && run.player.x <= cp),
+      );
+      if (crossed !== undefined) {
+        run.checkpointEnabled = true;
+        run.checkpointX = crossed;
+      }
+    } else {
+      advanceCheckpoint(run, road.checkpoints);
+    }
+  }
+  run.player.prevX = run.player.x;
   if (run.player.x >= road.duckCorridor.end) {
     run.roadGames.duckCorridor.solved = true;
   }
@@ -167,14 +192,22 @@ export function updateRoadProgress(run, road, deltaMs) {
     run.roadGames.movingPlatforms.solved = true;
   }
   const bridge = run.roadGames.timedBridge;
+  const playerCenter = run.player.x + 16;
+  const onBridge = bridge.extending && !run.player.bridgeFalling &&
+    playerCenter >= road.bridge.start - 10 && playerCenter <= road.bridge.end + 10;
   if (bridge.timerMs > 0) {
-    const activeMs = Math.min(bridge.timerMs, deltaMs);
-    moveBridge(bridge, activeMs);
-    bridge.timerMs -= activeMs;
-    if (bridge.timerMs === 0) {
-      bridge.extending = false;
-      bridge.stepMs = 0;
-      moveBridge(bridge, deltaMs - activeMs);
+    if (onBridge) {
+      moveBridge(bridge, deltaMs);
+      bridge.timerMs = Math.max(bridge.timerMs, 2500);
+    } else {
+      const activeMs = Math.min(bridge.timerMs, deltaMs);
+      moveBridge(bridge, activeMs);
+      bridge.timerMs -= activeMs;
+      if (bridge.timerMs === 0) {
+        bridge.extending = false;
+        bridge.stepMs = 0;
+        moveBridge(bridge, deltaMs - activeMs);
+      }
     }
   } else {
     moveBridge(bridge, deltaMs);
@@ -186,7 +219,8 @@ export function updateRoadProgress(run, road, deltaMs) {
     run.roadGames.cratePlate.solved = true;
   }
   return [
-    run.checkpointX !== previousCheckpoint ? "Checkpoint reached." : null,
+    (run.checkpointEnabled !== false && (run.checkpointX !== previousCheckpoint || !previousEnabled))
+      ? "Checkpoint reached." : null,
     !previousDuck && run.roadGames.duckCorridor.solved ? "Corridor cleared." : null,
     !previousPlatforms && run.roadGames.movingPlatforms.solved ? "Platforms crossed." : null,
     !previousCrate && run.roadGames.cratePlate.solved ? "Shutter opened." : null,
@@ -216,7 +250,9 @@ export function interactWithRoadObject(run, road) {
     }
   }
 
-  if (Math.abs(player.x + 16 - road.bridge.lever) <= 68) {
+  const nearBridgeLever = [road.bridge.lever, road.bridge.farLever]
+    .some((lx) => Number.isFinite(lx) && Math.abs(player.x + 16 - lx) <= 68);
+  if (nearBridgeLever) {
     const bridge = run.roadGames.timedBridge;
     bridge.extending = !bridge.extending;
     bridge.timerMs = 6000;

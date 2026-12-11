@@ -56,6 +56,7 @@ const KEY_ACTIONS = new Map([
   ["KeyP", "pause"],
   ["Escape", "menu"],
   ["KeyH", "hint"],
+  ["KeyR", "disableCheckpoint"],
   ["ShiftLeft", "run"],
   ["ShiftRight", "run"],
 ]);
@@ -165,6 +166,7 @@ export function createInputController({ canvas, touchDock, onGroundClick }) {
       pausePressed: pressed.has("pause"),
       menuPressed: pressed.has("menu"),
       hintPressed: pressed.has("hint"),
+      disableCheckpointPressed: pressed.has("disableCheckpoint"),
     };
     pressed.clear();
     return controls;

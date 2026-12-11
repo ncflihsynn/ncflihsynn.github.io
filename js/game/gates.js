@@ -22,7 +22,7 @@ import {
 const HINTS = [
   "Look for the column the model must guess.",
   "Price is the answer. An ID number is no clue.",
-  "Label: price. Features: size, rooms, district. Listing ID: not used.",
+  "Label: price. Features: size, district. Listing ID: not used.",
 ];
 
 const ZONE_ACTIONS = [

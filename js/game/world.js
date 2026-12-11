@@ -22,8 +22,6 @@ const ZONE_LAYOUT = [
 export const WORLD_SCREENS = 12.17;
 const BLOCK_MARKS = [
   [1.44, 1, 28],
-  [2.46, 2, 32],
-  [3.28, 1, 34],
   [7.36, 1, 30],
 ];
 
@@ -133,7 +131,7 @@ function drawWorldZones(context, floorY, cameraX, viewportWidth, zones, palette)
   context.restore();
 }
 
-function drawTiles(context, floorY, cameraX, viewportWidth, blocks, palette, pits = []) {
+function drawTiles(context, floorY, cameraX, viewportWidth, blocks, palette, pits = [], elapsedMs = 0, reducedMotion = false) {
   const firstTile = Math.floor(cameraX / TILE_SIZE) * TILE_SIZE;
   const floorBottom = floorY + 120;
   context.fillStyle = palette.paperDark;
@@ -177,11 +175,30 @@ function drawTiles(context, floorY, cameraX, viewportWidth, blocks, palette, pit
     }
     context.stroke();
   }
+  const waveShift = reducedMotion ? 0 : Math.floor(elapsedMs / 240) % 2 * 6;
   for (const pit of pits) {
     if (pit.end < cameraX - 4 || pit.start > cameraX + viewportWidth + 4) continue;
+    const waterY = floorY + 14;
     context.fillStyle = palette.paper;
-    context.fillRect(pit.start, floorY - 2, pit.end - pit.start, floorBottom - floorY + 2);
+    context.fillRect(pit.start, floorY - 2, pit.end - pit.start, 18);
+    context.fillStyle = "#8bc5dc";
+    context.fillRect(pit.start, waterY, pit.end - pit.start, floorBottom - waterY);
+    context.fillStyle = "#62a9c7";
+    context.fillRect(pit.start, waterY + 14, pit.end - pit.start, Math.max(0, floorBottom - waterY - 14));
     context.strokeStyle = palette.ink;
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(pit.start, waterY);
+    context.lineTo(pit.end, waterY);
+    for (let wx = pit.start + 6 + waveShift; wx < pit.end - 12; wx += 28) {
+      context.moveTo(wx, waterY + 8);
+      context.lineTo(wx + 12, waterY + 8);
+      if (wx + 14 < pit.end - 10) {
+        context.moveTo(wx + 10, waterY + 22);
+        context.lineTo(wx + 20, waterY + 22);
+      }
+    }
+    context.stroke();
     context.lineWidth = 3;
     context.beginPath();
     context.moveTo(pit.start, floorY + 1);
@@ -216,7 +233,8 @@ function drawRoadObjects(
     context.moveTo(checkpoint, floorY);
     context.lineTo(checkpoint, floorY - 44);
     context.stroke();
-    context.fillStyle = checkpoint <= state.checkpointX + 1 ? palette.accent : palette.paper;
+    context.fillStyle = state.checkpointEnabled !== false && checkpoint <= state.checkpointX + 1
+      ? palette.accent : palette.paper;
     context.fillRect(checkpoint, floorY - 44, 18, 12);
     context.strokeRect(checkpoint, floorY - 44, 18, 12);
   }
@@ -648,21 +666,25 @@ function drawRoadObjects(
     drawFinalDoor(context, state, road, floorY, palette);
   }
 
-  if (road.bridge.end >= cameraX - 100 && road.bridge.lever <= cameraX + viewport.width + 100) {
+  const bridgeEndX = road.bridge.farLever ?? road.bridge.end;
+  if (bridgeEndX >= cameraX - 100 && road.bridge.lever <= cameraX + viewport.width + 100) {
     const bridgeState = state.roadGames.timedBridge;
     const bridgeActive = bridgeState.extending;
-    context.fillStyle = palette.paperDark;
-    context.strokeStyle = palette.ink;
-    context.lineWidth = 3;
-    context.fillRect(road.bridge.lever - 14, floorY - 8, 28, 8);
-    context.strokeRect(road.bridge.lever - 14, floorY - 8, 28, 8);
-    context.beginPath();
-    context.moveTo(road.bridge.lever, floorY - 8);
-    context.lineTo(road.bridge.lever + (bridgeActive ? 12 : -12), floorY - 32);
-    context.stroke();
-    if (Math.abs(state.player.x + 16 - road.bridge.lever) <= 68) {
-      drawKeyPrompt(context, palette, { x: road.bridge.lever - 14, y: floorY - 32, width: 28, height: 32 },
-        { avoid: head });
+    const levers = [road.bridge.lever, road.bridge.farLever].filter(Number.isFinite);
+    for (const leverX of levers) {
+      context.fillStyle = palette.paperDark;
+      context.strokeStyle = palette.ink;
+      context.lineWidth = 3;
+      context.fillRect(leverX - 14, floorY - 8, 28, 8);
+      context.strokeRect(leverX - 14, floorY - 8, 28, 8);
+      context.beginPath();
+      context.moveTo(leverX, floorY - 8);
+      context.lineTo(leverX + (bridgeActive ? 12 : -12), floorY - 32);
+      context.stroke();
+      if (Math.abs(state.player.x + 16 - leverX) <= 68) {
+        drawKeyPrompt(context, palette, { x: leverX - 14, y: floorY - 32, width: 28, height: 32 },
+          { avoid: head });
+      }
     }
     for (let index = 0; index < 6; index += 1) {
       const lit = bridgeState.timerMs > index * 1000;
@@ -760,7 +782,7 @@ export function drawWorld(
     road.platformsPit,
     road.bridge,
   ] : [];
-  drawTiles(context, floorY, state.cameraX, width, layout.blocks, palette, pits);
+  drawTiles(context, floorY, state.cameraX, width, layout.blocks, palette, pits, state.elapsedMs, reducedMotion);
   drawRoadObjects(
     context,
     state,
