@@ -77,19 +77,6 @@ export function getGateBarriers(state, road, floorY) {
 }
 
 function resolveHorizontal(player, nextX, solids, worldWidth, state) {
-  const carriedPlatformIndex = wasGrounded && player.dropThroughMs <= 0
-    ? prevPlatforms.findIndex((platform) =>
-      player.x + PLAYER_WIDTH > platform.x &&
-      player.x < platform.x + platform.width &&
-      Math.abs(player.y + currentHeight(player) - platform.y) <= 2,
-    )
-    : -1;
-  if (carriedPlatformIndex >= 0) {
-    const carryDx = movingPlatforms[carriedPlatformIndex].x - prevPlatforms[carriedPlatformIndex].x;
-    player.x = Math.max(0, Math.min(layout.worldWidth - PLAYER_WIDTH, player.x + carryDx));
-    if (player.targetX !== null) player.targetX += carryDx;
-  }
-
   const previousX = player.x;
   player.x = nextX;
 
