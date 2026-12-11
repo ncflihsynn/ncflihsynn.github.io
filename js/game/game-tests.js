@@ -308,13 +308,13 @@ function bridgeWorks(width) {
   run.player.y = 252;
   run.checkpointX = road.checkpoints.filter((position) => position < road.bridge.start).at(-1);
   interactWithRoadObject(run, road);
-  for (let count = 1; count <= 6; count += 1) {
-    updateRoadProgress(run, road, 80);
+  for (let count = 1; count <= 12; count += 1) {
+    updateRoadProgress(run, road, 40);
     const segments = getBridgeSegments(road.bridge, run.roadGames.timedBridge, 300);
-    const segmentWidth = (road.bridge.end - road.bridge.start) / 6;
+    const segmentWidth = (road.bridge.end - road.bridge.start) / 12;
     if (segments.length !== count || segments.some((segment, index) =>
       segment.x !== road.bridge.start + index * segmentWidth ||
-      segment.y > 300 || segment.y < 280 || segment.width !== segmentWidth || segment.height !== 12)) return false;
+      segment.y > 300 || segment.y < 266 || segment.width !== segmentWidth || segment.height !== 10)) return false;
   }
   for (let frame = 0; frame < 360 && run.player.x < road.bridge.end + 36; frame += 1) {
     updatePhysics(run, { left: false, right: true, run: false }, 1 / 60, 300, width, false, road);
@@ -327,10 +327,10 @@ function bridgeWorks(width) {
   run.player.y = 252;
   run.player.grounded = true;
   run.checkpointX = road.checkpoints.filter((position) => position < road.bridge.start).at(-1);
-  for (let count = 5; count >= 0; count -= 1) {
-    updateRoadProgress(run, road, 80);
+  for (let count = 11; count >= 0; count -= 1) {
+    updateRoadProgress(run, road, 40);
     if (getBridgeSegments(road.bridge, run.roadGames.timedBridge, 300).length !== count) return false;
-    for (let frame = 0; frame < 5; frame += 1) {
+    for (let frame = 0; frame < 3; frame += 1) {
       updatePhysics(run, { left: false, right: false, run: false }, 1 / 60, 300, width, false, road);
     }
   }
@@ -351,17 +351,17 @@ function bridgeToggleWorks() {
   const step = (ms) => updateRoadProgress(run, road, ms);
   const count = () => getBridgeSegments(road.bridge, bridge, 300).length;
   pull(); step(240);
-  if (count() !== 3 || !bridge.extending) return false;
-  pull(); step(80);
-  if (count() !== 2 || bridge.extending || bridge.timerMs !== 5920) return false;
-  pull(); step(80);
-  if (count() !== 3 || !bridge.extending || bridge.timerMs !== 5920) return false;
+  if (count() !== 6 || !bridge.extending) return false;
+  pull(); step(40);
+  if (count() !== 5 || bridge.extending || bridge.timerMs !== 5960) return false;
+  pull(); step(40);
+  if (count() !== 6 || !bridge.extending || bridge.timerMs !== 5960) return false;
   step(240);
-  if (count() !== 6) return false;
+  if (count() !== 12) return false;
   pull(); step(480);
   if (count() !== 0 || bridge.extending) return false;
   pull(); step(6000);
-  if (count() !== 6 || bridge.extending || bridge.timerMs !== 0) return false;
+  if (count() !== 12 || bridge.extending || bridge.timerMs !== 0) return false;
   step(480);
   return count() === 0;
 }
@@ -1965,7 +1965,7 @@ addCheck("Road games", "bridge stays open while player is on it and far lever to
     interactWithRoadObject(run, road);
     run.player.x = (road.bridge.start + road.bridge.end) / 2;
     for (let index = 0; index < 400; index += 1) updateRoadProgress(run, road, 25);
-    const stayedOpen = run.roadGames.timedBridge.extending && run.roadGames.timedBridge.segments === 6;
+    const stayedOpen = run.roadGames.timedBridge.extending && run.roadGames.timedBridge.segments === 12;
     run.player.x = road.bridge.farLever - 16;
     const msg = interactWithRoadObject(run, road);
     return stayedOpen && msg === "Bridge retracting." && !run.roadGames.timedBridge.extending;

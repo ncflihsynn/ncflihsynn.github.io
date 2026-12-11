@@ -683,22 +683,106 @@ function drawRoadObjects(
   }
 
   if (road.crateShutter >= cameraX - 80 && road.crate <= cameraX + viewport.width + 80) {
-    context.fillStyle = state.roadGames.cratePlate.carried ? palette.paperDark : palette.accent;
+    const cp = state.roadGames.cratePlate;
+    const pressed = cp.platePressed;
+    const crateDrawX = pressed ? road.plate - 14 : (cp.crateX || road.crate);
+    const crateDrawY = pressed ? floorY - 31 : floorY - 28;
+    const playerCenter = state.player.x + 16;
+
+    // Trigger wire connecting the pressure plate to the mini-door housing.
     context.strokeStyle = palette.ink;
     context.lineWidth = 3;
-    if (!state.roadGames.cratePlate.carried) {
-      context.fillRect(road.crate, floorY - 28, 28, 28);
-      context.strokeRect(road.crate, floorY - 28, 28, 28);
+    context.beginPath();
+    context.moveTo(road.plate + 24, floorY - 2);
+    context.lineTo(road.crateShutter - 9, floorY - 2);
+    context.stroke();
+    if (pressed) {
+      context.save();
+      context.strokeStyle = palette.accent;
+      context.lineWidth = 2;
+      context.setLineDash([6, 6]);
+      context.lineDashOffset = reducedMotion ? 0 : -Math.floor(elapsedMs / 90) * 3;
+      context.beginPath();
+      context.moveTo(road.plate + 24, floorY - 2);
+      context.lineTo(road.crateShutter - 9, floorY - 2);
+      context.stroke();
+      context.restore();
     }
-    drawWorldTag("CRATE", road.crate - 2, floorY - 48);
-    context.fillStyle = state.roadGames.cratePlate.platePressed ? palette.accent : palette.paper;
-    context.fillRect(road.plate - 24, floorY - 7, 48, 7);
-    context.strokeRect(road.plate - 24, floorY - 7, 48, 7);
-    drawWorldTag("PLATE", road.plate - 19, floorY - 25);
-    if (!state.roadGames.cratePlate.platePressed) {
+
+    // Pressure plate: raised when idle, clicked flush when pressed by the crate.
+    const plateTop = pressed ? floorY - 4 : floorY - 9;
+    const plateHeight = pressed ? 4 : 7;
+    if (!pressed) {
       context.fillStyle = palette.ink;
-      context.fillRect(road.crateShutter - 5, floorY - 68, 10, 68);
+      context.fillRect(road.plate - 4, floorY - 3, 8, 3);
     }
+    context.fillStyle = pressed ? palette.accent : palette.paper;
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 2;
+    context.fillRect(road.plate - 24, plateTop, 48, plateHeight);
+    context.strokeRect(road.plate - 24, plateTop, 48, plateHeight);
+    drawWorldTag("PLATE", road.plate - 19, floorY - 26);
+
+    // Crate (either resting on ground/plate or picked up).
+    if (!cp.carried) {
+      const nearCrate = !pressed && Math.abs(playerCenter - (crateDrawX + 14)) <= 58;
+      if (nearCrate) {
+        const rect = { x: crateDrawX, y: crateDrawY, width: 28, height: 28 };
+        drawTargetOutline(context, palette, rect);
+        drawKeyPrompt(context, palette, rect, { avoid: head });
+        drawWorldTag("Click E to pick up", crateDrawX - 38, crateDrawY - 48);
+      } else if (!pressed) {
+        drawWorldTag("CRATE", crateDrawX - 4, crateDrawY - 20);
+      }
+      context.fillStyle = palette.accent;
+      context.strokeStyle = palette.ink;
+      context.lineWidth = 3;
+      context.fillRect(crateDrawX, crateDrawY, 28, 28);
+      context.strokeRect(crateDrawX, crateDrawY, 28, 28);
+      context.strokeStyle = palette.ink;
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.moveTo(crateDrawX + 4, crateDrawY + 4);
+      context.lineTo(crateDrawX + 24, crateDrawY + 24);
+      context.stroke();
+    } else if (Math.abs(playerCenter - road.plate) <= 64) {
+      const rect = { x: road.plate - 24, y: floorY - 12, width: 48, height: 12 };
+      drawKeyPrompt(context, palette, rect, { avoid: head });
+      drawWorldTag("Click E to place", road.plate - 44, floorY - 52);
+    }
+
+    // Mechanical mini-door frame and sliding shutter leaf.
+    const openProgress = pressed
+      ? (reducedMotion ? 1 : Math.min(1, (cp.shutterOpenMs ?? 420) / 420))
+      : 0;
+    const steppedOpen = Math.floor(openProgress * 6) / 6;
+    const frameX = road.crateShutter - 9;
+    const frameTop = floorY - 76;
+    context.fillStyle = palette.paperDark;
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 3;
+    context.strokeRect(frameX, frameTop, 18, 76);
+
+    const doorHeight = Math.max(8, Math.round(66 * (1 - steppedOpen)));
+    if (steppedOpen < 1) {
+      context.fillStyle = palette.ink;
+      context.fillRect(frameX + 2, frameTop + 10, 14, doorHeight);
+      context.fillStyle = palette.paperDark;
+      context.fillRect(frameX + 5, frameTop + 14, 8, Math.max(0, doorHeight - 8));
+      if (doorHeight > 20) {
+        context.fillStyle = palette.accent;
+        context.fillRect(frameX + 6, frameTop + 10 + Math.floor(doorHeight / 2) - 2, 6, 4);
+      }
+    }
+
+    // Top housing box with lock/unlock indicator light.
+    context.fillStyle = palette.paper;
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 2;
+    context.fillRect(road.crateShutter - 12, frameTop - 10, 24, 12);
+    context.strokeRect(road.crateShutter - 12, frameTop - 10, 24, 12);
+    context.fillStyle = pressed ? palette.accent : palette.ink;
+    context.fillRect(road.crateShutter - 4, frameTop - 6, 8, 4);
   }
 
   drawMoments(context, state, road, floorY, cameraX, viewport.width, palette, elapsedMs, reducedMotion);
@@ -736,20 +820,48 @@ function drawRoadObjects(
     }
     const segments = getBridgeSegments(road.bridge, bridgeState, floorY);
     if (segments.length > 0) {
+      // Smooth curved underside arch rib and vertical struts supporting the bridge deck.
       context.strokeStyle = palette.ink;
       context.lineWidth = 2;
       context.beginPath();
-      context.moveTo(road.bridge.start, floorY + 12);
+      context.moveTo(road.bridge.start, floorY + 10);
       for (const segment of segments) {
-        context.lineTo(segment.x + segment.width / 2, segment.y + 12);
+        context.lineTo(segment.x + segment.width / 2, segment.y + 16);
+      }
+      if (segments.length === 12) {
+        context.lineTo(road.bridge.end, floorY + 10);
       }
       context.stroke();
-      for (const segment of segments) {
-        context.fillStyle = palette.ink;
-        context.fillRect(segment.x, segment.y, segment.width, segment.height);
-        context.fillStyle = palette.accent;
-        context.fillRect(segment.x + 1, segment.y + 1, segment.width - 2, segment.height - 2);
+
+      context.beginPath();
+      for (let i = 1; i < segments.length; i += 2) {
+        const seg = segments[i];
+        const cx = seg.x + seg.width / 2;
+        context.moveTo(cx, seg.y + seg.height);
+        context.lineTo(cx, seg.y + 16);
       }
+      context.stroke();
+
+      // Continuous arched deck polygon across the extended segments.
+      const last = segments.at(-1);
+      context.beginPath();
+      context.moveTo(segments[0].x, floorY);
+      for (const seg of segments) {
+        context.lineTo(seg.x + seg.width / 2, seg.y);
+      }
+      context.lineTo(last.x + last.width, segments.length === 12 ? floorY : last.y);
+      context.lineTo(last.x + last.width, (segments.length === 12 ? floorY : last.y) + 10);
+      for (let i = segments.length - 1; i >= 0; i -= 1) {
+        const seg = segments[i];
+        context.lineTo(seg.x + seg.width / 2, seg.y + 10);
+      }
+      context.lineTo(segments[0].x, floorY + 10);
+      context.closePath();
+      context.fillStyle = palette.accent;
+      context.fill();
+      context.strokeStyle = palette.ink;
+      context.lineWidth = 3;
+      context.stroke();
     }
   }
   drawEffects(context, floorY, palette, reducedMotion);

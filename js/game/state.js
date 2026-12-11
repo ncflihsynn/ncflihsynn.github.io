@@ -344,13 +344,15 @@ export function isValidRun(run) {
         !isRecord(cratePlate) || typeof cratePlate.solved !== "boolean" ||
         !Number.isFinite(cratePlate.crateX) || typeof cratePlate.carried !== "boolean" ||
         typeof cratePlate.platePressed !== "boolean" ||
+        (cratePlate.shutterOpenMs !== undefined &&
+          (!Number.isFinite(cratePlate.shutterOpenMs) || cratePlate.shutterOpenMs < 0)) ||
         !isRecord(timedBridge) || typeof timedBridge.solved !== "boolean" ||
         !Number.isFinite(timedBridge.timerMs) || timedBridge.timerMs < 0 ||
         (timedBridge.retractMs !== undefined &&
           (!Number.isFinite(timedBridge.retractMs) || timedBridge.retractMs < 0)) ||
         (timedBridge.segments !== undefined &&
-          (!isNonNegativeInteger(timedBridge.segments) || timedBridge.segments > 6 ||
-           !Number.isFinite(timedBridge.stepMs) || timedBridge.stepMs < 0 || timedBridge.stepMs >= 80 ||
+          (!isNonNegativeInteger(timedBridge.segments) || timedBridge.segments > 12 ||
+           !Number.isFinite(timedBridge.stepMs) || timedBridge.stepMs < 0 || timedBridge.stepMs >= 40 ||
            typeof timedBridge.extending !== "boolean")) ||
         !Number.isFinite(timedBridge.checkpointX) ||
         !run.notebook.every((entry) => isRecord(entry) &&

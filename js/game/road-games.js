@@ -5,10 +5,10 @@ import { getZoneStations } from "./zones.js";
 import { getMomentStations } from "./moments.js";
 import { MAX_SHIELDS } from "./state.js";
 
-export const BRIDGE_SEGMENTS = 6;
-export const BRIDGE_STEP_MS = 80;
+export const BRIDGE_SEGMENTS = 12;
+export const BRIDGE_STEP_MS = 40;
 export const BRIDGE_RETRACT_MS = BRIDGE_SEGMENTS * BRIDGE_STEP_MS;
-export const BRIDGE_ARCH_HEIGHT = 18;
+export const BRIDGE_ARCH_HEIGHT = 34;
 
 // Positions are in screen widths. Everything after Gate D sits SHIFT further right
 // to leave room for the saw corridor.
@@ -140,7 +140,7 @@ export function getBridgeSegments(bridge, bridgeState, floorY) {
       x: bridge.start + index * width,
       y: floorY - arch,
       width,
-      height: 12,
+      height: 10,
       oneWay: true,
       arch: true,
     };
@@ -249,6 +249,10 @@ export function updateRoadProgress(run, road, deltaMs) {
   }
   if (run.roadGames.cratePlate.platePressed) {
     run.roadGames.cratePlate.solved = true;
+    run.roadGames.cratePlate.shutterOpenMs = Math.min(
+      420,
+      (run.roadGames.cratePlate.shutterOpenMs ?? 0) + deltaMs,
+    );
   }
   return [
     (run.checkpointEnabled !== false && (run.checkpointX !== previousCheckpoint || !previousEnabled))
@@ -275,7 +279,9 @@ export function interactWithRoadObject(run, road) {
       run.carriedItem = null;
       cratePlate.crateX = player.x + player.facing * 28;
       if (Math.abs(cratePlate.crateX - road.plate) <= 64) {
+        cratePlate.crateX = road.plate - 14;
         cratePlate.platePressed = true;
+        cratePlate.shutterOpenMs = 0;
         return "Plate pressed. Shutter open.";
       }
       return "Crate dropped.";
