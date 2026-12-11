@@ -43,8 +43,8 @@ export function getRoadLayout(viewportWidth) {
     .filter(([id]) => id.startsWith("gate"))
     .map(([id, ratio]) => ({ id: id.slice(4).toLowerCase(), x: x(ratio) }));
   const checkpoints = [
-    x(0.12), x(0.56), x(2.58), x(3.15), x(4.58), x(4.7), x(5.2), x(5.62),
-    x(7.25), x(7.49), x(8.18), x(8.35), x(8.75), x(10.0), x(10.37),
+    x(0.12), x(0.5), x(2.5), x(3.15), x(4.5), x(4.72), x(5.2), x(5.62),
+    x(7.25), x(7.49), x(8.18), x(8.35), x(8.83), x(10.0), x(10.37),
     x(11.07), x(11.52),
   ];
   const teachingSaw = {
