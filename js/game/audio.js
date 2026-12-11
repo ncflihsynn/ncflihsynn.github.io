@@ -1,9 +1,9 @@
 // Synthesized sound effects with WebAudio only. The game calls play(name); nothing is loaded from files.
 
-const STORAGE_KEY = "resume-game-sound-v1";
+const STORAGE_KEY = "resume-game-sound-v2";
 const MAX_SOUNDS = 8;
-const LEVELS = Object.freeze([0.12, 0.25, 0.4]);
-const LEVEL_NAMES = Object.freeze(["Low", "Medium", "High"]);
+export const DEFAULT_VOLUME = 60;
+const FULL_GAIN = 0.8;
 const REDUCED_MOTION_FACTOR = 0.6;
 export const MAX_SOUND_SECONDS = 0.4;
 
@@ -44,6 +44,8 @@ const RECIPES = {
   controlsOpen: () => [note("triangle", 495, 0.05, 0.2), note("triangle", 660, 0.07, 0.2, 0.06)],
   notebook: () => [noise(0.1, 0.12, 3200), note("triangle", 600, 0.04, 0.12, 0.05)],
   switchFlip: () => [noise(0.015, 0.14, 3200), note("square", 1400, 0.02, 0.1, 0.01), tone("sine", 150, 90, 0.06, 0.22, 0.03)],
+  ready: () => [note("triangle", 660, 0.07, 0.18), note("triangle", 990, 0.1, 0.18, 0.08)],
+  volumeTick: () => [note("square", 1000, 0.03, 0.14)],
   infoCard: () => [note("triangle", 740, 0.04, 0.12), note("triangle", 988, 0.05, 0.12, 0.05)],
   hint: () => [note("triangle", 988, 0.06, 0.2), note("triangle", 1318, 0.09, 0.2, 0.07)],
   swipe: () => [noise(0.1, 0.14, 1800)],
@@ -66,7 +68,7 @@ const GATE_SEQUENCE = Object.freeze([
 ]);
 
 // Sounds that still play in the pause menu; everything else is silent while paused.
-const MENU_SOUNDS = new Set(["button", "menuOpen", "controlsOpen", "notebook", "overlayClose", "overlayOpen"]);
+const MENU_SOUNDS = new Set(["button", "menuOpen", "controlsOpen", "notebook", "overlayClose", "overlayOpen", "volumeTick"]);
 
 export const SOUND_NAMES = Object.freeze([...Object.keys(RECIPES), "gate"]);
 
@@ -74,11 +76,12 @@ let context = null;
 let master = null;
 let noiseBuffer = null;
 let soundOn = true;
-let level = 1;
+let volume = DEFAULT_VOLUME;
 let paused = false;
 let hidden = false;
 let reducedMotion = false;
 let stepFlip = false;
+let readyBlipPending = false;
 let active = [];
 let gateTimers = [];
 let createContext = () => {
@@ -93,6 +96,7 @@ export function soundDuration(name) {
 }
 
 export function setAudioContextFactory(factory) {
+  readyBlipPending = false;
   context = null;
   master = null;
   noiseBuffer = null;
@@ -100,13 +104,19 @@ export function setAudioContextFactory(factory) {
   createContext = factory;
 }
 
+// Percent to gain: squared, so 60 percent is clearly audible but not loud and 100 percent is comfortably loud.
+export function gainForPercent(percent) {
+  const clamped = Math.max(0, Math.min(100, percent));
+  return (clamped / 100) ** 2 * FULL_GAIN;
+}
+
 function applyMasterVolume() {
-  if (master) master.gain.value = soundOn ? LEVELS[level] * (reducedMotion ? REDUCED_MOTION_FACTOR : 1) : 0;
+  if (master) master.gain.value = soundOn ? gainForPercent(volume) * (reducedMotion ? REDUCED_MOTION_FACTOR : 1) : 0;
 }
 
 function savePreferences() {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ on: soundOn, level }));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ on: soundOn, volume }));
   } catch (error) {
     console.warn("Could not save the sound preference:", error);
   }
@@ -115,32 +125,25 @@ function savePreferences() {
 export function loadPreferences() {
   try {
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null");
-    if (saved && typeof saved.on === "boolean" && Number.isInteger(saved.level) &&
-        saved.level >= 0 && saved.level < LEVELS.length) {
+    if (saved && typeof saved.on === "boolean" && Number.isFinite(saved.volume) &&
+        saved.volume >= 0 && saved.volume <= 100) {
       soundOn = saved.on;
-      level = saved.level;
+      volume = Math.round(saved.volume / 5) * 5;
     }
   } catch (error) {
     console.warn("Could not read the sound preference:", error);
   }
   applyMasterVolume();
-  return { on: soundOn, level };
+  return { on: soundOn, volume };
 }
 
 export function isSoundOn() {
   return soundOn;
 }
 
-export function getLevel() {
-  return level;
+export function getVolume() {
+  return volume;
 }
-
-export function getLevelName() {
-  return LEVEL_NAMES[level];
-}
-
-export const VOLUME_LEVEL_NAMES = LEVEL_NAMES;
-export const MASTER_VOLUMES = LEVELS;
 
 export function setSoundOn(value) {
   soundOn = Boolean(value);
@@ -150,12 +153,12 @@ export function setSoundOn(value) {
   return soundOn;
 }
 
-export function setLevel(index) {
-  if (!Number.isInteger(index) || index < 0 || index >= LEVELS.length) return level;
-  level = index;
+export function setVolume(percent) {
+  if (!Number.isFinite(percent)) return volume;
+  volume = Math.max(0, Math.min(100, Math.round(percent / 5) * 5));
   applyMasterVolume();
   savePreferences();
-  return level;
+  return volume;
 }
 
 export function setReducedMotion(value) {
@@ -180,8 +183,15 @@ export function unlock() {
     master = context.createGain();
     master.connect(context.destination);
     applyMasterVolume();
+    readyBlipPending = true;
   }
-  if (context.state === "suspended" && !hidden) void context.resume();
+  if (context.state === "suspended" && !hidden) {
+    void context.resume();
+  }
+  if (readyBlipPending && soundOn) {
+    readyBlipPending = false;
+    play("ready", { force: true });
+  }
   return true;
 }
 

@@ -67,16 +67,19 @@ import { openFinalDoor, summarizeRun } from "./ending.js";
 import { checkLieSign, toggleLogicSwitch } from "./moments.js";
 import { getLevelObjects, longestEmptyStretch, MAX_EMPTY_TILES } from "./level.js";
 import {
+  DEFAULT_VOLUME,
+  gainForPercent,
+  getVolume,
   loadPreferences,
   MAX_SOUND_SECONDS,
   masterGain,
   play,
   setAudioContextFactory,
   setHidden,
-  setLevel,
   setPaused,
   setReducedMotion,
   setSoundOn,
+  setVolume,
   SOUND_NAMES,
   soundDuration,
   unlock,
@@ -1886,17 +1889,18 @@ function fakeAudioContext() {
 }
 
 function withAudio(run) {
-  const SOUND_KEY = "resume-game-sound-v1";
+  const SOUND_KEY = "resume-game-sound-v2";
   const saved = window.localStorage.getItem(SOUND_KEY);
+  const audioContext = fakeAudioContext();
   try {
     window.localStorage.removeItem(SOUND_KEY);
-    setAudioContextFactory(() => fakeAudioContext());
+    setAudioContextFactory(() => audioContext);
     setSoundOn(true);
-    setLevel(1);
+    setVolume(DEFAULT_VOLUME);
     setPaused(false);
     setHidden(false);
     setReducedMotion(false);
-    return run();
+    return run(audioContext);
   } finally {
     setAudioContextFactory(() => null);
     setPaused(false);
@@ -2057,16 +2061,18 @@ addCheck("Sound", "every sound plays and stays under 400 ms", "play each name af
   }));
 
 addCheck("Sound", "at most eight sounds play at once", "play twelve steps",
-  "eight accepted", () => withAudio(() => {
+  "eight accepted", () => withAudio((audioContext) => {
     unlock();
+    audioContext.currentTime = 1;
     let accepted = 0;
     for (let index = 0; index < 12; index += 1) if (play("step")) accepted += 1;
     return accepted === 8;
   }));
 
-addCheck("Sound", "mute, volume level, and reduced motion change the master volume", "toggle each",
-  "0.25 default, 0 muted, quieter reduced", () => withAudio(() => {
+addCheck("Sound", "mute, volume slider, and reduced motion change the master volume", "toggle each",
+  "default 60%, 0 muted, quieter reduced, 0%-100% range", () => withAudio(() => {
     unlock();
+    const expectedDefault = gainForPercent(DEFAULT_VOLUME);
     const normal = masterGain();
     setReducedMotion(true);
     const quiet = masterGain();
@@ -2075,30 +2081,36 @@ addCheck("Sound", "mute, volume level, and reduced motion change the master volu
     const muted = masterGain();
     const blocked = play("jump") === false;
     setSoundOn(true);
-    return normal === 0.25 && quiet < normal && muted === 0 && blocked && masterGain() === 0.25;
+    setVolume(0);
+    const silentAtZero = getVolume() === 0 && masterGain() === 0;
+    setVolume(100);
+    const fullVolume = getVolume() === 100 && masterGain() === gainForPercent(100);
+    setVolume(DEFAULT_VOLUME);
+    return normal === expectedDefault && quiet < normal && muted === 0 && blocked &&
+      masterGain() === expectedDefault && silentAtZero && fullVolume;
   }));
 
 addCheck("Sound", "sound choice is saved, restored, and survives corrupted storage", "save then corrupt",
   "restored; corrupted ignored", () => withAudio(() => {
     setSoundOn(false);
-    setLevel(2);
+    setVolume(85);
     setSoundOn(true);
-    const storedText = window.localStorage.getItem("resume-game-sound-v1");
+    const storedText = window.localStorage.getItem("resume-game-sound-v2");
     const stored = JSON.parse(storedText);
-    setLevel(0);
-    window.localStorage.setItem("resume-game-sound-v1", storedText);
+    setVolume(15);
+    window.localStorage.setItem("resume-game-sound-v2", storedText);
     const restored = loadPreferences();
-    window.localStorage.setItem("resume-game-sound-v1", "{not json");
+    window.localStorage.setItem("resume-game-sound-v2", "{not json");
     const fallback = loadPreferences();
-    return stored.on === true && stored.level === 2 && restored.level === 2 && fallback.level === 2;
+    return stored.on === true && stored.volume === 85 && restored.volume === 85 && fallback.volume === 85;
   }));
 
-addCheck("Sound", "game sounds stop while paused or hidden; menu clicks still play", "pause, then hide",
-  "silent, silent, clicks allowed", () => withAudio(() => {
+addCheck("Sound", "game sounds stop while paused or hidden; menu clicks and slider ticks still play", "pause, then hide",
+  "silent, silent, menu sounds allowed", () => withAudio(() => {
     unlock();
     setPaused(true);
     const silent = play("jump") === false && play("step") === false;
-    const click = play("button") === true;
+    const click = play("button") === true && play("volumeTick") === true;
     setPaused(false);
     setHidden(true);
     const hiddenSilent = play("button") === false;

@@ -57,6 +57,13 @@
           <a class="plain-resume-link" href="about.html#resume-summary">Skip game, read plain resume</a>
           <button class="pause-button" type="button" data-pause-game aria-label="Pause game">Pause</button>
           <button class="pause-button" type="button" data-menu-open>Menu</button>
+          <button class="pause-button speaker-button" type="button" data-speaker aria-pressed="false" aria-label="Sound on. Press to mute.">
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="speaker-icon">
+              <path class="speaker-body" d="M3 9 H8 L13 5 V19 L8 15 H3 Z"></path>
+              <path class="speaker-waves" d="M16 9 L18 12 L16 15 M19 6 L22 12 L19 18"></path>
+              <path class="speaker-x" d="M16 8 L22 16 M22 8 L16 16"></path>
+            </svg>
+          </button>
         </div>
         <div class="game-title-screen" data-title-screen>
           <p class="game-title-kicker">HN / 01</p>
@@ -176,10 +183,8 @@
               <button type="button" data-menu-pickups aria-expanded="false">What I picked up</button>
             </div>
             <div class="menu-volume" role="group" aria-label="Volume">
-              <span class="menu-volume-label">Volume</span>
-              <button type="button" data-menu-volume="0" aria-pressed="false">Low</button>
-              <button type="button" data-menu-volume="1" aria-pressed="true">Medium</button>
-              <button type="button" data-menu-volume="2" aria-pressed="false">High</button>
+              <label class="menu-volume-label" for="menu-volume-slider">Volume <output data-menu-volume-output for="menu-volume-slider">60%</output></label>
+              <input id="menu-volume-slider" class="volume-slider" type="range" min="0" max="100" step="5" value="60" data-menu-volume-slider>
               <button type="button" data-menu-sound-test>Sound test</button>
             </div>
             <div data-menu-pickups-text hidden aria-live="polite"></div>

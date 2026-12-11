@@ -45,13 +45,13 @@ import {
   visibleInfoCards,
 } from "./infocards.js";
 import {
-  getLevel,
+  getVolume,
   isSoundOn,
   isUnlocked,
   loadPreferences,
   play,
   setHidden,
-  setLevel,
+  setVolume,
   setPaused,
   setReducedMotion,
   setSoundOn,
@@ -165,7 +165,9 @@ function initializeSideScroller(root) {
   const dragStatus = root.querySelector("[data-drag-status]");
   const notebookCloseButton = root.querySelector("[data-notebook-close]");
   const sortPanel = root.querySelector("[data-sort-panel]");
-  const volumeButtons = [...root.querySelectorAll("[data-menu-volume]")];
+  const volumeSlider = root.querySelector("[data-menu-volume-slider]");
+  const volumeOutput = root.querySelector("[data-menu-volume-output]");
+  const speakerButton = root.querySelector("[data-speaker]");
   const soundTestButton = root.querySelector("[data-menu-sound-test]");
   const finalFade = root.querySelector("[data-final-fade]");
   const finalOverlay = root.querySelector("[data-final-overlay]");
@@ -182,7 +184,8 @@ function initializeSideScroller(root) {
       !(plaqueText instanceof HTMLElement) || !(plaqueClose instanceof HTMLButtonElement) ||
       !(menuOverlay instanceof HTMLElement) ||
       !(sortPanel instanceof HTMLElement) || !(soundTestButton instanceof HTMLButtonElement) ||
-      volumeButtons.length !== 3 ||
+      !(volumeSlider instanceof HTMLInputElement) || !(volumeOutput instanceof HTMLElement) ||
+      !(speakerButton instanceof HTMLButtonElement) ||
       !(finalFade instanceof HTMLElement) || !(finalOverlay instanceof HTMLElement) ||
       !(finalSheet instanceof HTMLElement) || !(finalAgainButton instanceof HTMLButtonElement) ||
       !(finalPrintButton instanceof HTMLButtonElement) ||
@@ -710,9 +713,11 @@ function initializeSideScroller(root) {
   function syncSoundControls() {
     soundButton.textContent = `Sound: ${isSoundOn() ? "on" : "off"}`;
     soundButton.setAttribute("aria-pressed", String(isSoundOn()));
-    volumeButtons.forEach((button) => {
-      button.setAttribute("aria-pressed", String(Number(button.dataset.menuVolume) === getLevel()));
-    });
+    volumeSlider.value = String(getVolume());
+    volumeOutput.textContent = `${getVolume()}%`;
+    speakerButton.setAttribute("aria-pressed", String(!isSoundOn()));
+    speakerButton.setAttribute("aria-label", isSoundOn() ? "Sound on. Press to mute." : "Sound muted. Press to unmute.");
+    speakerButton.classList.toggle("is-muted", !isSoundOn());
   }
 
   function openZoneSign() {
@@ -1336,12 +1341,12 @@ function initializeSideScroller(root) {
   window.addEventListener("keydown", () => {
     if (!isUnlocked()) unlock();
   });
-  root.addEventListener("pointerdown", () => {
+  window.addEventListener("pointerdown", () => {
     if (!isUnlocked()) unlock();
-  });
+  }, true);
   root.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest("button") : null;
-    if (button && !button.matches("[data-menu-sound], [data-menu-volume], [data-menu-sound-test], [data-email-bucket]")) {
+    if (button && !button.matches("[data-menu-sound], [data-speaker], [data-menu-sound-test], [data-email-bucket]")) {
       play("button");
     }
   });
@@ -1385,11 +1390,19 @@ function initializeSideScroller(root) {
     play("button");
     announce(`Sound ${isSoundOn() ? "on" : "off"}.`);
   });
-  volumeButtons.forEach((button) => button.addEventListener("click", () => {
-    setLevel(Number(button.dataset.menuVolume));
+  volumeSlider.addEventListener("input", () => {
+    unlock();
+    setVolume(Number(volumeSlider.value));
     syncSoundControls();
-    play("button");
-  }));
+    play("volumeTick");
+  });
+  speakerButton.addEventListener("click", () => {
+    unlock();
+    setSoundOn(!isSoundOn());
+    syncSoundControls();
+    if (isSoundOn()) play("button");
+    announce(`Sound ${isSoundOn() ? "on" : "muted"}.`);
+  });
   soundTestButton.addEventListener("click", () => {
     unlock();
     soundTestButton.disabled = true;
@@ -1557,6 +1570,7 @@ function initializeSideScroller(root) {
   }
   resizeCanvas();
   showInterface();
+  syncSoundControls();
   updateStampTray(root, state);
   startFixedLoop(update, render);
 }
