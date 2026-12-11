@@ -16,6 +16,11 @@ export function startFixedLoop(update, render) {
     accumulator += Math.min(250, now - previousTime);
     previousTime = now;
 
+    // Avoid 0-step / 2-step micro-judder when vsync intervals jitter slightly below 16.67 ms.
+    if (accumulator >= STEP_MS - 1.5 && accumulator < STEP_MS) {
+      accumulator = STEP_MS;
+    }
+
     let steps = 0;
     while (accumulator >= STEP_MS && steps < MAX_STEPS_PER_FRAME) {
       update(STEP_MS / 1000);

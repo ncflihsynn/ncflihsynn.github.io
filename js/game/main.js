@@ -136,6 +136,7 @@ function initializeSideScroller(root) {
   const newGameButton = root.querySelector("[data-new-game]");
   const continueButton = root.querySelector("[data-continue-game]");
   const pauseButton = root.querySelector("[data-pause-game]");
+  const restartGameButton = root.querySelector("[data-restart-game]");
   const menuButton = root.querySelector("[data-menu-open]");
   const gateMenuButton = root.querySelector("[data-gate-menu]");
   const menuResumeButton = root.querySelector("[data-menu-resume]");
@@ -168,7 +169,7 @@ function initializeSideScroller(root) {
   const notebookCloseButton = root.querySelector("[data-notebook-close]");
   const sortPanel = root.querySelector("[data-sort-panel]");
   const volumeSlider = root.querySelector("[data-menu-volume-slider]");
-  const volumeOutput = root.querySelector("[data-menu-volume-output]");
+  const volumeInput = root.querySelector("[data-menu-volume-input]");
   const speakerButton = root.querySelector("[data-speaker]");
   const soundTestButton = root.querySelector("[data-menu-sound-test]");
   const finalFade = root.querySelector("[data-final-fade]");
@@ -186,7 +187,7 @@ function initializeSideScroller(root) {
       !(plaqueText instanceof HTMLElement) || !(plaqueClose instanceof HTMLButtonElement) ||
       !(menuOverlay instanceof HTMLElement) ||
       !(sortPanel instanceof HTMLElement) || !(soundTestButton instanceof HTMLButtonElement) ||
-      !(volumeSlider instanceof HTMLInputElement) || !(volumeOutput instanceof HTMLElement) ||
+      !(volumeSlider instanceof HTMLInputElement) || !(volumeInput instanceof HTMLInputElement) ||
       !(speakerButton instanceof HTMLButtonElement) ||
       !(finalFade instanceof HTMLElement) || !(finalOverlay instanceof HTMLElement) ||
       !(finalSheet instanceof HTMLElement) || !(finalAgainButton instanceof HTMLButtonElement) ||
@@ -195,6 +196,7 @@ function initializeSideScroller(root) {
       !(newGameButton instanceof HTMLButtonElement) ||
       !(continueButton instanceof HTMLButtonElement) ||
       !(pauseButton instanceof HTMLButtonElement) ||
+      !(restartGameButton instanceof HTMLButtonElement) ||
       !(menuButton instanceof HTMLButtonElement) ||
       !(gateMenuButton instanceof HTMLButtonElement) ||
       !(menuResumeButton instanceof HTMLButtonElement) ||
@@ -234,6 +236,10 @@ function initializeSideScroller(root) {
   setReducedMotion(reducedMotion.matches);
   const isTouchLayout = () => window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 700;
   let savedRun = loadSavedRun();
+  if (savedRun?.completed) {
+    clearSavedRun();
+    savedRun = null;
+  }
   let state = savedRun ? continueGame(savedRun) : createNewGame(false);
   let viewport = { width: 1, height: 1 };
   let roadLayout = getRoadLayout(1);
@@ -245,6 +251,8 @@ function initializeSideScroller(root) {
   let gateSuccessTimer = null;
   let pendingGateSuccess = null;
   let menuOpen = false;
+  let restartPausedGame = false;
+  let volumeTickAt = 0;
   let confirmAction = null;
   let confirmOpener = null;
   let notebookOpener = null;
@@ -360,6 +368,8 @@ function initializeSideScroller(root) {
     easyToggle.disabled = state.screen !== "title";
     pauseButton.hidden = state.screen === "title" || state.screen === "resumeScreen";
     pauseButton.disabled = state.screen === "title" || state.screen === "resumeScreen";
+    restartGameButton.hidden = pauseButton.hidden;
+    restartGameButton.disabled = pauseButton.disabled;
     menuButton.hidden = pauseButton.hidden;
     menuButton.disabled = pauseButton.disabled;
     pauseButton.textContent = paused ? "Resume" : "Pause";
@@ -524,7 +534,9 @@ function initializeSideScroller(root) {
   }
 
   function beginNewGame(easyMode = easyToggle.checked) {
-    if (state.screen !== "title" && state.screen !== "resumeScreen" && !menuOpen) return;
+    if (state.screen !== "title" && state.screen !== "resumeScreen" &&
+        state.screen !== "paused" && !menuOpen) return;
+    restartPausedGame = false;
     ending = null;
     clearInfoCards(infoCards);
     infoCardView.clear();
@@ -640,7 +652,13 @@ function initializeSideScroller(root) {
     if (confirmOverlay.hidden) return;
     confirmOverlay.hidden = true;
     confirmAction = null;
-    if (restoreFocus && confirmOpener instanceof HTMLElement && !menuOverlay.hidden) confirmOpener.focus();
+    if (restoreFocus && restartPausedGame) {
+      restartPausedGame = false;
+      resumeGame();
+      restartGameButton.focus();
+    } else if (restoreFocus && confirmOpener instanceof HTMLElement && !menuOverlay.hidden) {
+      confirmOpener.focus();
+    }
     confirmOpener = null;
   }
 
@@ -716,7 +734,7 @@ function initializeSideScroller(root) {
     menuEasyButton.setAttribute("aria-pressed", String(state.easyMode));
     easyToggle.checked = state.easyMode;
     volumeSlider.value = String(getVolume());
-    volumeOutput.textContent = `${getVolume()}%`;
+    if (document.activeElement !== volumeInput) volumeInput.value = String(getVolume());
     speakerButton.setAttribute("aria-pressed", String(!isSoundOn()));
     speakerButton.setAttribute("aria-label", isSoundOn() ? "Sound on. Press to mute." : "Sound muted. Press to unmute.");
     speakerButton.classList.toggle("is-muted", !isSoundOn());
@@ -1101,7 +1119,11 @@ function initializeSideScroller(root) {
         (!player.crouched || stepIndex % 2 === 0)) play("step");
     if (state.roadGames.timedBridge.segments !== before.segments) play("bridgeTick");
     for (const event of physicsEvents.splice(0)) {
-      if (event === "fall") addSplash(player.x + PLAYER_WIDTH / 2, floorY + 14);
+      if (event === "fall") {
+        const playerCenter = player.x + PLAYER_WIDTH / 2;
+        const inLava = roadLayout && playerCenter >= roadLayout.bridge.start && playerCenter <= roadLayout.bridge.end;
+        addSplash(playerCenter, floorY + 14, inLava ? "lava" : "water");
+      }
       play(event);
     }
 
@@ -1124,7 +1146,15 @@ function initializeSideScroller(root) {
   }
 
   function updateRoad(deltaMs) {
+    const shieldsBeforeRoad = state.shields;
     const messages = updateRoadProgress(state, roadLayout, deltaMs);
+    if (state.shields > shieldsBeforeRoad) {
+      addFloater("+1 shield", state.player.x + PLAYER_WIDTH / 2, state.player.y - 18);
+      play("shieldEarned");
+      updateStampTray(root, state);
+      persistRun();
+      announce("Shield collected.");
+    }
     if (messages.length) announce(messages.at(-1));
     if (messages.includes("Checkpoint reached.")) play("checkpoint");
     state.hazardCooldownMs = Math.max(0, state.hazardCooldownMs - deltaMs);
@@ -1215,14 +1245,16 @@ function initializeSideScroller(root) {
     if (state.screen === "interacting") return;
 
     if (controls.disableCheckpointPressed && !ending) {
-      if (state.checkpointEnabled !== false) {
-        disableCheckpoint(state);
-        addFloater("Restart off", state.player.x + PLAYER_WIDTH / 2, state.player.y - 16);
+      if (state.checkpointEnabled !== false && state.checkpointX > 0) {
+        const nextCp = disableCheckpoint(state, roadLayout);
+        addFloater(nextCp > 0 ? "Checkpoint reset" : "Restart off", state.player.x + PLAYER_WIDTH / 2, state.player.y - 16);
         play("button");
         persistRun();
-        announce("Restart point disabled. Pass a flag to set one.");
+        announce(nextCp > 0
+          ? "Last checkpoint reset. Reverted to previous flag."
+          : "Restart point reset to start. Pass a flag to set one.");
       } else {
-        announce("Restart point already disabled. Pass a flag to set one.");
+        announce("Restart point already at start. Pass a flag to set one.");
       }
     }
 
@@ -1303,7 +1335,7 @@ function initializeSideScroller(root) {
     updateSortPanel();
 
     saveElapsedMs += deltaSeconds * 1000;
-    if (saveElapsedMs >= 1000) {
+    if (saveElapsedMs >= 3000) {
       const saved = persistRun();
       if (!saved && !saveWarningShown) announce("Progress could not be saved.");
       saveWarningShown = !saved;
@@ -1375,6 +1407,17 @@ function initializeSideScroller(root) {
   });
   reducedMotion.addEventListener("change", () => setReducedMotion(reducedMotion.matches));
   newGameButton.addEventListener("click", () => beginNewGame(easyToggle.checked));
+  restartGameButton.addEventListener("click", () => {
+    if (!["playing", "interacting", "paused"].includes(state.screen)) return;
+    if (state.screen !== "paused") {
+      pauseGame();
+      restartPausedGame = true;
+    }
+    openConfirm(
+      { title: "Restart game?", text: "This starts a new run from the beginning.", ok: "Restart" },
+      () => beginNewGame(state.easyMode),
+    );
+  });
   menuButton.addEventListener("click", openMenu);
   gateMenuButton.addEventListener("click", openMenu);
   menuResumeButton.addEventListener("click", closeMenu);
@@ -1424,7 +1467,28 @@ function initializeSideScroller(root) {
     unlock();
     setVolume(Number(volumeSlider.value));
     syncSoundControls();
+    const now = performance.now();
+    if (now - volumeTickAt >= 45) {
+      volumeTickAt = now;
+      play("volumeTick");
+    }
+  });
+  volumeInput.addEventListener("input", () => {
+    if (volumeInput.value === "") return;
+    const raw = Number(volumeInput.value);
+    if (!Number.isFinite(raw)) return;
+    unlock();
+    setVolume(Math.max(0, Math.min(100, raw)));
+    volumeSlider.value = String(getVolume());
+  });
+  volumeInput.addEventListener("change", () => {
+    const raw = Number(volumeInput.value);
+    setVolume(Number.isFinite(raw) ? raw : getVolume());
+    syncSoundControls();
     play("volumeTick");
+  });
+  volumeInput.addEventListener("blur", () => {
+    syncSoundControls();
   });
   speakerButton.addEventListener("click", () => {
     unlock();
@@ -1602,7 +1666,7 @@ function initializeSideScroller(root) {
   const startX = roadLayout.checkpoints[0] + 24;
   if (savedRun) {
     const respawnX = state.checkpointEnabled !== false && state.checkpointX > 0
-      ? state.checkpointX
+      ? (state.checkpointX <= roadLayout.checkpoints[0] + 1 ? startX : state.checkpointX + 10)
       : startX;
     state.player.x = respawnX;
     state.player.prevX = respawnX;

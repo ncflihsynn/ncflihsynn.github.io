@@ -39,7 +39,7 @@ export function getLevelObjects(viewportWidth) {
   objects.push(box("ledge", "Safe waiting zone between saws", road.duckCorridor.safeLedge.start, road.duckCorridor.safeLedge.end));
 
   for (const switchX of logic.switches) objects.push(box("switch", "Floor switch for the AND gate", switchX - 20, switchX + 20));
-  objects.push(box("logic", "AND and NOT gate drawing with lamps", logic.and - 28, logic.notLamp + 12));
+  objects.push(box("logic", "AND gate drawing with lamp and truth table", logic.and - 28, logic.table + 54));
   for (const sign of lie.signs) objects.push(box("lie-sign", "Statement to check with E", sign.x - 59, sign.x + 59));
 
   objects.push(box("pit", "Gap crossed on the moving platform", road.platformsPit.start, road.platformsPit.end));

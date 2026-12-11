@@ -13,6 +13,8 @@ export const GAME_STATES = Object.freeze([
 export const STAMPS = ["education", "skills", "projects", "activities"];
 export const ACTIVE_GATES = ["a", "b", "c", "d"];
 export const GATE_OPEN_DURATION_MS = 600;
+export const MAX_SHIELDS = 5;
+export const SHIELD_PICKUP_COUNT = 3;
 const GATE_IDS = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
 const HINT_KEYS = [
   "education",
@@ -138,11 +140,13 @@ export function createInitialRun({ easyMode = false } = {}) {
     cameraX: 0,
     checkpointX: 0,
     checkpointEnabled: true,
+    checkpointClearedBelowX: 0,
     respawns: 0,
     hazardCooldownMs: 0,
     stamps: Object.fromEntries(STAMPS.map((stamp) => [stamp, false])),
     perks: { lyceumLogic: false, campusBoots: false },
     shields: 0,
+    shieldPickups: Array(SHIELD_PICKUP_COUNT).fill(false),
     soundOn: false,
     carriedItem: null,
     zones: createZoneState(),
@@ -200,6 +204,7 @@ export function isValidRun(run) {
     !isNonNegativeInteger(run.hintsUsed)
   )) return false;
   if (run.checkpointEnabled !== undefined && typeof run.checkpointEnabled !== "boolean") return false;
+  if (run.checkpointClearedBelowX !== undefined && (!Number.isFinite(run.checkpointClearedBelowX) || run.checkpointClearedBelowX < 0)) return false;
   if (run.version >= 4 && (
     !Number.isFinite(player.crouchAmount) || player.crouchAmount < 0 ||
     player.crouchAmount > 1 || typeof player.standBlocked !== "boolean" ||
@@ -221,7 +226,8 @@ export function isValidRun(run) {
       typeof run.perks.lyceumLogic !== "boolean" ||
       typeof run.perks.campusBoots !== "boolean")) return false;
   if (run.shields !== undefined &&
-      (!isNonNegativeInteger(run.shields) || run.shields > 3)) return false;
+      (!isNonNegativeInteger(run.shields) || run.shields > MAX_SHIELDS)) return false;
+  if (run.shieldPickups !== undefined && !hasBooleans(run.shieldPickups)) return false;
   if (run.soundOn !== undefined && typeof run.soundOn !== "boolean") return false;
   if (run.carriedItem !== null && typeof run.carriedItem !== "string") return false;
   if (!Number.isFinite(run.elapsedMs) || run.elapsedMs < 0 || !isNonNegativeInteger(run.moves)) return false;
@@ -302,6 +308,7 @@ export function isValidRun(run) {
         return false;
       }
       if (run.checkpointEnabled !== undefined && typeof run.checkpointEnabled !== "boolean") return false;
+  if (run.checkpointClearedBelowX !== undefined && (!Number.isFinite(run.checkpointClearedBelowX) || run.checkpointClearedBelowX < 0)) return false;
   if (run.version >= 4 && (
         typeof gate.seen !== "boolean" ||
         !Number.isFinite(gate.openAnimationMs) || gate.openAnimationMs < 0 ||
@@ -415,6 +422,8 @@ export function upgradeRun(run) {
   upgraded.zones.activities.checked ??= [false, false, false];
   upgraded.perks ??= { lyceumLogic: false, campusBoots: false };
   upgraded.shields ??= 0;
+  upgraded.shieldPickups ??= Array(SHIELD_PICKUP_COUNT).fill(false);
+  upgraded.checkpointClearedBelowX ??= 0;
   upgraded.soundOn ??= false;
   upgraded.zones.education.groundPositions ??= { fritl: null, ada: null };
   upgraded.zones.education.hopMs ??= 0;

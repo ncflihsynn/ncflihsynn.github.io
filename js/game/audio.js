@@ -128,7 +128,7 @@ export function loadPreferences() {
     if (saved && typeof saved.on === "boolean" && Number.isFinite(saved.volume) &&
         saved.volume >= 0 && saved.volume <= 100) {
       soundOn = saved.on;
-      volume = Math.round(saved.volume / 5) * 5;
+      volume = Math.round(saved.volume);
     }
   } catch (error) {
     console.warn("Could not read the sound preference:", error);
@@ -155,7 +155,7 @@ export function setSoundOn(value) {
 
 export function setVolume(percent) {
   if (!Number.isFinite(percent)) return volume;
-  volume = Math.max(0, Math.min(100, Math.round(percent / 5) * 5));
+  volume = Math.max(0, Math.min(100, Math.round(percent)));
   applyMasterVolume();
   savePreferences();
   return volume;

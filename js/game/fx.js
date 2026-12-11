@@ -49,8 +49,8 @@ export function addPuff(x, y) {
   fx.puffs.push({ x, y, ms: 0 });
 }
 
-export function addSplash(x, y) {
-  fx.splashes.push({ x, y, ms: 0 });
+export function addSplash(x, y, kind = "water") {
+  fx.splashes.push({ x, y, ms: 0, kind });
 }
 
 export function updateFx(deltaMs) {

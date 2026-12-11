@@ -13,7 +13,7 @@ export const ZONE_TAGS = Object.freeze({
 export const ZONE_HINTS = Object.freeze({
   education: "Carry each sign to its year.",
   skills: "Sort each language. Keys 1 and 2.",
-  projects: "Flip A and B. Fill the table.",
+  projects: "Flip both A and B ON to light the lamp.",
   activities: "Find the false sign. Press E.",
 });
 
@@ -48,7 +48,7 @@ export function zoneCard(id) {
     return {
       tag,
       lines: [
-        "NOT after AND: the lamp is on unless both switches are on.",
+        "AND gate: both switches must be ON to light the lamp.",
         `${RESUME_DATA.projects[0].title}: ${firstSentence(RESUME_DATA.projects[0].detail)}`,
       ],
     };

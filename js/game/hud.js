@@ -1,8 +1,8 @@
 // Top bar: stamps, the final door, gates, shields, and perk badges. Totals come from state.js, not from the page.
 
-import { ACTIVE_GATES, STAMPS } from "./state.js";
+import { ACTIVE_GATES, MAX_SHIELDS, STAMPS } from "./state.js";
 
-export const MAX_SHIELDS = 3;
+export { MAX_SHIELDS };
 
 export function hudModel(state) {
   const stamps = STAMPS.filter((stamp) => state.stamps[stamp]).length;

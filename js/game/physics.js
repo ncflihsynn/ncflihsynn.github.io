@@ -107,7 +107,8 @@ function resolveVertical(player, nextY, previousY, floorY, solids, reducedMotion
   if (player.velocityY >= 0) {
     for (const block of solids) {
       if (!overlapsHorizontally(player, block)) continue;
-      if (previousBottom <= block.y && nextBottom >= block.y) {
+      const stepTolerance = block.arch ? 10 : 0;
+      if (previousBottom <= block.y + stepTolerance && nextBottom >= block.y) {
         player.y = block.y - height;
         player.velocityY = 0;
         player.grounded = true;
@@ -326,7 +327,12 @@ export function updatePhysics(
   }
   if (inPit && player.y > floorY + 120) {
     const startFallback = road?.checkpoints?.[0] !== undefined ? road.checkpoints[0] + 24 : 0;
-    player.x = state.checkpointEnabled === false ? startFallback : state.checkpointX;
+    const activeCp = state.checkpointEnabled === false || state.checkpointX <= 0
+      ? startFallback
+      : (road?.checkpoints?.[0] !== undefined && state.checkpointX === road.checkpoints[0]
+        ? road.checkpoints[0] + 24
+        : state.checkpointX + 10);
+    player.x = activeCp;
     player.prevX = player.x;
     player.y = floorY - currentHeight(player);
     player.velocityX = 0;

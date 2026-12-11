@@ -16,12 +16,12 @@ export function getMomentStations(width, zones) {
   const at = (zone, ratio) => zone.start + width * ratio;
   return {
     logic: {
-      switches: [at(projects, 0.3), at(projects, 0.52)],
-      and: at(projects, 0.78),
-      andLamp: at(projects, 0.98),
-      not: at(projects, 1.18),
-      lamp: at(projects, 1.4),
-      table: at(projects, 1.72),
+      switches: [at(projects, 0.24), at(projects, 0.42)],
+      and: at(projects, 0.64),
+      andLamp: at(projects, 0.74),
+      not: at(projects, 0.84),
+      lamp: at(projects, 0.84),
+      table: at(projects, 1.06),
     },
     lie: {
       signs: LIE_SIGNS.map((sign, index) => ({ ...sign, x: at(activities, 0.3 + index * 0.32) })),

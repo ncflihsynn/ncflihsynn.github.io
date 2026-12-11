@@ -3,10 +3,12 @@
 import { clampLayoutWidth, getWorldLayout } from "./world.js";
 import { getZoneStations } from "./zones.js";
 import { getMomentStations } from "./moments.js";
+import { MAX_SHIELDS } from "./state.js";
 
 export const BRIDGE_SEGMENTS = 6;
 export const BRIDGE_STEP_MS = 80;
 export const BRIDGE_RETRACT_MS = BRIDGE_SEGMENTS * BRIDGE_STEP_MS;
+export const BRIDGE_ARCH_HEIGHT = 18;
 
 // Positions are in screen widths. Everything after Gate D sits SHIFT further right
 // to leave room for the saw corridor.
@@ -103,6 +105,11 @@ export function getRoadLayout(viewportWidth) {
       width: duckSaws[1].endX - duckSaws[1].startX + 88,
       bottomOffset: 76,
     }],
+    shieldPickups: [
+      { id: 0, x: x(4.46), yOffset: 54 },
+      { id: 1, x: x(4.74), yOffset: 54 },
+      { id: 2, x: x(7.18), yOffset: 54 },
+    ],
     finalDoor: x(ROAD_MARKS.finalDoor),
   };
 }
@@ -126,13 +133,18 @@ export function getActiveSaws(run, road) {
 
 export function getBridgeSegments(bridge, bridgeState, floorY) {
   const width = (bridge.end - bridge.start) / BRIDGE_SEGMENTS;
-  return Array.from({ length: bridgeState.segments }, (_, index) => ({
-    x: bridge.start + index * width,
-    y: floorY,
-    width,
-    height: 12,
-    oneWay: true,
-  }));
+  return Array.from({ length: bridgeState.segments }, (_, index) => {
+    const t = (index + 0.5) / BRIDGE_SEGMENTS;
+    const arch = Math.round(Math.sin(t * Math.PI) * BRIDGE_ARCH_HEIGHT);
+    return {
+      x: bridge.start + index * width,
+      y: floorY - arch,
+      width,
+      height: 12,
+      oneWay: true,
+      arch: true,
+    };
+  });
 }
 
 function moveBridge(bridge, deltaMs) {
@@ -149,18 +161,28 @@ export function checkpointBefore(checkpoints, xPosition) {
 }
 
 export function advanceCheckpoint(run, checkpoints) {
+  const floor = run.checkpointClearedBelowX ?? 0;
   for (const checkpoint of checkpoints) {
-    if (run.player.x >= checkpoint) {
+    if (checkpoint >= floor && run.player.x >= checkpoint) {
       run.checkpointX = checkpoint;
       run.checkpointEnabled = true;
     }
   }
 }
 
-export function disableCheckpoint(run) {
-  run.checkpointEnabled = false;
-  run.checkpointX = 0;
+export function disableCheckpoint(run, road = null) {
+  const active = run.checkpointX ?? 0;
+  const previous = road?.checkpoints?.filter((cp) => cp < active - 1).at(-1) ?? 0;
+  run.checkpointClearedBelowX = Math.max(run.checkpointClearedBelowX ?? 0, active + 1);
+  if (previous > 0) {
+    run.checkpointX = previous;
+    run.checkpointEnabled = true;
+  } else {
+    run.checkpointEnabled = false;
+    run.checkpointX = 0;
+  }
   run.player.prevX = run.player.x;
+  return run.checkpointX;
 }
 
 export function updateRoadProgress(run, road, deltaMs) {
@@ -172,19 +194,29 @@ export function updateRoadProgress(run, road, deltaMs) {
   const previousBridge = run.roadGames.timedBridge.solved;
   const prevX = run.player.prevX ?? run.player.x;
   if (!run.player.bridgeFalling) {
-    if (run.checkpointEnabled === false) {
-      const crossed = road.checkpoints.find((cp) =>
-        (prevX < cp && run.player.x >= cp) || (prevX > cp && run.player.x <= cp),
-      );
-      if (crossed !== undefined) {
-        run.checkpointEnabled = true;
-        run.checkpointX = crossed;
-      }
-    } else {
+    const crossed = road.checkpoints.find((cp) =>
+      (prevX < cp && run.player.x >= cp) || (prevX > cp && run.player.x <= cp),
+    );
+    if (crossed !== undefined) {
+      run.checkpointEnabled = true;
+      run.checkpointX = crossed;
+      run.checkpointClearedBelowX = 0;
+    } else if (run.checkpointEnabled !== false) {
       advanceCheckpoint(run, road.checkpoints);
     }
   }
   run.player.prevX = run.player.x;
+  if (road.shieldPickups) {
+    run.shieldPickups ??= Array(road.shieldPickups.length).fill(false);
+    const center = run.player.x + 16;
+    for (const pickup of road.shieldPickups) {
+      if (run.shieldPickups[pickup.id]) continue;
+      if (Math.abs(center - pickup.x) <= 28 && (run.shields ?? 0) < MAX_SHIELDS) {
+        run.shieldPickups[pickup.id] = true;
+        run.shields = Math.min(MAX_SHIELDS, (run.shields ?? 0) + 1);
+      }
+    }
+  }
   if (run.player.x >= road.duckCorridor.end) {
     run.roadGames.duckCorridor.solved = true;
   }

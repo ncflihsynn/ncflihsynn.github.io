@@ -1,9 +1,9 @@
 // Deterministic station positions and resume-zone item interactions.
 
 import { DECOY_LANGUAGES, KNOWN_LANGUAGES } from "./data.js";
+import { MAX_SHIELDS } from "./state.js";
 
 const SKILL_SEED = 1101;
-const MAX_SHIELDS = 3;
 
 const SKILL_ITEMS = [
   ...KNOWN_LANGUAGES.map(({ label, level }) => ({ label, known: true, level, fact: `${label}: ${level}` })),

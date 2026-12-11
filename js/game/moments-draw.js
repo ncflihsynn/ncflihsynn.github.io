@@ -221,7 +221,7 @@ function drawLogicBench(context, state, road, floorY, cameraX, viewportWidth, pa
   const wireB = floorY - 76;
   const mid = floorY - 84;
   const boxTop = floorY - 104;
-  const lampX = bench.not;
+  const lampX = bench.lamp;
 
   drawWire(context, palette, [[bench.switches[0], floorY - SWITCH_HEIGHT], [bench.switches[0], wireA], [bench.and - 30, wireA]], aOn, elapsedMs, reducedMotion);
   drawWire(context, palette, [[bench.switches[1], floorY - SWITCH_HEIGHT], [bench.switches[1], wireB], [bench.and - 30, wireB]], bOn, elapsedMs, reducedMotion);

@@ -306,6 +306,7 @@
   background-color: var(--paper);
   cursor: crosshair;
   touch-action: pan-y;
+  image-rendering: pixelated;
 }
 
 .game-canvas:focus-visible {
@@ -1800,9 +1801,29 @@
   white-space: nowrap;
 }
 
-.menu-volume-label output {
-  display: inline-block;
-  min-width: 3ch;
+.volume-number-input {
+  width: 4ch;
+  padding: 0 0.15rem;
+  border: 0;
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: right;
+  appearance: textfield;
+}
+
+.volume-number-input::-webkit-inner-spin-button,
+.volume-number-input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.volume-number-input:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  background-color: var(--paper-dark);
 }
 
 .volume-slider {

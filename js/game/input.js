@@ -128,6 +128,7 @@ export function createInputController({ canvas, touchDock, onGroundClick }) {
 
   function groundClick(event) {
     if (event.button !== 0 || !onGroundClick) return;
+    canvas.focus({ preventScroll: true });
     const bounds = canvas.getBoundingClientRect();
     onGroundClick(event.clientX - bounds.left, event.clientY - bounds.top);
   }

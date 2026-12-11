@@ -20,10 +20,19 @@ const ZONE_LAYOUT = [
   ["activities", "ACTIVITIES", 8.87, 10.47],
 ];
 export const WORLD_SCREENS = 12.17;
-const BLOCK_MARKS = [
-  [1.44, 1, 28],
-  [7.36, 1, 30],
-];
+const BLOCK_MARKS = [];
+const textWidthCache = new Map();
+
+function measuredWidth(context, text) {
+  const key = `${context.font}|${text}`;
+  let width = textWidthCache.get(key);
+  if (width === undefined) {
+    width = context.measureText(text).width;
+    if (textWidthCache.size > 200) textWidthCache.clear();
+    textWidthCache.set(key, width);
+  }
+  return width;
+}
 
 export const MAX_LAYOUT_WIDTH = 720;
 export const MIN_LAYOUT_WIDTH = 520;
@@ -178,27 +187,35 @@ function drawTiles(context, floorY, cameraX, viewportWidth, blocks, palette, pit
   const waveShift = reducedMotion ? 0 : Math.floor(elapsedMs / 240) % 2 * 6;
   for (const pit of pits) {
     if (pit.end < cameraX - 4 || pit.start > cameraX + viewportWidth + 4) continue;
-    const waterY = floorY + 14;
+    const liquidY = floorY + 14;
+    const isLava = pit.kind === "lava";
     context.fillStyle = palette.paper;
     context.fillRect(pit.start, floorY - 2, pit.end - pit.start, 18);
-    context.fillStyle = "#8bc5dc";
-    context.fillRect(pit.start, waterY, pit.end - pit.start, floorBottom - waterY);
-    context.fillStyle = "#62a9c7";
-    context.fillRect(pit.start, waterY + 14, pit.end - pit.start, Math.max(0, floorBottom - waterY - 14));
-    context.strokeStyle = palette.ink;
+    context.fillStyle = isLava ? "#f06224" : "#8bc5dc";
+    context.fillRect(pit.start, liquidY, pit.end - pit.start, floorBottom - liquidY);
+    context.fillStyle = isLava ? "#c73116" : "#62a9c7";
+    context.fillRect(pit.start, liquidY + 14, pit.end - pit.start, Math.max(0, floorBottom - liquidY - 14));
+    if (isLava) {
+      context.fillStyle = palette.accent;
+      for (let bx = pit.start + 12 + waveShift; bx < pit.end - 16; bx += 36) {
+        context.fillRect(bx, liquidY + 4, 8, 4);
+      }
+    }
+    context.strokeStyle = isLava ? "#7a1a0c" : palette.ink;
     context.lineWidth = 2;
     context.beginPath();
-    context.moveTo(pit.start, waterY);
-    context.lineTo(pit.end, waterY);
+    context.moveTo(pit.start, liquidY);
+    context.lineTo(pit.end, liquidY);
     for (let wx = pit.start + 6 + waveShift; wx < pit.end - 12; wx += 28) {
-      context.moveTo(wx, waterY + 8);
-      context.lineTo(wx + 12, waterY + 8);
+      context.moveTo(wx, liquidY + 8);
+      context.lineTo(wx + 12, liquidY + 8);
       if (wx + 14 < pit.end - 10) {
-        context.moveTo(wx + 10, waterY + 22);
-        context.lineTo(wx + 20, waterY + 22);
+        context.moveTo(wx + 10, liquidY + 22);
+        context.lineTo(wx + 20, liquidY + 22);
       }
     }
     context.stroke();
+    context.strokeStyle = palette.ink;
     context.lineWidth = 3;
     context.beginPath();
     context.moveTo(pit.start, floorY + 1);
@@ -225,6 +242,25 @@ function drawRoadObjects(
   context.save();
   context.translate(-cameraX, 0);
 
+  const safeLedge = road.duckCorridor.safeLedge;
+  if (!state.easyMode) {
+    for (const beam of road.ceilingBeams) {
+      if (beam.x + beam.width < cameraX - 20 || beam.x > cameraX + viewport.width + 20) continue;
+      const bottom = floorY - beam.bottomOffset;
+      context.fillStyle = palette.paperDark;
+      context.strokeStyle = palette.ink;
+      context.lineWidth = 3;
+      context.fillRect(beam.x, -4, beam.width, bottom + 4);
+      context.strokeRect(beam.x, -4, beam.width, bottom + 4);
+      context.fillStyle = palette.ink;
+      context.fillRect(beam.x, bottom - 8, beam.width, 8);
+    }
+  }
+  if (safeLedge.end >= cameraX - 20 && safeLedge.start <= cameraX + viewport.width + 20) {
+    context.fillStyle = palette.accent;
+    context.fillRect(safeLedge.start, floorY + 2, safeLedge.end - safeLedge.start, 6);
+  }
+
   for (const checkpoint of road.checkpoints) {
     if (checkpoint < cameraX - 30 || checkpoint > cameraX + viewport.width + 30) continue;
     context.strokeStyle = palette.ink;
@@ -237,6 +273,30 @@ function drawRoadObjects(
       ? palette.accent : palette.paper;
     context.fillRect(checkpoint, floorY - 44, 18, 12);
     context.strokeRect(checkpoint, floorY - 44, 18, 12);
+  }
+
+  if (road.shieldPickups) {
+    const hover = reducedMotion ? 0 : Math.round(Math.sin(elapsedMs / 320) * 3);
+    for (const pickup of road.shieldPickups) {
+      if (state.shieldPickups?.[pickup.id]) continue;
+      if (pickup.x < cameraX - 30 || pickup.x > cameraX + viewport.width + 30) continue;
+      const py = floorY - pickup.yOffset + hover;
+      context.fillStyle = palette.accent;
+      context.strokeStyle = palette.ink;
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(pickup.x - 10, py - 10);
+      context.lineTo(pickup.x + 10, py - 10);
+      context.lineTo(pickup.x + 10, py + 1);
+      context.lineTo(pickup.x, py + 10);
+      context.lineTo(pickup.x - 10, py + 1);
+      context.closePath();
+      context.fill();
+      context.stroke();
+      context.fillStyle = palette.ink;
+      context.fillRect(pickup.x - 1, py - 5, 2, 8);
+      context.fillRect(pickup.x - 4, py - 2, 8, 2);
+    }
   }
 
   const nearby = nearbyPlaque(state, road);
@@ -349,25 +409,6 @@ function drawRoadObjects(
     }
   }
 
-  const safeLedge = road.duckCorridor.safeLedge;
-  if (!state.easyMode) {
-    for (const beam of road.ceilingBeams) {
-      if (beam.x + beam.width < cameraX - 20 || beam.x > cameraX + viewport.width + 20) continue;
-      const bottom = floorY - beam.bottomOffset;
-      context.fillStyle = palette.paperDark;
-      context.strokeStyle = palette.ink;
-      context.lineWidth = 3;
-      context.fillRect(beam.x, -4, beam.width, bottom + 4);
-      context.strokeRect(beam.x, -4, beam.width, bottom + 4);
-      context.fillStyle = palette.ink;
-      context.fillRect(beam.x, bottom - 8, beam.width, 8);
-    }
-  }
-  if (safeLedge.end >= cameraX - 20 && safeLedge.start <= cameraX + viewport.width + 20) {
-    context.fillStyle = palette.accent;
-    context.fillRect(safeLedge.start, floorY + 2, safeLedge.end - safeLedge.start, 6);
-  }
-
   for (const saw of getActiveSaws(state, road)) {
     const sawX = sawPosition(saw, elapsedMs);
     if (sawX < cameraX - 30 || sawX > cameraX + viewport.width + 30) continue;
@@ -441,7 +482,7 @@ function drawRoadObjects(
     if (x < cameraX - 120 || x > cameraX + viewport.width + 120) return;
     context.font = `700 10px ${palette.mono}`;
     context.textAlign = "left";
-    const width = context.measureText(text).width + 8;
+    const width = measuredWidth(context, text) + 8;
     context.fillStyle = palette.paper;
     context.fillRect(x, y - 2, width, 15);
     context.strokeStyle = palette.ink;
@@ -693,11 +734,22 @@ function drawRoadObjects(
       context.fillStyle = lit && !blinking ? palette.accent : palette.paperDark;
       context.fillRect(road.bridge.lever - 18 + index * 6, Math.max(2, floorY - 75), 5, 6);
     }
-    for (const segment of getBridgeSegments(road.bridge, bridgeState, floorY)) {
-      context.fillStyle = palette.ink;
-      context.fillRect(segment.x, segment.y, segment.width, segment.height);
-      context.fillStyle = palette.accent;
-      context.fillRect(segment.x + 1, segment.y + 1, segment.width - 2, segment.height - 2);
+    const segments = getBridgeSegments(road.bridge, bridgeState, floorY);
+    if (segments.length > 0) {
+      context.strokeStyle = palette.ink;
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(road.bridge.start, floorY + 12);
+      for (const segment of segments) {
+        context.lineTo(segment.x + segment.width / 2, segment.y + 12);
+      }
+      context.stroke();
+      for (const segment of segments) {
+        context.fillStyle = palette.ink;
+        context.fillRect(segment.x, segment.y, segment.width, segment.height);
+        context.fillStyle = palette.accent;
+        context.fillRect(segment.x + 1, segment.y + 1, segment.width - 2, segment.height - 2);
+      }
     }
   }
   drawEffects(context, floorY, palette, reducedMotion);
@@ -737,7 +789,7 @@ function drawEffects(context, floorY, palette, reducedMotion) {
     }
     for (const splash of fx.splashes) {
       const step = Math.floor(splash.ms / 125);
-      context.fillStyle = palette.ink;
+      context.fillStyle = splash.kind === "lava" ? "#f06224" : palette.ink;
       [[-14, 16], [-6, 26], [6, 26], [14, 16]].forEach(([dx, height], index) => {
         const rise = Math.sin(((step + 1) / 4) * Math.PI) * height;
         const size = index % 2 === 0 ? 4 : 3;
@@ -779,8 +831,8 @@ export function drawWorld(
   drawWorldZones(context, floorY, state.cameraX, width, layout.zones, palette);
   drawProps(context, floorY, state.cameraX, layout, reducedMotion, palette);
   const pits = road ? [
-    road.platformsPit,
-    road.bridge,
+    { ...road.platformsPit, kind: "water" },
+    { ...road.bridge, kind: "lava" },
   ] : [];
   drawTiles(context, floorY, state.cameraX, width, layout.blocks, palette, pits, state.elapsedMs, reducedMotion);
   drawRoadObjects(

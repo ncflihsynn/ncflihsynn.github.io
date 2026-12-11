@@ -314,7 +314,7 @@ function bridgeWorks(width) {
     const segmentWidth = (road.bridge.end - road.bridge.start) / 6;
     if (segments.length !== count || segments.some((segment, index) =>
       segment.x !== road.bridge.start + index * segmentWidth ||
-      segment.y !== 300 || segment.width !== segmentWidth || segment.height !== 12)) return false;
+      segment.y > 300 || segment.y < 280 || segment.width !== segmentWidth || segment.height !== 12)) return false;
   }
   for (let frame = 0; frame < 360 && run.player.x < road.bridge.end + 36; frame += 1) {
     updatePhysics(run, { left: false, right: true, run: false }, 1 / 60, 300, width, false, road);
@@ -334,10 +334,10 @@ function bridgeWorks(width) {
       updatePhysics(run, { left: false, right: false, run: false }, 1 / 60, 300, width, false, road);
     }
   }
-  for (let frame = 0; frame < 120 && run.player.x !== run.checkpointX; frame += 1) {
+  for (let frame = 0; frame < 120 && run.player.x !== run.checkpointX + 10; frame += 1) {
     updatePhysics(run, { left: false, right: false, run: false }, 1 / 60, 300, width, false, road);
   }
-  return run.player.x === run.checkpointX && run.respawns === 0;
+  return run.player.x === run.checkpointX + 10 && run.respawns === 0;
 }
 
 const bridgeChecksPass = [320, 640, 1440].every(bridgeWorks);
@@ -1117,7 +1117,7 @@ const checks = [
       run.player.y = 322;
       run.player.grounded = false;
       updatePhysics(run, { left: false, right: false, run: false }, 1 / 60, 200, 640, false, road);
-      return run.respawns === 1 && run.player.x === 120 ? "respawn at checkpoint" : "not respawned";
+      return run.respawns === 1 && run.player.x === 130 ? "respawn at checkpoint" : "not respawned";
     })(),
     passed: (() => {
       const run = createInitialRun();
@@ -1127,7 +1127,7 @@ const checks = [
       run.player.y = 322;
       run.player.grounded = false;
       updatePhysics(run, { left: false, right: false, run: false }, 1 / 60, 200, 640, false, road);
-      return run.respawns === 1 && run.player.x === 120;
+      return run.respawns === 1 && run.player.x === 130;
     })(),
   },
   {
@@ -1971,19 +1971,34 @@ addCheck("Road games", "bridge stays open while player is on it and far lever to
     return stayedOpen && msg === "Bridge retracting." && !run.roadGames.timedBridge.extending;
   });
 
-addCheck("Road games", "R disables checkpoint respawn until passing a flag again", "disable then cross flag",
-  "resets to start, then reactivates", () => {
+addCheck("Road games", "R resets the last checkpoint and passing a flag reactivates it", "reset then cross flag",
+  "steps back, then reactivates", () => {
     const run = startNewGame();
     const road = getRoadLayout(640);
     run.player.x = road.checkpoints[2] + 5;
     updateRoadProgress(run, road, 16);
-    disableCheckpoint(run);
+    disableCheckpoint(run, road);
     updateRoadProgress(run, road, 16);
-    const stayedDisabled = run.checkpointEnabled === false && run.checkpointX === 0;
+    const steppedBack = run.checkpointX === road.checkpoints[1];
     run.player.x = road.checkpoints[3] + 5;
     updateRoadProgress(run, road, 16);
-    return stayedDisabled && run.checkpointEnabled === true && run.checkpointX === road.checkpoints[3];
+    return steppedBack && run.checkpointEnabled === true && run.checkpointX === road.checkpoints[3];
   });
+
+addCheck("Road games", "shield pickups grant extra shields up to max 5", "walk over shield pickup",
+  "shields increment and pickup marked collected", () => {
+    const run = startNewGame();
+    const road = getRoadLayout(640);
+    run.player.x = road.shieldPickups[0].x - 16;
+    updateRoadProgress(run, road, 16);
+    return run.shields === 1 && run.shieldPickups[0] === true;
+  });
+
+addCheck("Sound", "volume slider accepts 1 percent steps like 77", "setVolume(77)",
+  "77", () => withAudio(() => {
+    setVolume(77);
+    return getVolume() === 77;
+  }));
 
 addCheck("Ending", "spot the lie: only the false sign earns the Activities stamp", "check each sign",
   "true signs mark only; false sign earns stamp", () => {

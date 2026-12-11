@@ -13,7 +13,7 @@ export const GATE_LESSONS = Object.freeze({
 });
 
 export function getPlaqueX(gate) {
-  return gate.x + (gate.id === "b" ? 80 : -100);
+  return gate.x + (gate.id === "b" || gate.id === "d" ? 80 : -100);
 }
 
 export function nearbyPlaque(run, road) {
