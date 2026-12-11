@@ -30,6 +30,8 @@ const BLOCK_MARKS = [
 export const MAX_LAYOUT_WIDTH = 720;
 export const MIN_LAYOUT_WIDTH = 520;
 
+const worldLayoutCache = new Map();
+
 // The level is laid out in screen widths; capping keeps stretches short on wide displays.
 export function clampLayoutWidth(viewportWidth) {
   return Math.min(MAX_LAYOUT_WIDTH, Math.max(MIN_LAYOUT_WIDTH, viewportWidth));
@@ -37,22 +39,27 @@ export function clampLayoutWidth(viewportWidth) {
 
 export function getWorldLayout(viewportWidth) {
   const screenWidth = clampLayoutWidth(viewportWidth);
-  const zones = ZONE_LAYOUT.map(([id, label, start, end]) => ({
+  const cached = worldLayoutCache.get(screenWidth);
+  if (cached) return cached;
+
+  const zones = Object.freeze(ZONE_LAYOUT.map(([id, label, start, end]) => Object.freeze({
     id,
     label,
     start: screenWidth * start,
     end: screenWidth * end,
-  }));
-
-  return {
+  })));
+  const blocks = Object.freeze(BLOCK_MARKS.map(([ratio, tileCount, height]) => Object.freeze({
+    x: screenWidth * ratio,
+    width: TILE_SIZE * tileCount,
+    height,
+  })));
+  const layout = Object.freeze({
     worldWidth: screenWidth * WORLD_SCREENS,
     zones,
-    blocks: BLOCK_MARKS.map(([ratio, tileCount, height]) => ({
-      x: screenWidth * ratio,
-      width: TILE_SIZE * tileCount,
-      height,
-    })),
-  };
+    blocks,
+  });
+  worldLayoutCache.set(screenWidth, layout);
+  return layout;
 }
 
 function drawGrid(context, width, height, floorY, cameraX, reducedMotion, palette) {
@@ -142,18 +149,16 @@ function drawTiles(context, floorY, cameraX, viewportWidth, blocks, palette, pit
   context.translate(-cameraX, 0);
   context.strokeStyle = palette.rule;
   context.lineWidth = 1;
+  context.beginPath();
   for (let x = firstTile; x <= cameraX + viewportWidth + TILE_SIZE; x += TILE_SIZE) {
-    context.beginPath();
     context.moveTo(x + 0.5, floorY);
     context.lineTo(x + 0.5, floorBottom);
-    context.stroke();
   }
   for (let y = floorY + TILE_SIZE; y < floorBottom; y += TILE_SIZE) {
-    context.beginPath();
     context.moveTo(cameraX, y + 0.5);
     context.lineTo(cameraX + viewportWidth, y + 0.5);
-    context.stroke();
   }
+  context.stroke();
 
   for (const block of blocks) {
     if (block.x + block.width < cameraX || block.x > cameraX + viewportWidth) continue;
@@ -165,14 +170,15 @@ function drawTiles(context, floorY, cameraX, viewportWidth, blocks, palette, pit
     context.strokeRect(block.x, y, block.width, block.height);
     context.strokeStyle = palette.rule;
     context.lineWidth = 1;
+    context.beginPath();
     for (let x = block.x + TILE_SIZE; x < block.x + block.width; x += TILE_SIZE) {
-      context.beginPath();
       context.moveTo(x + 0.5, y);
       context.lineTo(x + 0.5, floorY);
-      context.stroke();
     }
+    context.stroke();
   }
   for (const pit of pits) {
+    if (pit.end < cameraX - 4 || pit.start > cameraX + viewportWidth + 4) continue;
     context.fillStyle = palette.paper;
     context.fillRect(pit.start, floorY - 2, pit.end - pit.start, floorBottom - floorY + 2);
     context.strokeStyle = palette.ink;
@@ -328,6 +334,7 @@ function drawRoadObjects(
   const safeLedge = road.duckCorridor.safeLedge;
   if (!state.easyMode) {
     for (const beam of road.ceilingBeams) {
+      if (beam.x + beam.width < cameraX - 20 || beam.x > cameraX + viewport.width + 20) continue;
       const bottom = floorY - beam.bottomOffset;
       context.fillStyle = palette.paperDark;
       context.strokeStyle = palette.ink;
@@ -338,8 +345,10 @@ function drawRoadObjects(
       context.fillRect(beam.x, bottom - 8, beam.width, 8);
     }
   }
-  context.fillStyle = palette.accent;
-  context.fillRect(safeLedge.start, floorY + 2, safeLedge.end - safeLedge.start, 6);
+  if (safeLedge.end >= cameraX - 20 && safeLedge.start <= cameraX + viewport.width + 20) {
+    context.fillStyle = palette.accent;
+    context.fillRect(safeLedge.start, floorY + 2, safeLedge.end - safeLedge.start, 6);
+  }
 
   for (const saw of getActiveSaws(state, road)) {
     const sawX = sawPosition(saw, elapsedMs);
@@ -411,6 +420,7 @@ function drawRoadObjects(
   }
 
   const drawWorldTag = (text, x, y) => {
+    if (x < cameraX - 120 || x > cameraX + viewport.width + 120) return;
     context.font = `700 10px ${palette.mono}`;
     context.textAlign = "left";
     const width = context.measureText(text).width + 8;
@@ -432,6 +442,7 @@ function drawRoadObjects(
     if (placements[sign.id] || state.carriedItem === `education-sign:${sign.id}`) continue;
     const signWidth = sign.id === "ada" ? 144 : 70;
     const signX = state.zones.education.groundPositions?.[sign.id] ?? sign.x;
+    if (signX + signWidth / 2 < cameraX - 40 || signX - signWidth / 2 > cameraX + viewport.width + 40) continue;
     const hop = state.zones.education.hopId === sign.id
       ? Math.sin((state.zones.education.hopMs / 300) * Math.PI) * 12 : 0;
     context.fillStyle = palette.paper;
@@ -451,6 +462,7 @@ function drawRoadObjects(
     }
   }
   for (const pad of education.pads) {
+    if (pad.x < cameraX - 70 || pad.x > cameraX + viewport.width + 70) continue;
     const locked = placements[pad.sign] === pad.id;
     const padTop = Math.max(2, floorY - 126);
     context.fillStyle = locked ? palette.paperDark : palette.paper;
@@ -474,72 +486,80 @@ function drawRoadObjects(
   context.textAlign = "start";
   context.textBaseline = "alphabetic";
 
-  context.strokeStyle = palette.ink;
-  context.lineWidth = 3;
-  context.beginPath();
-  context.moveTo(education.trophies[0].x - 30, floorY - 28);
-  context.lineTo(education.trophies.at(-1).x + 30, floorY - 28);
-  context.stroke();
-  RESUME_DATA.achievements.forEach((achievement, index) => {
-    const trophy = education.trophies[index];
-    if (!trophy) return;
-    const lit = state.zones.education.trophyIndex > index;
-    const frames = trophyFrames(fx.trophies[trophy.id]?.open ?? 0);
-    const bodyTop = floorY - 46;
-    context.lineWidth = 3;
-    context.strokeStyle = palette.ink;
-    context.fillStyle = lit ? palette.accent : palette.paperDark;
-    context.fillRect(trophy.x - 17, bodyTop, 34, 18);
-    context.strokeRect(trophy.x - 17, bodyTop, 34, 18);
-    // The label card slides up out of the box, clipped to the area above it.
-    if (frames.label > 0) {
-      const text = `${achievement.name} ${achievement.result}`;
-      context.font = `700 11px ${palette.mono}`;
-      const labelWidth = context.measureText(text).width + 16;
-      const labelHeight = 22;
-      const rise = (frames.label / 3) * (labelHeight + 14);
-      const labelX = Math.max(cameraX + 4, Math.min(cameraX + viewport.width - labelWidth - 4, trophy.x - labelWidth / 2));
-      context.save();
-      context.beginPath();
-      context.rect(cameraX, 0, viewport.width, bodyTop);
-      context.clip();
-      const labelY = bodyTop - rise;
-      context.fillStyle = palette.accent;
-      context.fillRect(labelX - 3, labelY - 3, labelWidth + 6, labelHeight + 6);
-      context.fillStyle = palette.paper;
-      context.fillRect(labelX, labelY, labelWidth, labelHeight);
-      context.strokeStyle = palette.ink;
-      context.lineWidth = 2;
-      context.strokeRect(labelX, labelY, labelWidth, labelHeight);
-      context.fillStyle = palette.ink;
-      context.textAlign = "left";
-      context.textBaseline = "middle";
-      context.fillText(text, labelX + 8, labelY + labelHeight / 2 + 1);
-      context.restore();
-    }
-    // Lid: closed, raised a little, raised and tilted open.
-    const lift = [0, 4, 9][frames.lid];
-    context.fillStyle = lit ? palette.accent : palette.paper;
+  const trophyStart = education.trophies[0].x - 30;
+  const trophyEnd = education.trophies.at(-1).x + 30;
+  if (trophyEnd >= cameraX - 180 && trophyStart <= cameraX + viewport.width + 180) {
     context.strokeStyle = palette.ink;
     context.lineWidth = 3;
     context.beginPath();
-    if (frames.lid === 2) {
-      context.moveTo(trophy.x - 17, bodyTop - lift + 6);
-      context.lineTo(trophy.x - 11, bodyTop - lift - 2);
-      context.lineTo(trophy.x + 23, bodyTop - lift - 2);
-      context.lineTo(trophy.x + 17, bodyTop - lift + 6);
-    } else {
-      context.rect(trophy.x - 17, bodyTop - 6 - lift, 34, 6);
-    }
-    context.closePath();
-    context.fill();
+    context.moveTo(trophyStart, floorY - 28);
+    context.lineTo(trophyEnd, floorY - 28);
     context.stroke();
-    context.textAlign = "start";
-    context.textBaseline = "alphabetic";
-  });
+    RESUME_DATA.achievements.forEach((achievement, index) => {
+      const trophy = education.trophies[index];
+      if (!trophy || trophy.x < cameraX - 180 || trophy.x > cameraX + viewport.width + 180) return;
+      const lit = state.zones.education.trophyIndex > index;
+      const frames = trophyFrames(fx.trophies[trophy.id]?.open ?? 0);
+      const bodyTop = floorY - 46;
+      context.lineWidth = 3;
+      context.strokeStyle = palette.ink;
+      context.fillStyle = lit ? palette.accent : palette.paperDark;
+      context.fillRect(trophy.x - 17, bodyTop, 34, 18);
+      context.strokeRect(trophy.x - 17, bodyTop, 34, 18);
+      // The label card slides up out of the box, clipped to the area above it.
+      if (frames.label > 0) {
+        const text = `${achievement.name} ${achievement.result}`;
+        context.font = `700 11px ${palette.mono}`;
+        const labelWidth = context.measureText(text).width + 16;
+        const labelHeight = 22;
+        const rise = (frames.label / 3) * (labelHeight + 14);
+        const labelX = Math.max(cameraX + 4, Math.min(cameraX + viewport.width - labelWidth - 4, trophy.x - labelWidth / 2));
+        context.save();
+        context.beginPath();
+        context.rect(cameraX, 0, viewport.width, bodyTop);
+        context.clip();
+        const labelY = bodyTop - rise;
+        context.fillStyle = palette.accent;
+        context.fillRect(labelX - 3, labelY - 3, labelWidth + 6, labelHeight + 6);
+        context.fillStyle = palette.paper;
+        context.fillRect(labelX, labelY, labelWidth, labelHeight);
+        context.strokeStyle = palette.ink;
+        context.lineWidth = 2;
+        context.strokeRect(labelX, labelY, labelWidth, labelHeight);
+        context.fillStyle = palette.ink;
+        context.textAlign = "left";
+        context.textBaseline = "middle";
+        context.fillText(text, labelX + 8, labelY + labelHeight / 2 + 1);
+        context.restore();
+      }
+      // Lid: closed, raised a little, raised and tilted open.
+      const lift = [0, 4, 9][frames.lid];
+      context.fillStyle = lit ? palette.accent : palette.paper;
+      context.strokeStyle = palette.ink;
+      context.lineWidth = 3;
+      context.beginPath();
+      if (frames.lid === 2) {
+        context.moveTo(trophy.x - 17, bodyTop - lift + 6);
+        context.lineTo(trophy.x - 11, bodyTop - lift - 2);
+        context.lineTo(trophy.x + 23, bodyTop - lift - 2);
+        context.lineTo(trophy.x + 17, bodyTop - lift + 6);
+      } else {
+        context.rect(trophy.x - 17, bodyTop - 6 - lift, 34, 6);
+      }
+      context.closePath();
+      context.fill();
+      context.stroke();
+      context.textAlign = "start";
+      context.textBaseline = "alphabetic";
+    });
+  }
 
   const skillProgress = state.zones.skills;
-  drawSkillsZone(context, state, stations, floorY, palette, nearbyItem, viewport.width);
+  const skillMinX = Math.min(stations.skills.bins[0].x, state.zones.skills.groundX ?? stations.skills.deskX);
+  const skillMaxX = Math.max(stations.skills.bins.at(-1).x, state.zones.skills.groundX ?? stations.skills.deskX);
+  if (skillMaxX >= cameraX - 220 && skillMinX <= cameraX + viewport.width + 220) {
+    drawSkillsZone(context, state, stations, floorY, palette, nearbyItem, viewport.width);
+  }
   const nextSkill = SKILL_TOKENS[skillProgress.tokenIndex];
   context.textAlign = "start";
   context.textBaseline = "alphabetic";
@@ -553,6 +573,8 @@ function drawRoadObjects(
   drawWorldTag("JUMP", road.platformsPit.start + 8, floorY - 152);
 
   for (const platform of road.platforms) {
+    if (platform.startX + platform.travel + platform.width < cameraX - 20 ||
+        platform.startX > cameraX + viewport.width + 20) continue;
     const platformX = platform.startX +
       (Math.sin(elapsedMs / 850 + platform.phase) + 1) / 2 * platform.travel;
     context.fillStyle = palette.paperDark;
@@ -601,54 +623,60 @@ function drawRoadObjects(
     context.textAlign = "start";
   }
 
-  context.fillStyle = state.roadGames.cratePlate.carried ? palette.paperDark : palette.accent;
-  context.strokeStyle = palette.ink;
-  context.lineWidth = 3;
-  if (!state.roadGames.cratePlate.carried) {
-    context.fillRect(road.crate, floorY - 28, 28, 28);
-    context.strokeRect(road.crate, floorY - 28, 28, 28);
-  }
-  drawWorldTag("CRATE", road.crate - 2, floorY - 48);
-  context.fillStyle = state.roadGames.cratePlate.platePressed ? palette.accent : palette.paper;
-  context.fillRect(road.plate - 24, floorY - 7, 48, 7);
-  context.strokeRect(road.plate - 24, floorY - 7, 48, 7);
-  drawWorldTag("PLATE", road.plate - 19, floorY - 25);
-  if (!state.roadGames.cratePlate.platePressed) {
-    context.fillStyle = palette.ink;
-    context.fillRect(road.crateShutter - 5, floorY - 68, 10, 68);
+  if (road.crateShutter >= cameraX - 80 && road.crate <= cameraX + viewport.width + 80) {
+    context.fillStyle = state.roadGames.cratePlate.carried ? palette.paperDark : palette.accent;
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 3;
+    if (!state.roadGames.cratePlate.carried) {
+      context.fillRect(road.crate, floorY - 28, 28, 28);
+      context.strokeRect(road.crate, floorY - 28, 28, 28);
+    }
+    drawWorldTag("CRATE", road.crate - 2, floorY - 48);
+    context.fillStyle = state.roadGames.cratePlate.platePressed ? palette.accent : palette.paper;
+    context.fillRect(road.plate - 24, floorY - 7, 48, 7);
+    context.strokeRect(road.plate - 24, floorY - 7, 48, 7);
+    drawWorldTag("PLATE", road.plate - 19, floorY - 25);
+    if (!state.roadGames.cratePlate.platePressed) {
+      context.fillStyle = palette.ink;
+      context.fillRect(road.crateShutter - 5, floorY - 68, 10, 68);
+    }
   }
 
   drawMoments(context, state, road, floorY, cameraX, viewport.width, palette, elapsedMs, reducedMotion);
   drawSignposts(context, road, floorY, cameraX, viewport.width, palette);
-  drawFinalDoor(context, state, road, floorY, palette);
+  if (road.finalDoor >= cameraX - 180 && road.finalDoor <= cameraX + viewport.width + 180) {
+    drawFinalDoor(context, state, road, floorY, palette);
+  }
 
-  const bridgeState = state.roadGames.timedBridge;
-  const bridgeActive = bridgeState.extending;
-  context.fillStyle = palette.paperDark;
-  context.strokeStyle = palette.ink;
-  context.lineWidth = 3;
-  context.fillRect(road.bridge.lever - 14, floorY - 8, 28, 8);
-  context.strokeRect(road.bridge.lever - 14, floorY - 8, 28, 8);
-  context.beginPath();
-  context.moveTo(road.bridge.lever, floorY - 8);
-  context.lineTo(road.bridge.lever + (bridgeActive ? 12 : -12), floorY - 32);
-  context.stroke();
-  if (Math.abs(state.player.x + 16 - road.bridge.lever) <= 68) {
-    drawKeyPrompt(context, palette, { x: road.bridge.lever - 14, y: floorY - 32, width: 28, height: 32 },
-      { avoid: head });
-  }
-  for (let index = 0; index < 6; index += 1) {
-    const lit = bridgeState.timerMs > index * 1000;
-    const blinking = bridgeState.timerMs <= 2000 &&
-      Math.floor(bridgeState.timerMs / 250) % 2 === 0;
-    context.fillStyle = lit && !blinking ? palette.accent : palette.paperDark;
-    context.fillRect(road.bridge.lever - 18 + index * 6, Math.max(2, floorY - 75), 5, 6);
-  }
-  for (const segment of getBridgeSegments(road.bridge, bridgeState, floorY)) {
-    context.fillStyle = palette.ink;
-    context.fillRect(segment.x, segment.y, segment.width, segment.height);
-    context.fillStyle = palette.accent;
-    context.fillRect(segment.x + 1, segment.y + 1, segment.width - 2, segment.height - 2);
+  if (road.bridge.end >= cameraX - 100 && road.bridge.lever <= cameraX + viewport.width + 100) {
+    const bridgeState = state.roadGames.timedBridge;
+    const bridgeActive = bridgeState.extending;
+    context.fillStyle = palette.paperDark;
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 3;
+    context.fillRect(road.bridge.lever - 14, floorY - 8, 28, 8);
+    context.strokeRect(road.bridge.lever - 14, floorY - 8, 28, 8);
+    context.beginPath();
+    context.moveTo(road.bridge.lever, floorY - 8);
+    context.lineTo(road.bridge.lever + (bridgeActive ? 12 : -12), floorY - 32);
+    context.stroke();
+    if (Math.abs(state.player.x + 16 - road.bridge.lever) <= 68) {
+      drawKeyPrompt(context, palette, { x: road.bridge.lever - 14, y: floorY - 32, width: 28, height: 32 },
+        { avoid: head });
+    }
+    for (let index = 0; index < 6; index += 1) {
+      const lit = bridgeState.timerMs > index * 1000;
+      const blinking = bridgeState.timerMs <= 2000 &&
+        Math.floor(bridgeState.timerMs / 250) % 2 === 0;
+      context.fillStyle = lit && !blinking ? palette.accent : palette.paperDark;
+      context.fillRect(road.bridge.lever - 18 + index * 6, Math.max(2, floorY - 75), 5, 6);
+    }
+    for (const segment of getBridgeSegments(road.bridge, bridgeState, floorY)) {
+      context.fillStyle = palette.ink;
+      context.fillRect(segment.x, segment.y, segment.width, segment.height);
+      context.fillStyle = palette.accent;
+      context.fillRect(segment.x + 1, segment.y + 1, segment.width - 2, segment.height - 2);
+    }
   }
   drawEffects(context, floorY, palette, reducedMotion);
   context.restore();
@@ -656,6 +684,7 @@ function drawRoadObjects(
 
 // Floating text, the double-jump puff, and the water splash. All move in steps.
 function drawEffects(context, floorY, palette, reducedMotion) {
+  if (fx.floaters.length === 0 && fx.puffs.length === 0 && fx.splashes.length === 0) return;
   for (const floater of fx.floaters) {
     const rise = reducedMotion ? 0 : Math.floor(floater.ms / 220) * 6;
     context.font = `700 11px ${palette.mono}`;

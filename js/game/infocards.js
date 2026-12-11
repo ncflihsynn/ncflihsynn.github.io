@@ -84,40 +84,67 @@ export function createInfoCardView(container, model, onClose) {
     for (const line of card.lines) body.append(element("p", "", line));
     node.append(header, body, element("span", "info-card-notch"));
     container.append(node);
-    return node;
+    return {
+      node,
+      width: node.offsetWidth,
+      height: node.offsetHeight,
+      stageWidth: 0,
+      left: null,
+      top: null,
+      notch: null,
+      leaving: false,
+    };
   }
 
   // Places the visible cards at the top of the stage, each notch pointing toward its object.
   function render(cameraX, stageWidth, topOffset = 0) {
     const visible = visibleInfoCards(model);
     if (renderedVersion !== model.version) {
-      for (const [id, node] of nodes) {
+      for (const [id, entry] of nodes) {
         if (!visible.some((card) => card.id === id)) {
-          node.remove();
+          entry.node.remove();
           nodes.delete(id);
         }
       }
       for (const card of visible) if (!nodes.has(card.id)) nodes.set(card.id, build(card));
       renderedVersion = model.version;
     }
+    if (visible.length === 0) return;
+
     let top = 8 + topOffset;
     for (const card of visible) {
-      const node = nodes.get(card.id);
-      if (!node) continue;
-      node.classList.toggle("is-leaving", card.leaving);
-      const width = node.offsetWidth;
+      const entry = nodes.get(card.id);
+      if (!entry) continue;
+      if (entry.stageWidth !== stageWidth) {
+        entry.width = entry.node.offsetWidth;
+        entry.height = entry.node.offsetHeight;
+        entry.stageWidth = stageWidth;
+      }
+      if (entry.leaving !== card.leaving) {
+        entry.leaving = card.leaving;
+        entry.node.classList.toggle("is-leaving", card.leaving);
+      }
       const anchor = card.anchorX === null ? stageWidth / 2 : card.anchorX - cameraX;
-      const left = Math.max(6, Math.min(stageWidth - width - 6, anchor - width / 2));
-      node.style.left = `${Math.round(left)}px`;
-      node.style.top = `${top}px`;
-      const notch = Math.max(14, Math.min(width - 14, anchor - left));
-      node.style.setProperty("--notch-x", `${Math.round(notch)}px`);
-      top += node.offsetHeight + 16;
+      const left = Math.round(Math.max(6, Math.min(stageWidth - entry.width - 6, anchor - entry.width / 2)));
+      const notch = Math.round(Math.max(14, Math.min(entry.width - 14, anchor - left)));
+      if (entry.left !== left) {
+        entry.left = left;
+        entry.node.style.left = `${left}px`;
+      }
+      if (entry.top !== top) {
+        entry.top = top;
+        entry.node.style.top = `${top}px`;
+      }
+      if (entry.notch !== notch) {
+        entry.notch = notch;
+        entry.node.style.setProperty("--notch-x", `${notch}px`);
+      }
+      top += entry.height + 16;
     }
   }
 
   function clear() {
-    for (const node of nodes.values()) node.remove();
+    for (const entry of nodes.values()) entry.node.remove();
     nodes.clear();
     renderedVersion = -1;
   }

@@ -255,8 +255,13 @@ function initializeSideScroller(root) {
   }
   let plaqueOpen = false;
   let ending = null;
+  let needsRender = true;
+  let objectiveOffset = 0;
   const infoCards = createInfoCards();
-  const infoCardView = createInfoCardView(infoCardLayer, infoCards, (id) => dismissInfoCard(infoCards, id));
+  const infoCardView = createInfoCardView(infoCardLayer, infoCards, (id) => {
+    dismissInfoCard(infoCards, id);
+    needsRender = true;
+  });
   const input = createInputController({
     canvas,
     touchDock,
@@ -304,7 +309,7 @@ function initializeSideScroller(root) {
 
   function resizeCanvas() {
     const bounds = canvas.getBoundingClientRect();
-    const ratio = Math.min(window.devicePixelRatio || 1, 3);
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
     viewport = {
       width: Math.max(1, bounds.width),
       height: Math.max(1, bounds.height),
@@ -314,6 +319,8 @@ function initializeSideScroller(root) {
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.imageSmoothingEnabled = false;
     infoCards.maxVisible = viewport.height < 300 ? 1 : 2;
+    objectiveOffset = objectiveBanner.hidden ? 0 : objectiveBanner.offsetHeight + 8;
+    needsRender = true;
     const compactLandscape = isTouchLayout() &&
       viewport.height < 500 &&
       viewport.width > viewport.height;
@@ -365,6 +372,7 @@ function initializeSideScroller(root) {
     showTitle();
     updateStampTray(root, state);
     controlsLegend.classList.toggle("is-faded", state.player.distanceWalked >= 280);
+    needsRender = true;
   }
 
   function showInfoCard(card, anchorX = state.player.x + PLAYER_WIDTH / 2) {
@@ -578,8 +586,10 @@ function initializeSideScroller(root) {
     objectiveBanner.style.animation = "none";
     void objectiveBanner.offsetWidth;
     objectiveBanner.style.animation = "";
+    objectiveOffset = objectiveBanner.offsetHeight + 8;
     objectiveTimer = window.setTimeout(() => {
       objectiveBanner.hidden = true;
+      objectiveOffset = 0;
     }, 6000);
   }
 
@@ -1295,6 +1305,12 @@ function initializeSideScroller(root) {
   }
 
   function render(_alpha, fps) {
+    const animatingDoor = state.finalDoor.opened && state.finalDoor.openAnimationMs > 0;
+    const animatingGates = Object.values(state.gates).some((gate) => gate.opened && gate.openAnimationMs > 0);
+    const active = (state.screen === "playing" && !menuOpen && !plaqueOpen) ||
+      Boolean(ending) || animatingDoor || animatingGates;
+    if (!active && !needsRender) return;
+    needsRender = false;
     drawWorld(context, state, viewport, floorY, palette, reducedMotion.matches, roadLayout);
     drawCharacter(
       context,
@@ -1304,7 +1320,7 @@ function initializeSideScroller(root) {
       currentTimeMs,
       reducedMotion.matches,
     );
-    infoCardView.render(state.cameraX, viewport.width, objectiveBanner.hidden ? 0 : objectiveBanner.offsetHeight + 8);
+    infoCardView.render(state.cameraX, viewport.width, objectiveOffset);
     if (debug) {
       drawDebugWorld(context, state, viewport, floorY, palette, fps, getPlayerHeight(state.player));
     }
