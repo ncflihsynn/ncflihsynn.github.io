@@ -14,7 +14,7 @@ Serve the site over HTTP rather than opening the files with `file://`; the JavaS
 
 - `index.html` — profile and introduction.
 - `about.html` — education, skills, languages, volunteering, and interests.
-- `projects.html` — the breadboard logic-gates project, Hour of Code, and EV3 robotics.
+- `projects.html` — the breadboard logic-gates project, Hour of AI, and EV3 robotics.
 - `resume-game.html` — an original side-scrolling canvas resume game with checkpoints, road puzzles, and a plain-resume alternative.
 - `resume-terminal.html` — an unlinked backup of the earlier terminal game.
 - `answer-tests.html` — a browser-run check of the resume game's accepted and rejected answer examples.
@@ -28,7 +28,7 @@ Four stamps unlock the final door: Education (carry the FRITL and ADA signs to t
 
 When all four stamps are collected, press E at the door. It opens in steps, the character walks in, the screen fades to paper, and a full resume appears with the Lab notebook, total time, hints used, how many gates were solved without the answer shown, Print / Save PDF, a link to the Projects page, and Play again. Refreshing after completing the game resets back to the start; refreshing mid-run spawns at the active checkpoint.
 
-Progress is stored locally in the browser. Older saves are upgraded; a save from before the language-sorting desk keeps its solved state but restarts unsolved sorting. Not yet built: the Hour of Code and EV3 moments, tennis, Gates E–I, and the optional code box.
+Progress is stored locally in the browser. Older saves are upgraded; a save from before the language-sorting desk keeps its solved state but restarts unsolved sorting. Not yet built: the Hour of AI and EV3 moments, tennis, Gates E–I, and the optional code box.
 
 Use Menu or Esc during play to resume, review the notebook and controls, toggle sound or Easy mode, adjust the 0–100% volume slider (or type a number directly), run the Sound test, or start a new game. The top bar also includes Pause, Restart, Menu, and a speaker mute button.
 
