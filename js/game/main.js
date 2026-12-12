@@ -1169,12 +1169,16 @@ function initializeSideScroller(root) {
     state.hazardCooldownMs = Math.max(0, state.hazardCooldownMs - deltaMs);
     const shieldsBefore = state.shields;
     if (collideWithSaw(state, roadLayout, floorY, state.elapsedMs, state.hazardCooldownMs)) {
-      state.hazardCooldownMs = 550;
       const absorbed = state.shields < shieldsBefore;
+      state.hazardCooldownMs = absorbed ? 700 : 550;
       play(absorbed ? "shield" : "hurt");
-      if (!absorbed) updateCamera(state, viewport.width, reducedMotion.matches);
+      if (absorbed) {
+        addFloater("Shield bubble!", state.player.x + PLAYER_WIDTH / 2, state.player.y - 18);
+      } else {
+        updateCamera(state, viewport.width, reducedMotion.matches);
+      }
       updateStampTray(root, state);
-      announce(absorbed ? "Shield absorbed a saw hit." : "Saw contact. Returned to checkpoint.");
+      announce(absorbed ? "Shield bubble saved you from a saw blade." : "Saw contact. Returned to checkpoint.");
     }
   }
 

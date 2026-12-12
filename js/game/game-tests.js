@@ -376,7 +376,8 @@ function sawHitsWork() {
     const start = run.player.x;
     run.shields = 1;
     if (!collideWithSaw(run, road, 300, 0) || run.shields !== 0 ||
-        run.player.x !== start) return false;
+        run.player.x !== start || !run.player.bubbleReturn) return false;
+    run.player.bubbleReturn = null;
     run.checkpointX = road.checkpoints[1];
     run.checkpointEnabled = true;
     if (!collideWithSaw(run, road, 300, 0) ||

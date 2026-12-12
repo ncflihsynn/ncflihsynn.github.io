@@ -401,7 +401,7 @@ export function interactWithRoadObject(run, road) {
 }
 
 export function collideWithSaw(run, road, floorY, elapsedMs, cooldownMs = 0) {
-  if (cooldownMs > 0) return false;
+  if (cooldownMs > 0 || run.player.bubbleReturn) return false;
   const player = run.player;
   const crouchAmount = Number.isFinite(player.crouchAmount)
     ? Math.max(0, Math.min(1, player.crouchAmount))
@@ -415,6 +415,25 @@ export function collideWithSaw(run, road, floorY, elapsedMs, cooldownMs = 0) {
         player.y + height > sawY - saw.radius) {
       if (run.shields > 0) {
         run.shields -= 1;
+        const fromLeft = player.x + 16 <= sawX;
+        const targetX = fromLeft
+          ? Math.max(0, saw.startX - saw.radius - 44)
+          : saw.endX + saw.radius + 12;
+        player.bubbleReturn = {
+          startX: player.x,
+          startY: player.y,
+          targetX,
+          targetY: floorY - 48,
+          platformIndex: -1,
+          platformOffset: 0,
+          elapsedMs: 0,
+          durationMs: 520,
+        };
+        player.velocityX = 0;
+        player.velocityY = 0;
+        player.targetX = null;
+        player.crouched = false;
+        player.crouchAmount = 0;
         return true;
       }
       const startFallback = road?.checkpoints?.[0] !== undefined ? road.checkpoints[0] + 24 : 0;
