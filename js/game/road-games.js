@@ -247,27 +247,38 @@ export function updateRoadProgress(run, road, deltaMs) {
     playerCenter >= road.bridge.start + 6 && playerCenter <= road.bridge.end - 6;
   if (overBridge && bridge.segments > 0) bridge.onBridge = true;
   if (bridge.falling?.length) {
+    const dt = deltaMs / 1000;
     for (const piece of bridge.falling) {
-      piece.fallY += deltaMs * 0.28;
+      if ((piece.delayMs ?? 0) > 0) {
+        piece.delayMs = Math.max(0, piece.delayMs - deltaMs);
+        continue;
+      }
+      piece.vy = (piece.vy ?? 40) + 520 * dt;
+      piece.fallY += piece.vy * dt;
+      piece.rot = (piece.rot ?? 0) + (piece.rotSpeed ?? 0) * dt;
       piece.burnMs += deltaMs;
     }
-    bridge.falling = bridge.falling.filter((piece) => piece.fallY < 72);
+    bridge.falling = bridge.falling.filter((piece) => piece.fallY < 76);
   }
   const passedToFarBank = bridge.onBridge && bridge.extending && (
     (bridge.direction !== "rtl" && playerCenter > road.bridge.end + 16) ||
     (bridge.direction === "rtl" && playerCenter < road.bridge.start - 16)
   );
   if (passedToFarBank) {
-    // Collapse the entire remaining bridge downward into the lava rather than folding it back.
+    // Collapse the entire remaining bridge smoothly into the lava with staggered gravity & tilt.
     const remaining = getBridgeSegments(road.bridge, bridge, 0);
     bridge.falling = [
       ...(bridge.falling ?? []),
-      ...remaining.map((seg) => ({
+      ...remaining.map((seg, i) => ({
         index: seg.index,
         x: seg.x,
         y: seg.y,
         width: seg.width,
         fallY: 0,
+        vy: 25,
+        rot: 0,
+        rotSpeed: ((seg.index % 2 === 0 ? 1 : -1) * (0.8 + (i % 3) * 0.35)),
+        delayMs: Math.round(Math.abs(seg.index - 7.5) * 22),
         burnMs: 0,
       })),
     ];
@@ -299,7 +310,7 @@ export function updateRoadProgress(run, road, deltaMs) {
     const pattern = BRIDGE_GAP_PATTERNS[(bridge.cycle ?? 0) % BRIDGE_GAP_PATTERNS.length];
     bridge.burnt = [...pattern];
     const segW = (road.bridge.end - road.bridge.start) / BRIDGE_SEGMENTS;
-    bridge.falling = pattern.map((index) => {
+    bridge.falling = pattern.map((index, i) => {
       const t = (index + 0.5) / BRIDGE_SEGMENTS;
       const arch = Math.round(Math.sin(t * Math.PI) * BRIDGE_ARCH_HEIGHT);
       return {
@@ -308,6 +319,10 @@ export function updateRoadProgress(run, road, deltaMs) {
         y: -arch,
         width: segW,
         fallY: 0,
+        vy: 30,
+        rot: 0,
+        rotSpeed: (index % 2 === 0 ? 1 : -1) * 1.1,
+        delayMs: i * 45,
         burnMs: 0,
       };
     });

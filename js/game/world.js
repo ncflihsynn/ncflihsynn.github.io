@@ -867,11 +867,20 @@ function drawRoadObjects(
     if (bridgeState.falling?.length) {
       for (const piece of bridgeState.falling) {
         const py = floorY + piece.y + piece.fallY;
+        const alpha = Math.max(0, 1 - Math.max(0, piece.fallY - 22) / 50);
+        if (alpha <= 0) continue;
+        const cx = piece.x + piece.width / 2;
+        const cy = py + 5;
+        context.save();
+        context.globalAlpha = alpha;
+        context.translate(cx, cy);
+        context.rotate(piece.rot ?? 0);
         context.fillStyle = piece.fallY > 14 ? "#f06224" : palette.accent;
         context.strokeStyle = palette.ink;
         context.lineWidth = 2;
-        context.fillRect(piece.x + 2, py, piece.width - 4, 10);
-        context.strokeRect(piece.x + 2, py, piece.width - 4, 10);
+        context.fillRect(-piece.width / 2 + 1, -5, piece.width - 2, 10);
+        context.strokeRect(-piece.width / 2 + 1, -5, piece.width - 2, 10);
+        context.restore();
       }
     }
   }

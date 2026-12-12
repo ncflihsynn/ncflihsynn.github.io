@@ -106,7 +106,7 @@ function resolveVertical(player, nextY, previousY, floorY, solids, reducedMotion
 
   if (player.velocityY >= 0) {
     for (const block of solids) {
-      const inset = block.oneWay ? 6 : 0;
+      const inset = block.oneWay && block.width > PLAYER_WIDTH + 16 ? 6 : 0;
       if (player.x + PLAYER_WIDTH - inset <= block.x || player.x + inset >= block.x + block.width) continue;
       const stepTolerance = block.arch ? 10 : 0;
       if (previousBottom <= block.y + stepTolerance && nextBottom >= block.y) {
@@ -198,6 +198,17 @@ export function updatePhysics(
     player.velocityY = 0;
     player.targetX = null;
     if (t >= 1) {
+      if (b.platformIndex < 0 && road) {
+        const cx = tx + PLAYER_WIDTH / 2;
+        if (cx > road.bridge.start && cx < road.bridge.end) {
+          const hasPlank = timedBridgePlatform.some((seg) => cx >= seg.x - 4 && cx <= seg.x + seg.width + 4);
+          if (!hasPlank) {
+            const mid = (road.bridge.start + road.bridge.end) / 2;
+            tx = cx < mid ? road.bridge.start - PLAYER_WIDTH - 10 : road.bridge.end + 10;
+            ty = floorY - currentHeight(player);
+          }
+        }
+      }
       player.x = tx;
       player.y = ty;
       player.prevX = tx;
@@ -358,11 +369,12 @@ export function updatePhysics(
       player.x + 6 < platform.x + platform.width &&
       Math.abs(player.y + currentHeight(player) - platform.y) <= 2,
     );
-    const bridgeSeg = timedBridgePlatform.find((seg) =>
-      player.x + PLAYER_WIDTH - 6 > seg.x &&
-      player.x + 6 < seg.x + seg.width &&
-      Math.abs(player.y + currentHeight(player) - seg.y) <= 10,
-    );
+    const bridgeSeg = timedBridgePlatform.find((seg) => {
+      const inset = seg.width > PLAYER_WIDTH + 16 ? 6 : 0;
+      return player.x + PLAYER_WIDTH - inset > seg.x &&
+        player.x + inset < seg.x + seg.width &&
+        Math.abs(player.y + currentHeight(player) - seg.y) <= 10;
+    });
     if (platIdx >= 0) {
       const plat = movingPlatforms[platIdx];
       const maxOffset = Math.max(8, plat.width - PLAYER_WIDTH - 8);
