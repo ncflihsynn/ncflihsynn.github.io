@@ -127,7 +127,7 @@ function initializeSideScroller(root) {
   const gateOverlay = root.querySelector("[data-gate-overlay]");
   const infoCardLayer = root.querySelector("[data-info-cards]");
   const objectiveBanner = root.querySelector("[data-objective-banner]");
-  const objectiveText = `Collect ${STAMPS.length} stamps. Open the big door.`;
+  const objectiveText = `Collect all ${STAMPS.length} stamps (E, S, P, A) in Education, Skills, Projects & Activities to open the Final Door.`;
   const notebookOverlay = root.querySelector("[data-notebook-overlay]");
   const plaquePanel = root.querySelector("[data-plaque-panel]");
   const plaqueTitle = root.querySelector("[data-plaque-title]");

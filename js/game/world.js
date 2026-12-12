@@ -110,7 +110,14 @@ function drawProps(context, floorY, cameraX, layout, reducedMotion, palette) {
   context.restore();
 }
 
-function drawWorldZones(context, floorY, cameraX, viewportWidth, zones, palette) {
+const ZONE_STAMP_HINTS = {
+  education: ["E", "STAMP E: Match FRITL & ADA signs to year pads (press E)"],
+  skills: ["S", "STAMP S: Sort languages at the desk (press E)"],
+  projects: ["P", "STAMP P: Flip switches A & B ON for the AND gate (press E)"],
+  activities: ["A", "STAMP A: Stand under the FALSE sign and press E"],
+};
+
+function drawWorldZones(context, floorY, cameraX, viewportWidth, zones, palette, stamps = {}) {
   context.save();
   context.translate(-cameraX, 0);
   const compact = floorY < 120;
@@ -136,6 +143,24 @@ function drawWorldZones(context, floorY, cameraX, viewportWidth, zones, palette)
     context.stroke();
     context.fillStyle = palette.accent;
     context.fillRect(zone.start + 26, ruleY + 6, 24, 6);
+
+    const hint = ZONE_STAMP_HINTS[zone.id];
+    if (hint && !compact) {
+      const earned = Boolean(stamps[zone.id]);
+      const text = earned ? `STAMP ${hint[0]} COLLECTED` : hint[1];
+      context.font = `700 10px ${palette.mono}`;
+      const badgeW = Math.min(zone.end - zone.start - 52, measuredWidth(context, text) + 16);
+      const badgeX = zone.start + 26;
+      const badgeY = ruleY + 20;
+      context.fillStyle = earned ? palette.accent : palette.paper;
+      context.fillRect(badgeX, badgeY, badgeW, 20);
+      context.strokeStyle = palette.ink;
+      context.lineWidth = 2;
+      context.strokeRect(badgeX, badgeY, badgeW, 20);
+      context.fillStyle = palette.ink;
+      context.textBaseline = "middle";
+      context.fillText(text, badgeX + 8, badgeY + 10, badgeW - 16);
+    }
   }
   context.restore();
 }
@@ -960,7 +985,7 @@ export function drawWorld(
   context.fillStyle = palette.paper;
   context.fillRect(0, 0, width, height);
   drawGrid(context, width, height, floorY, state.cameraX, reducedMotion, palette);
-  drawWorldZones(context, floorY, state.cameraX, width, layout.zones, palette);
+  drawWorldZones(context, floorY, state.cameraX, width, layout.zones, palette, state.stamps);
   drawProps(context, floorY, state.cameraX, layout, reducedMotion, palette);
   const pits = road ? [
     { ...road.platformsPit, kind: "water" },

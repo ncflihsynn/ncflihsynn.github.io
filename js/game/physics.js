@@ -180,6 +180,9 @@ export function updatePhysics(
     height: 16,
     oneWay: true,
   }));
+  const timedBridgePlatform = road
+    ? getBridgeSegments(road.bridge, state.roadGames.timedBridge, floorY)
+    : [];
   if (player.bubbleReturn) {
     const b = player.bubbleReturn;
     b.elapsedMs += deltaMs;
@@ -227,9 +230,6 @@ export function updatePhysics(
       width: 10,
       height: 68,
     }]
-    : [];
-  const timedBridgePlatform = road
-    ? getBridgeSegments(road.bridge, state.roadGames.timedBridge, floorY)
     : [];
   const wasCrouched = player.crouched;
   const wasGrounded = player.grounded;
