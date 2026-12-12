@@ -358,6 +358,11 @@ export function updatePhysics(
       player.x + 6 < platform.x + platform.width &&
       Math.abs(player.y + currentHeight(player) - platform.y) <= 2,
     );
+    const bridgeSeg = timedBridgePlatform.find((seg) =>
+      player.x + PLAYER_WIDTH - 6 > seg.x &&
+      player.x + 6 < seg.x + seg.width &&
+      Math.abs(player.y + currentHeight(player) - seg.y) <= 10,
+    );
     if (platIdx >= 0) {
       const plat = movingPlatforms[platIdx];
       const maxOffset = Math.max(8, plat.width - PLAYER_WIDTH - 8);
@@ -366,6 +371,10 @@ export function updatePhysics(
       player.safePlatformOffset = centeredOffset;
       player.safeX = plat.x + centeredOffset;
       player.safeY = plat.y - currentHeight(player);
+    } else if (bridgeSeg) {
+      player.safePlatformIndex = -1;
+      player.safeX = bridgeSeg.x + (bridgeSeg.width - PLAYER_WIDTH) / 2;
+      player.safeY = bridgeSeg.y - currentHeight(player);
     } else if (!overPitAfter) {
       let safeX = player.x;
       if (road) {

@@ -19,7 +19,7 @@ const ZONE_LAYOUT = [
   ["projects", "PROJECTS", 5.82, 8.79],
   ["activities", "ACTIVITIES", 8.87, 10.47],
 ];
-export const WORLD_SCREENS = 12.17;
+export const WORLD_SCREENS = 12.35;
 const BLOCK_MARKS = [];
 const textWidthCache = new Map();
 
@@ -820,26 +820,48 @@ function drawRoadObjects(
     }
     const segments = getBridgeSegments(road.bridge, bridgeState, floorY);
     if (segments.length > 0) {
-      // Smooth curved underside arch rib supporting the intact bridge planks.
-      context.strokeStyle = palette.ink;
-      context.lineWidth = 2;
-      context.beginPath();
-      context.moveTo(road.bridge.start, floorY + 10);
-      for (const segment of segments) {
-        context.lineTo(segment.x + segment.width / 2, segment.y + 16);
-      }
-      if ((bridgeState.segments ?? 0) === 16) {
-        context.lineTo(road.bridge.end, floorY + 10);
-      }
-      context.stroke();
-
-      // Individual arched deck planks (leaving clear gaps where pieces fell into lava).
+      // Group contiguous intact segments into smooth curved arch ribbons (clean open air in gaps).
+      const runs = [];
       for (const seg of segments) {
+        const current = runs.at(-1);
+        if (current && seg.index === current.at(-1).index + 1) current.push(seg);
+        else runs.push([seg]);
+      }
+
+      for (const run of runs) {
+        const first = run[0];
+        const last = run.at(-1);
+        const startY = first.index === 0 ? floorY : first.y;
+        const endY = last.index === 15 ? floorY : last.y;
+
+        context.beginPath();
+        context.moveTo(first.x, startY);
+        for (const seg of run) {
+          context.lineTo(seg.x + seg.width / 2, seg.y);
+        }
+        context.lineTo(last.x + last.width, endY);
+        context.lineTo(last.x + last.width, endY + 10);
+        for (let i = run.length - 1; i >= 0; i -= 1) {
+          const seg = run[i];
+          context.lineTo(seg.x + seg.width / 2, seg.y + 10);
+        }
+        context.lineTo(first.x, startY + 10);
+        context.closePath();
         context.fillStyle = palette.accent;
+        context.fill();
         context.strokeStyle = palette.ink;
-        context.lineWidth = 2.5;
-        context.fillRect(seg.x + 1, seg.y, seg.width - 2, seg.height);
-        context.strokeRect(seg.x + 1, seg.y, seg.width - 2, seg.height);
+        context.lineWidth = 3;
+        context.stroke();
+
+        // Subtle plank joints along each curved span.
+        context.lineWidth = 1.5;
+        context.beginPath();
+        for (let i = 1; i < run.length; i += 1) {
+          const seg = run[i];
+          context.moveTo(seg.x, seg.y + 1);
+          context.lineTo(seg.x, seg.y + 9);
+        }
+        context.stroke();
       }
     }
     if (bridgeState.falling?.length) {

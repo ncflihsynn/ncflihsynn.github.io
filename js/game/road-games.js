@@ -8,7 +8,7 @@ import { MAX_SHIELDS } from "./state.js";
 export const BRIDGE_SEGMENTS = 16;
 export const BRIDGE_STEP_MS = 40;
 export const BRIDGE_RETRACT_MS = BRIDGE_SEGMENTS * BRIDGE_STEP_MS;
-export const BRIDGE_ARCH_HEIGHT = 34;
+export const BRIDGE_ARCH_HEIGHT = 50;
 
 const BRIDGE_GAP_PATTERNS = [
   [4, 11],
@@ -36,11 +36,11 @@ const ROAD_MARKS = Object.freeze({
   plate: 8.35 + SHIFT,
   gateF: 8.52 + SHIFT,
   bridgeStart: 10.2 + SHIFT,
-  bridgeEnd: 10.95 + SHIFT,
-  gateG: 11.1 + SHIFT,
-  gateH: 11.36 + SHIFT,
-  gateI: 11.7 + SHIFT,
-  finalDoor: 11.55 + SHIFT,
+  bridgeEnd: 11.1 + SHIFT,
+  gateG: 11.22 + SHIFT,
+  gateH: 11.48 + SHIFT,
+  gateI: 11.8 + SHIFT,
+  finalDoor: 11.65 + SHIFT,
 });
 
 export function getRoadLayout(viewportWidth) {
@@ -54,7 +54,7 @@ export function getRoadLayout(viewportWidth) {
   const checkpoints = [
     x(0.12), x(0.5), x(2.5), x(3.15), x(4.5), x(4.72), x(5.2), x(5.62),
     x(7.25), x(7.49), x(8.18), x(8.35), x(8.83), x(10.0), x(10.35),
-    x(11.36), x(11.52),
+    x(11.52), x(11.66),
   ];
   const teachingSaw = {
     id: "crouch",
@@ -107,7 +107,7 @@ export function getRoadLayout(viewportWidth) {
     crateShutter: x(ROAD_MARKS.gateF - 0.04),
     bridge,
     moments: getMomentStations(width, world.zones),
-    signposts: [{ id: "door", x: x(11.45), text: "Door needs 4 stamps" }],
+    signposts: [{ id: "door", x: x(11.62), text: "Door needs 4 stamps" }],
     ceilingBeams: [{
       id: "crouch-beam",
       x: duckSaws[1].startX - 44,
@@ -258,6 +258,21 @@ export function updateRoadProgress(run, road, deltaMs) {
     (bridge.direction === "rtl" && playerCenter < road.bridge.start - 16)
   );
   if (passedToFarBank) {
+    // Collapse the entire remaining bridge downward into the lava rather than folding it back.
+    const remaining = getBridgeSegments(road.bridge, bridge, 0);
+    bridge.falling = [
+      ...(bridge.falling ?? []),
+      ...remaining.map((seg) => ({
+        index: seg.index,
+        x: seg.x,
+        y: seg.y,
+        width: seg.width,
+        fallY: 0,
+        burnMs: 0,
+      })),
+    ];
+    bridge.segments = 0;
+    bridge.burnt = [];
     bridge.extending = false;
     bridge.timerMs = 0;
     bridge.stepMs = 0;
