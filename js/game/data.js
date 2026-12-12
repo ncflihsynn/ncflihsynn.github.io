@@ -26,15 +26,15 @@ export const RESUME_DATA = {
   projects: [
     {
       title: "Logic gates",
-      detail: "Built AND, NOT, OR and NOR gates on a breadboard in ADA University’s Makerspace. Learned to work through unfamiliar circuit problems.",
+      detail: "Built AND, NOT, OR and NOR gates on a breadboard in ADA University’s Makerspace by studying how each component works instead of copying a fixed layout.",
     },
     {
       title: "Hour of Code",
-      detail: "Taught AI and algorithmics at FRITL. Adapted the activity when some computers did not work by sharing working computers in small groups.",
+      detail: "Taught AI and algorithmics to 13 students at FRITL, grouping them around working computers and our own laptops when several school PCs failed.",
     },
     {
       title: "EV3 robotics",
-      detail: "Built an EV3 robot intended to follow a black line. Worked through sensor and cable issues under time pressure.",
+      detail: "Built an EV3 line-follower that initially zigzagged; lowered its speed and used a mathematical calculation to smooth the steering.",
     },
     {
       title: "Portfolio website",
