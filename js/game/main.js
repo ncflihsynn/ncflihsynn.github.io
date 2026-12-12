@@ -1129,7 +1129,7 @@ function initializeSideScroller(root) {
         const inLava = roadLayout && playerCenter >= roadLayout.bridge.start && playerCenter <= roadLayout.bridge.end;
         addSplash(playerCenter, floorY + 14, inLava ? "lava" : "water");
       } else if (event === "shield") {
-        addFloater("Shield bubble!", player.x + PLAYER_WIDTH / 2, player.y - 18);
+        addFloater("Shield bubble!", player.x + PLAYER_WIDTH / 2, Math.max(10, player.y - 62));
         updateStampTray(root, state);
         announce("Shield bubble saved you from falling.");
       }
@@ -1173,7 +1173,7 @@ function initializeSideScroller(root) {
       state.hazardCooldownMs = absorbed ? 700 : 550;
       play(absorbed ? "shield" : "hurt");
       if (absorbed) {
-        addFloater("Shield bubble!", state.player.x + PLAYER_WIDTH / 2, state.player.y - 18);
+        addFloater("Shield bubble!", state.player.x + PLAYER_WIDTH / 2, Math.max(10, state.player.y - 62));
       } else {
         updateCamera(state, viewport.width, reducedMotion.matches);
       }

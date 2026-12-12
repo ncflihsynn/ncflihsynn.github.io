@@ -134,12 +134,12 @@ export function drawCharacter(context, player, cameraX, palette, timeMs) {
   context.restore();
 
   if (player.bubbleReturn) {
-    const cx = Math.round(player.x - cameraX) + 16;
-    const cy = Math.round(player.y) + 22;
-    const pulse = 1 + Math.sin(timeMs / 90) * 0.05;
-    const r = 28 * pulse;
+    const cx = Math.round(player.x - cameraX) + (player.facing < 0 ? 2 : 16);
+    const cy = Math.round(player.y) + 25;
+    const pulse = 1 + Math.sin(timeMs / 90) * 0.04;
+    const r = 30 * pulse;
     context.save();
-    context.fillStyle = "rgba(110, 195, 235, 0.28)";
+    context.fillStyle = "rgba(110, 195, 235, 0.25)";
     context.strokeStyle = palette.ink;
     context.lineWidth = 2.5;
     context.beginPath();
