@@ -1170,9 +1170,11 @@ function initializeSideScroller(root) {
     const shieldsBefore = state.shields;
     if (collideWithSaw(state, roadLayout, floorY, state.elapsedMs, state.hazardCooldownMs)) {
       state.hazardCooldownMs = 550;
-      play(state.shields < shieldsBefore ? "shield" : "hurt");
+      const absorbed = state.shields < shieldsBefore;
+      play(absorbed ? "shield" : "hurt");
+      if (!absorbed) updateCamera(state, viewport.width, reducedMotion.matches);
       updateStampTray(root, state);
-      announce(state.shields < shieldsBefore ? "Shield absorbed a saw hit." : "Saw contact. Pushed back.");
+      announce(absorbed ? "Shield absorbed a saw hit." : "Saw contact. Returned to checkpoint.");
     }
   }
 

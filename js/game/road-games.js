@@ -417,11 +417,26 @@ export function collideWithSaw(run, road, floorY, elapsedMs, cooldownMs = 0) {
         run.shields -= 1;
         return true;
       }
-      const direction = player.facing || 1;
-      player.x = Math.max(0, player.x - direction * 144);
+      const startFallback = road?.checkpoints?.[0] !== undefined ? road.checkpoints[0] + 24 : 0;
+      const activeCp = run.checkpointEnabled === false || run.checkpointX <= 0
+        ? startFallback
+        : (road?.checkpoints?.[0] !== undefined && run.checkpointX <= road.checkpoints[0] + 1
+          ? road.checkpoints[0] + 24
+          : run.checkpointX + 10);
+      player.x = activeCp;
+      player.prevX = activeCp;
+      player.y = floorY - 48;
       player.velocityX = 0;
       player.velocityY = 0;
       player.targetX = null;
+      player.grounded = true;
+      player.crouched = false;
+      player.crouchAmount = 0;
+      player.standBlocked = false;
+      player.stepDownMs = 0;
+      player.bridgeFalling = false;
+      player.bubbleReturn = null;
+      run.respawns = (run.respawns ?? 0) + 1;
       return true;
     }
   }

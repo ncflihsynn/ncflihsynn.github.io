@@ -377,7 +377,15 @@ function sawHitsWork() {
     run.shields = 1;
     if (!collideWithSaw(run, road, 300, 0) || run.shields !== 0 ||
         run.player.x !== start) return false;
-    return collideWithSaw(run, road, 300, 0) && run.player.x === start - 144;
+    run.checkpointX = road.checkpoints[1];
+    run.checkpointEnabled = true;
+    if (!collideWithSaw(run, road, 300, 0) ||
+        run.player.x !== road.checkpoints[1] + 10) return false;
+    run.player.x = start;
+    run.player.y = 300 - saw.yOffset;
+    run.checkpointX = 0;
+    run.checkpointEnabled = false;
+    return collideWithSaw(run, road, 300, 0) && run.player.x === road.checkpoints[0] + 24;
   });
 }
 
