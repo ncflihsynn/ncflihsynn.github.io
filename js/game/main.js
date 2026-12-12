@@ -237,7 +237,7 @@ function initializeSideScroller(root) {
   setReducedMotion(reducedMotion.matches);
   const isTouchLayout = () => window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 700;
   let savedRun = loadSavedRun();
-  if (savedRun?.completed) {
+  if (savedRun?.completed || savedRun?.finalDoor?.opened) {
     clearSavedRun();
     savedRun = null;
   }
@@ -1329,6 +1329,12 @@ function initializeSideScroller(root) {
       reducedMotion.matches,
       roadLayout,
     );
+    if (state.finalDoor.opened && !ending &&
+        Math.abs(state.player.x + PLAYER_WIDTH / 2 - roadLayout.finalDoor) <= 18) {
+      input.clearHeld();
+      startFinalFade();
+      return;
+    }
     state.elapsedMs += deltaSeconds * 1000;
     updateRoad(deltaSeconds * 1000);
     playMovementSounds(before, deltaSeconds * 1000);

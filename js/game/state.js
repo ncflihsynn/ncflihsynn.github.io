@@ -210,7 +210,8 @@ export function isValidRun(run) {
     player.crouchAmount > 1 || typeof player.standBlocked !== "boolean" ||
     !Number.isFinite(player.stepDownMs) || player.stepDownMs < 0 ||
     !isRecord(run.gateNotice) ||
-    (run.gateNotice.gateId !== null && !GATE_IDS.includes(run.gateNotice.gateId)) ||
+    (run.gateNotice.gateId !== null &&
+      !GATE_IDS.includes(run.gateNotice.gateId) && run.gateNotice.gateId !== "final") ||
     (run.gateNotice.kind !== null && !["solve", "locked"].includes(run.gateNotice.kind)) ||
     !Number.isFinite(run.gateNotice.remainingMs) || run.gateNotice.remainingMs < 0 ||
     !isRecord(run.gateHint) ||
