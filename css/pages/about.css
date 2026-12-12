@@ -97,3 +97,58 @@
     gap: 0.25rem;
   }
 }
+
+.resume-summary-items {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.resume-summary-items li + li {
+  margin-top: 0.35rem;
+}
+
+.resume-summary-actions {
+  margin-top: var(--space-3);
+}
+
+.resume-print-button {
+  padding: 0.5rem 0.9rem;
+  border: var(--line);
+  background: var(--accent);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  font-weight: 700;
+  box-shadow: var(--shadow-hard);
+  cursor: pointer;
+}
+
+.resume-print-button:hover {
+  transform: translate(-1px, -1px);
+}
+
+@media print {
+  .site-header,
+  .site-footer,
+  .skip-link,
+  .page-kicker,
+  .page-shell > h1,
+  .about-rail,
+  .about-section:not(#resume-summary),
+  .resume-summary-actions {
+    display: none;
+  }
+
+  .page-shell {
+    padding: 0;
+  }
+
+  .about-layout {
+    display: block;
+  }
+
+  #resume-summary {
+    border-top: 0;
+    padding-block: 0;
+  }
+}
