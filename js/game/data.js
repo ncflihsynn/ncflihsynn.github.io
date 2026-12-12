@@ -9,7 +9,7 @@ export const RESUME_DATA = {
   ],
   skills: [
     { category: "Programming", detail: "C++, Python and Java — advanced; Haskell — basic." },
-    { category: "Web", detail: "HTML and CSS — intermediate; JavaScript — basic (elementary)." },
+    { category: "Web", detail: "HTML and CSS — intermediate; JavaScript — elementary." },
     { category: "Visual software", detail: "Photoshop — advanced; Illustrator and Sketch — intermediate; Figma — elementary." },
     { category: "Languages", detail: "Azerbaijani and Turkish — native; English — C1; Russian — B1–B2; Spanish and French — elementary." },
   ],
@@ -45,7 +45,7 @@ export const RESUME_DATA = {
     "Member of the AI Club at ADA University.",
     "Active volunteer at ADA University.",
     "Volunteer at Formula 1 races, Ironman, Sabah FK football games, the Victory Day Run, and other events.",
-    "Plays tennis and swims; reads about the ancient world and periods our world went through.",
+    "Plays tennis and swims; reads about the ancient world, the Carboniferous period, and how our world changed over time.",
   ],
   achievements: [
     { name: "IELTS", result: "7.5" },
@@ -62,7 +62,7 @@ export const KNOWN_LANGUAGES = [
   { label: "Haskell", level: "basic" },
   { label: "HTML", level: "intermediate" },
   { label: "CSS", level: "intermediate" },
-  { label: "JavaScript", level: "basic" },
+  { label: "JavaScript", level: "elementary" },
 ];
 
 export const DECOY_LANGUAGES = [
