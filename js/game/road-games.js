@@ -5,10 +5,19 @@ import { getZoneStations } from "./zones.js";
 import { getMomentStations } from "./moments.js";
 import { MAX_SHIELDS } from "./state.js";
 
-export const BRIDGE_SEGMENTS = 12;
+export const BRIDGE_SEGMENTS = 16;
 export const BRIDGE_STEP_MS = 40;
 export const BRIDGE_RETRACT_MS = BRIDGE_SEGMENTS * BRIDGE_STEP_MS;
 export const BRIDGE_ARCH_HEIGHT = 34;
+
+const BRIDGE_GAP_PATTERNS = [
+  [4, 11],
+  [3, 7, 12],
+  [4, 9, 10],
+  [2, 6, 11, 12],
+  [7, 8],
+  [3, 8, 13],
+];
 
 // Positions are in screen widths. Everything after Gate D sits SHIFT further right
 // to leave room for the saw corridor.
@@ -27,8 +36,8 @@ const ROAD_MARKS = Object.freeze({
   plate: 8.35 + SHIFT,
   gateF: 8.52 + SHIFT,
   bridgeStart: 10.2 + SHIFT,
-  bridgeEnd: 10.7 + SHIFT,
-  gateG: 10.86 + SHIFT,
+  bridgeEnd: 10.95 + SHIFT,
+  gateG: 11.1 + SHIFT,
   gateH: 11.36 + SHIFT,
   gateI: 11.7 + SHIFT,
   finalDoor: 11.55 + SHIFT,
@@ -44,8 +53,8 @@ export function getRoadLayout(viewportWidth) {
     .map(([id, ratio]) => ({ id: id.slice(4).toLowerCase(), x: x(ratio) }));
   const checkpoints = [
     x(0.12), x(0.5), x(2.5), x(3.15), x(4.5), x(4.72), x(5.2), x(5.62),
-    x(7.25), x(7.49), x(8.18), x(8.35), x(8.83), x(10.0), x(10.37),
-    x(11.07), x(11.52),
+    x(7.25), x(7.49), x(8.18), x(8.35), x(8.83), x(10.0), x(10.35),
+    x(11.36), x(11.52),
   ];
   const teachingSaw = {
     id: "crouch",
@@ -98,7 +107,7 @@ export function getRoadLayout(viewportWidth) {
     crateShutter: x(ROAD_MARKS.gateF - 0.04),
     bridge,
     moments: getMomentStations(width, world.zones),
-    signposts: [{ id: "door", x: x(11.29), text: "Door needs 4 stamps" }],
+    signposts: [{ id: "door", x: x(11.45), text: "Door needs 4 stamps" }],
     ceilingBeams: [{
       id: "crouch-beam",
       x: duckSaws[1].startX - 44,
@@ -133,18 +142,27 @@ export function getActiveSaws(run, road) {
 
 export function getBridgeSegments(bridge, bridgeState, floorY) {
   const width = (bridge.end - bridge.start) / BRIDGE_SEGMENTS;
-  return Array.from({ length: bridgeState.segments }, (_, index) => {
+  const count = bridgeState.segments ?? 0;
+  const rtl = bridgeState.direction === "rtl";
+  const burnt = new Set(bridgeState.burnt ?? []);
+  const segments = [];
+  for (let step = 0; step < count; step += 1) {
+    const index = rtl ? BRIDGE_SEGMENTS - 1 - step : step;
+    if (burnt.has(index)) continue;
     const t = (index + 0.5) / BRIDGE_SEGMENTS;
     const arch = Math.round(Math.sin(t * Math.PI) * BRIDGE_ARCH_HEIGHT);
-    return {
+    segments.push({
+      index,
       x: bridge.start + index * width,
       y: floorY - arch,
       width,
       height: 10,
       oneWay: true,
       arch: true,
-    };
-  });
+    });
+  }
+  segments.sort((a, b) => a.index - b.index);
+  return segments;
 }
 
 function moveBridge(bridge, deltaMs) {
@@ -225,10 +243,27 @@ export function updateRoadProgress(run, road, deltaMs) {
   }
   const bridge = run.roadGames.timedBridge;
   const playerCenter = run.player.x + 16;
-  const onBridge = bridge.extending && !run.player.bridgeFalling &&
-    playerCenter >= road.bridge.start - 10 && playerCenter <= road.bridge.end + 10;
-  if (bridge.timerMs > 0) {
-    if (onBridge) {
+  const overBridge = !run.player.bridgeFalling &&
+    playerCenter >= road.bridge.start + 6 && playerCenter <= road.bridge.end - 6;
+  if (overBridge && bridge.segments > 0) bridge.onBridge = true;
+  if (bridge.falling?.length) {
+    for (const piece of bridge.falling) {
+      piece.fallY += deltaMs * 0.28;
+      piece.burnMs += deltaMs;
+    }
+    bridge.falling = bridge.falling.filter((piece) => piece.fallY < 72);
+  }
+  const passedToFarBank = bridge.onBridge && bridge.extending && (
+    (bridge.direction !== "rtl" && playerCenter > road.bridge.end + 16) ||
+    (bridge.direction === "rtl" && playerCenter < road.bridge.start - 16)
+  );
+  if (passedToFarBank) {
+    bridge.extending = false;
+    bridge.timerMs = 0;
+    bridge.stepMs = 0;
+    bridge.onBridge = false;
+  } else if (bridge.timerMs > 0) {
+    if (overBridge && bridge.extending) {
       moveBridge(bridge, deltaMs);
       bridge.timerMs = Math.max(bridge.timerMs, 2500);
     } else {
@@ -243,6 +278,24 @@ export function updateRoadProgress(run, road, deltaMs) {
     }
   } else {
     moveBridge(bridge, deltaMs);
+  }
+  if (bridge.extending && bridge.segments === BRIDGE_SEGMENTS && !bridge.gapsTriggered) {
+    bridge.gapsTriggered = true;
+    const pattern = BRIDGE_GAP_PATTERNS[(bridge.cycle ?? 0) % BRIDGE_GAP_PATTERNS.length];
+    bridge.burnt = [...pattern];
+    const segW = (road.bridge.end - road.bridge.start) / BRIDGE_SEGMENTS;
+    bridge.falling = pattern.map((index) => {
+      const t = (index + 0.5) / BRIDGE_SEGMENTS;
+      const arch = Math.round(Math.sin(t * Math.PI) * BRIDGE_ARCH_HEIGHT);
+      return {
+        index,
+        x: road.bridge.start + index * segW,
+        y: -arch,
+        width: segW,
+        fallY: 0,
+        burnMs: 0,
+      };
+    });
   }
   if (!run.player.bridgeFalling && run.player.x >= road.bridge.end + 36) {
     run.roadGames.timedBridge.solved = true;
@@ -288,14 +341,22 @@ export function interactWithRoadObject(run, road) {
     }
   }
 
-  const nearBridgeLever = [road.bridge.lever, road.bridge.farLever]
-    .some((lx) => Number.isFinite(lx) && Math.abs(player.x + 16 - lx) <= 68);
-  if (nearBridgeLever) {
+  const nearLeftLever = Number.isFinite(road.bridge.lever) && Math.abs(player.x + 16 - road.bridge.lever) <= 68;
+  const nearRightLever = Number.isFinite(road.bridge.farLever) && Math.abs(player.x + 16 - road.bridge.farLever) <= 68;
+  if (nearLeftLever || nearRightLever) {
     const bridge = run.roadGames.timedBridge;
-    bridge.extending = !bridge.extending;
+    const dir = nearRightLever ? "rtl" : "ltr";
+    bridge.direction = dir;
+    bridge.cycle = (bridge.cycle ?? 0) + 1;
+    bridge.burnt = [];
+    bridge.falling = [];
+    bridge.gapsTriggered = false;
+    bridge.onBridge = false;
+    bridge.segments = 0;
+    bridge.extending = true;
     bridge.timerMs = 6000;
     bridge.stepMs = 0;
-    return bridge.extending ? "Bridge extending." : "Bridge retracting.";
+    return dir === "rtl" ? "Bridge building right to left." : "Bridge building left to right.";
   }
   return null;
 }

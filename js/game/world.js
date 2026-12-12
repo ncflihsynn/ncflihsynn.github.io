@@ -820,7 +820,7 @@ function drawRoadObjects(
     }
     const segments = getBridgeSegments(road.bridge, bridgeState, floorY);
     if (segments.length > 0) {
-      // Smooth curved underside arch rib and vertical struts supporting the bridge deck.
+      // Smooth curved underside arch rib supporting the intact bridge planks.
       context.strokeStyle = palette.ink;
       context.lineWidth = 2;
       context.beginPath();
@@ -828,40 +828,29 @@ function drawRoadObjects(
       for (const segment of segments) {
         context.lineTo(segment.x + segment.width / 2, segment.y + 16);
       }
-      if (segments.length === 12) {
+      if ((bridgeState.segments ?? 0) === 16) {
         context.lineTo(road.bridge.end, floorY + 10);
       }
       context.stroke();
 
-      context.beginPath();
-      for (let i = 1; i < segments.length; i += 2) {
-        const seg = segments[i];
-        const cx = seg.x + seg.width / 2;
-        context.moveTo(cx, seg.y + seg.height);
-        context.lineTo(cx, seg.y + 16);
-      }
-      context.stroke();
-
-      // Continuous arched deck polygon across the extended segments.
-      const last = segments.at(-1);
-      context.beginPath();
-      context.moveTo(segments[0].x, floorY);
+      // Individual arched deck planks (leaving clear gaps where pieces fell into lava).
       for (const seg of segments) {
-        context.lineTo(seg.x + seg.width / 2, seg.y);
+        context.fillStyle = palette.accent;
+        context.strokeStyle = palette.ink;
+        context.lineWidth = 2.5;
+        context.fillRect(seg.x + 1, seg.y, seg.width - 2, seg.height);
+        context.strokeRect(seg.x + 1, seg.y, seg.width - 2, seg.height);
       }
-      context.lineTo(last.x + last.width, segments.length === 12 ? floorY : last.y);
-      context.lineTo(last.x + last.width, (segments.length === 12 ? floorY : last.y) + 10);
-      for (let i = segments.length - 1; i >= 0; i -= 1) {
-        const seg = segments[i];
-        context.lineTo(seg.x + seg.width / 2, seg.y + 10);
+    }
+    if (bridgeState.falling?.length) {
+      for (const piece of bridgeState.falling) {
+        const py = floorY + piece.y + piece.fallY;
+        context.fillStyle = piece.fallY > 14 ? "#f06224" : palette.accent;
+        context.strokeStyle = palette.ink;
+        context.lineWidth = 2;
+        context.fillRect(piece.x + 2, py, piece.width - 4, 10);
+        context.strokeRect(piece.x + 2, py, piece.width - 4, 10);
       }
-      context.lineTo(segments[0].x, floorY + 10);
-      context.closePath();
-      context.fillStyle = palette.accent;
-      context.fill();
-      context.strokeStyle = palette.ink;
-      context.lineWidth = 3;
-      context.stroke();
     }
   }
   drawEffects(context, floorY, palette, reducedMotion);

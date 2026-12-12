@@ -106,7 +106,8 @@ function resolveVertical(player, nextY, previousY, floorY, solids, reducedMotion
 
   if (player.velocityY >= 0) {
     for (const block of solids) {
-      if (!overlapsHorizontally(player, block)) continue;
+      const inset = block.oneWay ? 6 : 0;
+      if (player.x + PLAYER_WIDTH - inset <= block.x || player.x + inset >= block.x + block.width) continue;
       const stepTolerance = block.arch ? 10 : 0;
       if (previousBottom <= block.y + stepTolerance && nextBottom >= block.y) {
         player.y = block.y - height;
@@ -289,8 +290,8 @@ export function updatePhysics(
 
   const carriedPlatformIndex = wasGrounded && player.dropThroughMs <= 0
     ? prevPlatforms.findIndex((platform) =>
-      player.x + PLAYER_WIDTH > platform.x &&
-      player.x < platform.x + platform.width &&
+      player.x + PLAYER_WIDTH - 6 > platform.x &&
+      player.x + 6 < platform.x + platform.width &&
       Math.abs(player.y + currentHeight(player) - platform.y) <= 2,
     )
     : -1;
@@ -353,18 +354,31 @@ export function updatePhysics(
   );
   if (player.grounded) {
     const platIdx = movingPlatforms.findIndex((platform) =>
-      player.x + PLAYER_WIDTH > platform.x &&
-      player.x < platform.x + platform.width &&
+      player.x + PLAYER_WIDTH - 6 > platform.x &&
+      player.x + 6 < platform.x + platform.width &&
       Math.abs(player.y + currentHeight(player) - platform.y) <= 2,
     );
     if (platIdx >= 0) {
+      const plat = movingPlatforms[platIdx];
+      const maxOffset = Math.max(8, plat.width - PLAYER_WIDTH - 8);
+      const centeredOffset = Math.max(8, Math.min(maxOffset, player.x - plat.x));
       player.safePlatformIndex = platIdx;
-      player.safePlatformOffset = player.x - movingPlatforms[platIdx].x;
-      player.safeX = player.x;
-      player.safeY = player.y;
+      player.safePlatformOffset = centeredOffset;
+      player.safeX = plat.x + centeredOffset;
+      player.safeY = plat.y - currentHeight(player);
     } else if (!overPitAfter) {
+      let safeX = player.x;
+      if (road) {
+        for (const pit of [road.platformsPit, road.bridge]) {
+          if (safeX + PLAYER_WIDTH > pit.start - 8 && safeX < pit.start) {
+            safeX = pit.start - PLAYER_WIDTH - 8;
+          } else if (safeX < pit.end + 8 && safeX + PLAYER_WIDTH > pit.end) {
+            safeX = pit.end + 8;
+          }
+        }
+      }
       player.safePlatformIndex = -1;
-      player.safeX = player.x;
+      player.safeX = safeX;
       player.safeY = player.y;
     }
   }

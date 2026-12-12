@@ -104,7 +104,7 @@ function createRoadState() {
     duckCorridor: { solved: false, checkpointX: 0 },
     movingPlatforms: { solved: false, checkpointX: 0 },
     cratePlate: { solved: false, crateX: 0, carried: false, platePressed: false },
-    timedBridge: { solved: false, timerMs: 0, segments: 0, stepMs: 0, extending: false, checkpointX: 0 },
+    timedBridge: { solved: false, timerMs: 0, segments: 0, stepMs: 0, extending: false, direction: "ltr", cycle: 0, burnt: [], falling: [], gapsTriggered: false, onBridge: false, checkpointX: 0 },
   };
 }
 
@@ -351,7 +351,7 @@ export function isValidRun(run) {
         (timedBridge.retractMs !== undefined &&
           (!Number.isFinite(timedBridge.retractMs) || timedBridge.retractMs < 0)) ||
         (timedBridge.segments !== undefined &&
-          (!isNonNegativeInteger(timedBridge.segments) || timedBridge.segments > 12 ||
+          (!isNonNegativeInteger(timedBridge.segments) || timedBridge.segments > 16 ||
            !Number.isFinite(timedBridge.stepMs) || timedBridge.stepMs < 0 || timedBridge.stepMs >= 40 ||
            typeof timedBridge.extending !== "boolean")) ||
         !Number.isFinite(timedBridge.checkpointX) ||
