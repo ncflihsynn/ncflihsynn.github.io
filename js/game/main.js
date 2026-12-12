@@ -177,6 +177,7 @@ function initializeSideScroller(root) {
   const finalSheet = root.querySelector("[data-final-sheet]");
   const finalAgainButton = root.querySelector("[data-final-again]");
   const finalPrintButton = root.querySelector("[data-final-print]");
+  const skipResumeLink = root.querySelector("[data-skip-resume]");
   const debug = new URLSearchParams(window.location.search).get("debug") === "1";
 
   if (!(canvas instanceof HTMLCanvasElement) || !context ||
@@ -482,6 +483,14 @@ function initializeSideScroller(root) {
     announceSaveResult("Route complete. Resume ready.", saved);
   }
 
+  function startFinalFade() {
+    ending = { phase: "fading", ms: 0 };
+    finalFade.hidden = false;
+    finalFade.style.animation = "none";
+    void finalFade.offsetWidth;
+    finalFade.style.animation = "";
+  }
+
   function updateEnding(deltaMs) {
     ending.ms += deltaMs;
     if (ending.phase === "opening") {
@@ -498,11 +507,7 @@ function initializeSideScroller(root) {
       const arrived = state.player.x + PLAYER_WIDTH / 2 >= roadLayout.finalDoor - 4 ||
         state.player.targetX === null;
       if (arrived || ending.ms > FINAL_WALK_TIMEOUT_MS) {
-        ending = { phase: "fading", ms: 0 };
-        finalFade.hidden = false;
-        finalFade.style.animation = "none";
-        void finalFade.offsetWidth;
-        finalFade.style.animation = "";
+        startFinalFade();
       }
       return;
     }
@@ -1123,6 +1128,10 @@ function initializeSideScroller(root) {
         const playerCenter = player.x + PLAYER_WIDTH / 2;
         const inLava = roadLayout && playerCenter >= roadLayout.bridge.start && playerCenter <= roadLayout.bridge.end;
         addSplash(playerCenter, floorY + 14, inLava ? "lava" : "water");
+      } else if (event === "shield") {
+        addFloater("Shield bubble!", player.x + PLAYER_WIDTH / 2, player.y - 18);
+        updateStampTray(root, state);
+        announce("Shield bubble saved you from falling.");
       }
       play(event);
     }
@@ -1629,6 +1638,19 @@ function initializeSideScroller(root) {
   });
   finalAgainButton.addEventListener("click", () => beginNewGame(state.easyMode));
   finalPrintButton.addEventListener("click", () => window.print());
+  if (skipResumeLink instanceof HTMLAnchorElement) {
+    skipResumeLink.addEventListener("click", (event) => {
+      event.preventDefault();
+      if (ending || state.screen === "resumeScreen") return;
+      if (menuOpen) closeMenu();
+      if (plaqueOpen) closePlaque();
+      if (state.screen === "paused" || state.screen === "interacting" || state.screen === "title") {
+        transition(state, "playing");
+      }
+      input.clearHeld();
+      startFinalFade();
+    });
+  }
   finalOverlay.addEventListener("keydown", (event) => trapDialogTab(event, finalOverlay));
   continueButton.addEventListener("click", continueSavedGame);
   pauseButton.addEventListener("click", () => {

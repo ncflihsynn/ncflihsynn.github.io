@@ -179,6 +179,34 @@ export function updatePhysics(
     height: 16,
     oneWay: true,
   }));
+  if (player.bubbleReturn) {
+    const b = player.bubbleReturn;
+    b.elapsedMs += deltaMs;
+    const t = Math.min(1, b.elapsedMs / b.durationMs);
+    const ease = 1 - (1 - t) ** 3;
+    let tx = b.targetX;
+    let ty = b.targetY;
+    if (b.platformIndex >= 0 && movingPlatforms[b.platformIndex]) {
+      const plat = movingPlatforms[b.platformIndex];
+      tx = plat.x + b.platformOffset;
+      ty = plat.y - currentHeight(player);
+    }
+    player.x = b.startX + (tx - b.startX) * ease;
+    player.y = b.startY + (ty - b.startY) * ease - Math.sin(t * Math.PI) * 34;
+    player.velocityX = 0;
+    player.velocityY = 0;
+    player.targetX = null;
+    if (t >= 1) {
+      player.x = tx;
+      player.y = ty;
+      player.prevX = tx;
+      player.grounded = true;
+      player.bridgeFalling = false;
+      player.bubbleReturn = null;
+      fallSignalled = false;
+    }
+    return;
+  }
   const gateBarriers = getGateBarriers(state, road, floorY);
   const shutterBarriers = road && !state.roadGames.cratePlate.platePressed
     ? [{
@@ -318,14 +346,55 @@ export function updatePhysics(
     reducedMotion,
   );
 
+  const playerCenterAfter = player.x + PLAYER_WIDTH * 0.5;
+  const overPitAfter = road && (
+    (playerCenterAfter > road.platformsPit.start && playerCenterAfter < road.platformsPit.end) ||
+    (playerCenterAfter > road.bridge.start && playerCenterAfter < road.bridge.end)
+  );
+  if (player.grounded) {
+    const platIdx = movingPlatforms.findIndex((platform) =>
+      player.x + PLAYER_WIDTH > platform.x &&
+      player.x < platform.x + platform.width &&
+      Math.abs(player.y + currentHeight(player) - platform.y) <= 2,
+    );
+    if (platIdx >= 0) {
+      player.safePlatformIndex = platIdx;
+      player.safePlatformOffset = player.x - movingPlatforms[platIdx].x;
+      player.safeX = player.x;
+      player.safeY = player.y;
+    } else if (!overPitAfter) {
+      player.safePlatformIndex = -1;
+      player.safeX = player.x;
+      player.safeY = player.y;
+    }
+  }
+
   if (inBridge && player.y + currentHeight(player) > floorY && !player.grounded) {
     player.bridgeFalling = true;
   }
   if (inPit && !fallSignalled && player.y + currentHeight(player) > floorY + 24) {
     fallSignalled = true;
     physicsEvents.push("fall");
+    if (state.shields > 0) {
+      state.shields -= 1;
+      physicsEvents.push("shield");
+      const startFallback = road?.checkpoints?.[0] !== undefined ? road.checkpoints[0] + 24 : 0;
+      player.bubbleReturn = {
+        startX: player.x,
+        startY: player.y,
+        targetX: Number.isFinite(player.safeX) ? player.safeX : startFallback,
+        targetY: Number.isFinite(player.safeY) ? player.safeY : floorY - currentHeight(player),
+        platformIndex: Number.isInteger(player.safePlatformIndex) ? player.safePlatformIndex : -1,
+        platformOffset: Number.isFinite(player.safePlatformOffset) ? player.safePlatformOffset : 0,
+        elapsedMs: 0,
+        durationMs: reducedMotion ? 180 : 650,
+      };
+      player.velocityX = 0;
+      player.velocityY = 0;
+      player.targetX = null;
+    }
   }
-  if (inPit && player.y > floorY + 120) {
+  if (inPit && !player.bubbleReturn && player.y > floorY + 120) {
     const startFallback = road?.checkpoints?.[0] !== undefined ? road.checkpoints[0] + 24 : 0;
     const activeCp = state.checkpointEnabled === false || state.checkpointX <= 0
       ? startFallback
