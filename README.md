@@ -22,27 +22,25 @@ Serve the site over HTTP rather than opening the files with `file://`; the JavaS
 
 ## Resume game
 
-The game is a side-scroller with a start, four resume zones, and an ending. Arrow keys or A/D walk, Shift runs, Space jumps, S/Down crouches or drops through one-way platforms, E interacts, H asks for a hint, M mutes, and Esc opens the menu. Touch buttons mirror the movement controls.
+The game is a side-scroller that starts immediately in play mode with four resume zones and an ending. Arrow keys or A/D walk, Shift runs, Space jumps, S/Down crouches or drops through one-way platforms, E interacts, H asks for a hint, R resets the last checkpoint, M mutes, and Esc opens the menu. Touch buttons mirror the movement controls, and left-clicking the canvas focuses it.
 
-Four stamps unlock the final door: Education (carry the FRITL and ADA signs to their year pads), Skills (sort 13 programming languages into I KNOW IT and NOT YET at the desk), Projects (two floor switches light the AND lamp, then flip one back so the NOT lamp glows), and Activities (stand under the one false statement and press E). Gates A–D teach features and labels, labeled examples, a threshold neuron, and checking a classifier on held-out points. All resume facts come from `js/game/data.js`.
+Four stamps unlock the final door: Education (carry the FRITL and ADA signs to their year pads), Skills (sort 13 programming languages into I KNOW IT and NOT YET at the desk), Projects (flip switches A and B ON to light the AND gate lamp), and Activities (stand under the one false statement and press E). Gates A–D teach features and labels (4 columns: `size`, `district`, `listing id`, `price`), labeled examples, a threshold neuron, and checking a classifier on held-out points. All resume facts come from `js/game/data.js`.
 
-When all four stamps are collected, press E at the door. It opens in steps, the character walks in, the screen fades to paper, and a full resume appears with the Lab notebook, total time, hints used, how many gates were solved without the answer shown, Print / Save PDF, a link to the Projects page, and Play again. Play again is a full reset, the same as New game.
+When all four stamps are collected, press E at the door. It opens in steps, the character walks in, the screen fades to paper, and a full resume appears with the Lab notebook, total time, hints used, how many gates were solved without the answer shown, Print / Save PDF, a link to the Projects page, and Play again. Refreshing after completing the game resets back to the start; refreshing mid-run spawns at the active checkpoint.
 
 Progress is stored locally in the browser. Older saves are upgraded; a save from before the language-sorting desk keeps its solved state but restarts unsolved sorting. Not yet built: the Hour of Code and EV3 moments, tennis, Gates E–I, and the optional code box.
 
-Use Menu or Esc during play to resume, review the notebook and controls, switch sound on or off, pick Low, Medium, or High volume, run the Sound test, or start a new game. New game requires a second press to confirm. The menu inside a gate also offers Restart this gate.
+Use Menu or Esc during play to resume, review the notebook and controls, toggle sound or Easy mode, adjust the 0–100% volume slider (or type a number directly), run the Sound test, or start a new game. The top bar also includes Pause, Restart, Menu, and a speaker mute button.
 
-Sound uses WebAudio only, with short synthesized effects and no audio files. It starts after your first key press, defaults to a low master volume of 0.25, is saved in the browser, goes quiet when the game is paused or the tab is hidden, and is quieter when the browser asks for reduced motion.
+Sound uses WebAudio only, with short synthesized effects and no audio files. It starts after your first key press or click, defaults to 60% volume, is saved in the browser, goes quiet when the game is paused or the tab is hidden, and is quieter when the browser asks for reduced motion.
 
 Opened gates leave lesson plaques nearby. Press E beside a plaque to read it; the same short lesson is saved in the Lab notebook. Pause or Esc opens the menu; Controls shows the key guide, and M toggles sound.
 
-At Gate A, drag a column to the label or features, use its buttons, or pick a tag and target with the keyboard. In the world, E picks up nearby signs and skill tokens; a misplaced item lands on the floor beside you and can be picked up again. At the sorting desk, use keys 1 and 2 or the two on-screen buttons instead of carrying.
+At Gate A, drag a column to the label, features, or not-used box, use its buttons, or pick a tag and target with the keyboard. In the world, E picks up nearby signs and skill tokens; a misplaced item lands on the floor beside you and can be picked up again. At the sorting desk, use keys 1 and 2 or the two on-screen buttons instead of carrying.
 
-At Gate B, sort each email with the buttons, left/right or N/S keys, or a swipe. Undo returns to the previous email; Check opens the gate after all six are correct.
+At Gate B, sort each email with the buttons, left/right or N/S keys, or a swipe. Previous/Next and the progress squares let you jump between cards; Check opens the gate after all six are correct.
 
-An early saw teaches crouching. After Gate C, a slow floor saw, a safe ledge at least six tiles wide, and a head-height saw under a low ceiling beam form the corridor: jump the first, crouch under the second. Easy mode removes all saws and the beam. The level is laid out in screen widths capped at 720 pixels so no stretch between objects is longer than 12 tiles.
-
-Press E near the bridge lever to toggle six ground-level segments, even while they are moving. Each pull restarts the six-second timer; at zero the bridge retracts. Falling from it returns you to the checkpoint without a penalty. A shield absorbs one saw hit.
+An early saw teaches crouching. After Gate C, a slow floor saw, a safe ledge at least six tiles wide, and a head-height saw under a low ceiling beam form the corridor: jump the first, crouch under the second. Easy mode removes all saws and the beam. Between Projects and Activities, a moving platform carries you across water, a crate triggers a mechanical mini-door, and a lever on either bank extends a 12-segment arched bridge over a lava pool (which stays open while you are on it). Up to five shields can be earned from Education trophies and floating pickups to absorb saw hits.
 
 Open `game-tests.html` over Live Server for the input, Gate A–D, zone, ending, level-spacing, sound, checkpoint, hazard, road-puzzle, save, and reset checks. The summary reports pass/fail counts for each group. Add `?debug=1` to `resume-game.html` to show hitboxes; Alt+1 to Alt+4 jump to a zone and Alt+5 grants all stamps. Open `answer-tests.html` to run the earlier terminal-game answer matcher checks.
 
