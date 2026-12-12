@@ -75,6 +75,9 @@ export function createInputController({ canvas, touchDock, onGroundClick }) {
 
   function keyDown(event) {
     if (isTypingTarget(event.target)) return;
+    // Browser shortcuts (Cmd/Ctrl+R refresh, Cmd+S, Cmd+P ...) must never count as game keys,
+    // otherwise Cmd+R would press the game's R (clear checkpoint) right before the page reloads.
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
     const action = KEY_ACTIONS.get(event.code);
     if (!action) return;
     if (["left", "right", "jump", "down", "run"].includes(action)) held.add(action);

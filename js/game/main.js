@@ -1659,6 +1659,7 @@ function initializeSideScroller(root) {
   });
   window.addEventListener("keydown", (event) => {
     if (event.code !== "KeyM" || event.repeat || state.screen === "title" ||
+        event.metaKey || event.ctrlKey || event.altKey ||
         (event.target instanceof HTMLElement &&
          event.target.closest("input, textarea, select, [contenteditable='true']"))) return;
     soundButton.click();

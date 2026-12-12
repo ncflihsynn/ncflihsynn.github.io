@@ -314,6 +314,9 @@ export function updatePhysics(
   }
 
   const previousX = player.x;
+  // One-way platforms and bridge planks only support you from above. They must never act as
+  // side walls, otherwise stepping off an edge pushes you out the far side of the platform.
+  const wallSolids = [...staticSolids, ...gateBarriers, ...shutterBarriers];
   const allSolids = [
     ...staticSolids,
     ...movingPlatforms,
@@ -325,7 +328,7 @@ export function updatePhysics(
   resolveHorizontal(
     player,
     intendedX,
-    allSolids.filter((block) => !timedBridgePlatform.includes(block)),
+    wallSolids,
     layout.worldWidth,
     state,
   );

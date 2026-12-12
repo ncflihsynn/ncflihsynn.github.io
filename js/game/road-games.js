@@ -140,28 +140,33 @@ export function getActiveSaws(run, road) {
   return run.easyMode || !road ? [] : [road.teachingSaw, ...road.duckCorridor.saws];
 }
 
+// Arch height of every plank never changes, so compute it once instead of once per plank per call.
+const BRIDGE_ARCH_TABLE = Array.from({ length: BRIDGE_SEGMENTS }, (_, index) =>
+  Math.round(Math.sin(((index + 0.5) / BRIDGE_SEGMENTS) * Math.PI) * BRIDGE_ARCH_HEIGHT));
+
+// Planks that are currently built, in left-to-right order. A left-to-right build fills from
+// index 0; a right-to-left build fills from the last index. Burnt planks leave real gaps.
 export function getBridgeSegments(bridge, bridgeState, floorY) {
   const width = (bridge.end - bridge.start) / BRIDGE_SEGMENTS;
   const count = bridgeState.segments ?? 0;
-  const rtl = bridgeState.direction === "rtl";
-  const burnt = new Set(bridgeState.burnt ?? []);
   const segments = [];
-  for (let step = 0; step < count; step += 1) {
-    const index = rtl ? BRIDGE_SEGMENTS - 1 - step : step;
-    if (burnt.has(index)) continue;
-    const t = (index + 0.5) / BRIDGE_SEGMENTS;
-    const arch = Math.round(Math.sin(t * Math.PI) * BRIDGE_ARCH_HEIGHT);
+  if (count <= 0) return segments;
+  const rtl = bridgeState.direction === "rtl";
+  const burnt = bridgeState.burnt?.length ? bridgeState.burnt : null;
+  const first = rtl ? Math.max(0, BRIDGE_SEGMENTS - count) : 0;
+  const last = rtl ? BRIDGE_SEGMENTS : Math.min(BRIDGE_SEGMENTS, count);
+  for (let index = first; index < last; index += 1) {
+    if (burnt && burnt.includes(index)) continue;
     segments.push({
       index,
       x: bridge.start + index * width,
-      y: floorY - arch,
+      y: floorY - BRIDGE_ARCH_TABLE[index],
       width,
       height: 10,
       oneWay: true,
       arch: true,
     });
   }
-  segments.sort((a, b) => a.index - b.index);
   return segments;
 }
 
