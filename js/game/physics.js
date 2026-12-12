@@ -124,6 +124,7 @@ function resolveVertical(player, nextY, previousY, floorY, solids, reducedMotion
     }
   } else {
     for (const block of solids) {
+      if (block.oneWay) continue;
       if (!overlapsHorizontally(player, block)) continue;
       if (previousY >= block.y + block.height && nextY <= block.y + block.height) {
         player.y = block.y + block.height;
@@ -255,14 +256,11 @@ export function updatePhysics(
   const targetAmount = wantsCrouch
     ? Math.min(1, currentAmount + deltaMs / CROUCH_TRANSITION_MS)
     : Math.max(0, currentAmount - deltaMs / CROUCH_TRANSITION_MS);
+  // One-way platforms and bridge planks only support you from above. They must never act as
+  // side walls, block standing up from below, or snap a falling player across the platform.
+  const wallSolids = [...staticSolids, ...gateBarriers, ...shutterBarriers];
   const canExpand = targetAmount >= currentAmount ||
-    canStand(player, floorY, [
-      ...staticSolids,
-      ...movingPlatforms,
-      ...timedBridgePlatform,
-      ...gateBarriers,
-      ...shutterBarriers,
-    ], getActiveSaws(state, road), state.elapsedMs);
+    canStand(player, floorY, wallSolids, getActiveSaws(state, road), state.elapsedMs);
   player.standBlocked = !wantsCrouch && currentAmount > 0 && !canExpand;
   player.crouchAmount = canExpand ? targetAmount : currentAmount;
   const newHeight = currentHeight(player);
@@ -314,9 +312,6 @@ export function updatePhysics(
   }
 
   const previousX = player.x;
-  // One-way platforms and bridge planks only support you from above. They must never act as
-  // side walls, otherwise stepping off an edge pushes you out the far side of the platform.
-  const wallSolids = [...staticSolids, ...gateBarriers, ...shutterBarriers];
   const allSolids = [
     ...staticSolids,
     ...movingPlatforms,

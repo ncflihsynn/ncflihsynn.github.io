@@ -106,6 +106,10 @@ export function getRoadLayout(viewportWidth) {
     plate: x(ROAD_MARKS.plate),
     crateShutter: x(ROAD_MARKS.gateF - 0.04),
     bridge,
+    pits: [
+      { ...pit, kind: "water" },
+      { ...bridge, kind: "lava" },
+    ],
     moments: getMomentStations(width, world.zones),
     signposts: [{ id: "door", x: x(11.62), text: "Door needs 4 stamps" }],
     ceilingBeams: [{

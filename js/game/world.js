@@ -22,6 +22,7 @@ const ZONE_LAYOUT = [
 export const WORLD_SCREENS = 12.35;
 const BLOCK_MARKS = [];
 const textWidthCache = new Map();
+const gridCache = { canvas: null, width: 0, height: 0, color: "", dpr: 1 };
 
 function measuredWidth(context, text) {
   const key = `${context.font}|${text}`;
@@ -71,6 +72,43 @@ export function getWorldLayout(viewportWidth) {
 
 function drawGrid(context, width, height, floorY, cameraX, reducedMotion, palette) {
   const offset = (cameraX * (reducedMotion ? 1 : 0.22)) % 24;
+  const cacheW = Math.ceil(width) + 24;
+  const cacheH = Math.ceil(floorY);
+  if (cacheH <= 0) return;
+
+  if (typeof document !== "undefined") {
+    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    if (!gridCache.canvas) gridCache.canvas = document.createElement("canvas");
+    const offCtx = gridCache.canvas?.getContext?.("2d");
+    if (offCtx) {
+      if (gridCache.width !== cacheW || gridCache.height !== cacheH ||
+          gridCache.color !== palette.rule || gridCache.dpr !== dpr) {
+        gridCache.canvas.width = Math.round(cacheW * dpr);
+        gridCache.canvas.height = Math.round(cacheH * dpr);
+        offCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        offCtx.clearRect(0, 0, cacheW, cacheH);
+        offCtx.strokeStyle = palette.rule;
+        offCtx.lineWidth = 1;
+        offCtx.beginPath();
+        for (let x = 0; x <= cacheW; x += 24) {
+          offCtx.moveTo(x + 0.5, 0);
+          offCtx.lineTo(x + 0.5, cacheH);
+        }
+        for (let y = 0.5; y < cacheH; y += 24) {
+          offCtx.moveTo(0, y);
+          offCtx.lineTo(cacheW, y);
+        }
+        offCtx.stroke();
+        gridCache.width = cacheW;
+        gridCache.height = cacheH;
+        gridCache.color = palette.rule;
+        gridCache.dpr = dpr;
+      }
+      context.drawImage(gridCache.canvas, -Math.round(offset), 0, cacheW, cacheH);
+      return;
+    }
+  }
+
   context.strokeStyle = palette.rule;
   context.lineWidth = 1;
   context.beginPath();
@@ -594,7 +632,7 @@ function drawRoadObjects(
       if (frames.label > 0) {
         const text = `${achievement.name} ${achievement.result}`;
         context.font = `700 11px ${palette.mono}`;
-        const labelWidth = context.measureText(text).width + 16;
+        const labelWidth = measuredWidth(context, text) + 16;
         const labelHeight = 22;
         const rise = (frames.label / 3) * (labelHeight + 14);
         const labelX = Math.max(cameraX + 4, Math.min(cameraX + viewport.width - labelWidth - 4, trophy.x - labelWidth / 2));
@@ -919,7 +957,7 @@ function drawEffects(context, floorY, palette, reducedMotion) {
   for (const floater of fx.floaters) {
     const rise = reducedMotion ? 0 : Math.floor(floater.ms / 220) * 6;
     context.font = `700 11px ${palette.mono}`;
-    const width = context.measureText(floater.text).width + 10;
+    const width = measuredWidth(context, floater.text) + 10;
     const x = floater.x - width / 2;
     const y = floater.y - rise;
     context.fillStyle = palette.accent;
@@ -981,16 +1019,15 @@ export function drawWorld(
 ) {
   const { width, height } = viewport;
   const layout = getWorldLayout(width);
-  context.clearRect(0, 0, width, height);
   context.fillStyle = palette.paper;
   context.fillRect(0, 0, width, height);
   drawGrid(context, width, height, floorY, state.cameraX, reducedMotion, palette);
   drawWorldZones(context, floorY, state.cameraX, width, layout.zones, palette, state.stamps);
   drawProps(context, floorY, state.cameraX, layout, reducedMotion, palette);
-  const pits = road ? [
+  const pits = road?.pits ?? (road ? [
     { ...road.platformsPit, kind: "water" },
     { ...road.bridge, kind: "lava" },
-  ] : [];
+  ] : []);
   drawTiles(context, floorY, state.cameraX, width, layout.blocks, palette, pits, state.elapsedMs, reducedMotion);
   drawRoadObjects(
     context,
