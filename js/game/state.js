@@ -351,7 +351,7 @@ export function isValidRun(run) {
         (timedBridge.retractMs !== undefined &&
           (!Number.isFinite(timedBridge.retractMs) || timedBridge.retractMs < 0)) ||
         (timedBridge.segments !== undefined &&
-          (!isNonNegativeInteger(timedBridge.segments) || timedBridge.segments > 16 ||
+          (!isNonNegativeInteger(timedBridge.segments) || timedBridge.segments > 24 ||
            !Number.isFinite(timedBridge.stepMs) || timedBridge.stepMs < 0 || timedBridge.stepMs >= 40 ||
            typeof timedBridge.extending !== "boolean")) ||
         !Number.isFinite(timedBridge.checkpointX) ||

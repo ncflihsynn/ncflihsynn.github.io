@@ -106,9 +106,9 @@ function resolveVertical(player, nextY, previousY, floorY, solids, reducedMotion
 
   if (player.velocityY >= 0) {
     for (const block of solids) {
-      const inset = block.oneWay && block.width > PLAYER_WIDTH + 16 ? 14 : 0;
+      const inset = block.oneWay ? (block.arch ? 12 : (block.width > PLAYER_WIDTH + 16 ? 14 : 0)) : 0;
       if (player.x + PLAYER_WIDTH - inset <= block.x || player.x + inset >= block.x + block.width) continue;
-      const stepTolerance = block.arch ? 10 : 0;
+      const stepTolerance = block.arch ? 8 : 0;
       if (previousBottom <= block.y + stepTolerance && nextBottom >= block.y) {
         player.y = block.y - height;
         player.velocityY = 0;
@@ -369,12 +369,11 @@ export function updatePhysics(
         player.x + inset < platform.x + platform.width &&
         Math.abs(player.y + currentHeight(player) - platform.y) <= 2;
     });
-    const bridgeSeg = timedBridgePlatform.find((seg) => {
-      const inset = seg.width > PLAYER_WIDTH + 16 ? 6 : 0;
-      return player.x + PLAYER_WIDTH - inset > seg.x &&
-        player.x + inset < seg.x + seg.width &&
-        Math.abs(player.y + currentHeight(player) - seg.y) <= 10;
-    });
+    const bridgeSeg = timedBridgePlatform.find((seg) =>
+      player.x + PLAYER_WIDTH - 12 > seg.x &&
+      player.x + 12 < seg.x + seg.width &&
+      Math.abs(player.y + currentHeight(player) - seg.y) <= 10,
+    );
     if (platIdx >= 0) {
       const plat = movingPlatforms[platIdx];
       const maxOffset = Math.max(8, plat.width - PLAYER_WIDTH - 8);

@@ -5,18 +5,18 @@ import { getZoneStations } from "./zones.js";
 import { getMomentStations } from "./moments.js";
 import { MAX_SHIELDS } from "./state.js";
 
-export const BRIDGE_SEGMENTS = 16;
-export const BRIDGE_STEP_MS = 40;
+export const BRIDGE_SEGMENTS = 24;
+export const BRIDGE_STEP_MS = 30;
 export const BRIDGE_RETRACT_MS = BRIDGE_SEGMENTS * BRIDGE_STEP_MS;
 export const BRIDGE_ARCH_HEIGHT = 50;
 
 const BRIDGE_GAP_PATTERNS = [
-  [4, 11],
-  [3, 7, 12],
-  [4, 9, 10],
-  [2, 6, 11, 12],
-  [7, 8],
-  [3, 8, 13],
+  [5, 6, 7, 15, 16, 17],
+  [4, 5, 10, 11, 12, 18, 19],
+  [6, 7, 8, 14, 15],
+  [3, 4, 9, 10, 15, 16, 17],
+  [10, 11, 12],
+  [5, 6, 12, 13, 19, 20],
 ];
 
 // Positions are in screen widths. Everything after Gate D sits SHIFT further right
@@ -287,7 +287,7 @@ export function updateRoadProgress(run, road, deltaMs) {
         vy: 25,
         rot: 0,
         rotSpeed: ((seg.index % 2 === 0 ? 1 : -1) * (0.8 + (i % 3) * 0.35)),
-        delayMs: Math.round(Math.abs(seg.index - 7.5) * 22),
+        delayMs: Math.round(Math.abs(seg.index - (BRIDGE_SEGMENTS - 1) / 2) * 22),
         burnMs: 0,
       })),
     ];

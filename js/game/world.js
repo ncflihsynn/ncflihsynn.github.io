@@ -3,7 +3,7 @@
 import { ACTIVE_GATES, GATE_OPEN_DURATION_MS } from "./state.js";
 import { RESUME_DATA } from "./data.js";
 import { getNearbyZoneItem, SKILL_TOKENS } from "./zones.js";
-import { getActiveSaws, getBridgeSegments, sawPosition } from "./road-games.js";
+import { BRIDGE_SEGMENTS, getActiveSaws, getBridgeSegments, sawPosition } from "./road-games.js";
 import { GATE_LESSONS, getPlaqueX, nearbyPlaque } from "./lessons.js";
 import { drawFinalDoor, drawSignposts } from "./props.js";
 import { drawMoments } from "./moments-draw.js";
@@ -895,7 +895,7 @@ function drawRoadObjects(
         const first = run[0];
         const last = run.at(-1);
         const startY = first.index === 0 ? floorY : first.y;
-        const endY = last.index === 15 ? floorY : last.y;
+        const endY = last.index === BRIDGE_SEGMENTS - 1 ? floorY : last.y;
 
         context.beginPath();
         context.moveTo(first.x, startY);
