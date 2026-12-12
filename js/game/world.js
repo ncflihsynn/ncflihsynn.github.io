@@ -782,21 +782,21 @@ function drawRoadObjects(
       : 0;
     const steppedOpen = Math.floor(openProgress * 6) / 6;
     const frameX = road.crateShutter - 9;
-    const frameTop = floorY - 76;
+    const frameTop = 0;
     context.fillStyle = palette.paperDark;
     context.strokeStyle = palette.ink;
     context.lineWidth = 3;
-    context.strokeRect(frameX, frameTop, 18, 76);
+    context.strokeRect(frameX, frameTop, 18, floorY);
 
-    const doorHeight = Math.max(8, Math.round(66 * (1 - steppedOpen)));
+    const doorHeight = Math.max(8, Math.round((floorY - 12) * (1 - steppedOpen)));
     if (steppedOpen < 1) {
       context.fillStyle = palette.ink;
-      context.fillRect(frameX + 2, frameTop + 10, 14, doorHeight);
+      context.fillRect(frameX + 2, frameTop + 12, 14, doorHeight);
       context.fillStyle = palette.paperDark;
-      context.fillRect(frameX + 5, frameTop + 14, 8, Math.max(0, doorHeight - 8));
+      context.fillRect(frameX + 5, frameTop + 16, 8, Math.max(0, doorHeight - 8));
       if (doorHeight > 20) {
         context.fillStyle = palette.accent;
-        context.fillRect(frameX + 6, frameTop + 10 + Math.floor(doorHeight / 2) - 2, 6, 4);
+        context.fillRect(frameX + 6, frameTop + 12 + Math.floor(doorHeight / 2) - 2, 6, 4);
       }
     }
 
@@ -804,10 +804,10 @@ function drawRoadObjects(
     context.fillStyle = palette.paper;
     context.strokeStyle = palette.ink;
     context.lineWidth = 2;
-    context.fillRect(road.crateShutter - 12, frameTop - 10, 24, 12);
-    context.strokeRect(road.crateShutter - 12, frameTop - 10, 24, 12);
+    context.fillRect(road.crateShutter - 12, 2, 24, 12);
+    context.strokeRect(road.crateShutter - 12, 2, 24, 12);
     context.fillStyle = pressed ? palette.accent : palette.ink;
-    context.fillRect(road.crateShutter - 4, frameTop - 6, 8, 4);
+    context.fillRect(road.crateShutter - 4, 6, 8, 4);
   }
 
   drawMoments(context, state, road, floorY, cameraX, viewport.width, palette, elapsedMs, reducedMotion);

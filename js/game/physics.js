@@ -106,7 +106,7 @@ function resolveVertical(player, nextY, previousY, floorY, solids, reducedMotion
 
   if (player.velocityY >= 0) {
     for (const block of solids) {
-      const inset = block.oneWay && block.width > PLAYER_WIDTH + 16 ? 6 : 0;
+      const inset = block.oneWay && block.width > PLAYER_WIDTH + 16 ? 14 : 0;
       if (player.x + PLAYER_WIDTH - inset <= block.x || player.x + inset >= block.x + block.width) continue;
       const stepTolerance = block.arch ? 10 : 0;
       if (previousBottom <= block.y + stepTolerance && nextBottom >= block.y) {
@@ -226,9 +226,9 @@ export function updatePhysics(
   const shutterBarriers = road && !state.roadGames.cratePlate.platePressed
     ? [{
       x: road.crateShutter - 5,
-      y: floorY - 68,
+      y: 0,
       width: 10,
-      height: 68,
+      height: floorY,
     }]
     : [];
   const wasCrouched = player.crouched;
@@ -300,11 +300,12 @@ export function updatePhysics(
   }
 
   const carriedPlatformIndex = wasGrounded && player.dropThroughMs <= 0
-    ? prevPlatforms.findIndex((platform) =>
-      player.x + PLAYER_WIDTH - 6 > platform.x &&
-      player.x + 6 < platform.x + platform.width &&
-      Math.abs(player.y + currentHeight(player) - platform.y) <= 2,
-    )
+    ? prevPlatforms.findIndex((platform) => {
+      const inset = platform.width > PLAYER_WIDTH + 16 ? 14 : 0;
+      return player.x + PLAYER_WIDTH - inset > platform.x &&
+        player.x + inset < platform.x + platform.width &&
+        Math.abs(player.y + currentHeight(player) - platform.y) <= 2;
+    })
     : -1;
   if (carriedPlatformIndex >= 0) {
     const carryDx = movingPlatforms[carriedPlatformIndex].x - prevPlatforms[carriedPlatformIndex].x;
@@ -364,11 +365,12 @@ export function updatePhysics(
     (playerCenterAfter > road.bridge.start && playerCenterAfter < road.bridge.end)
   );
   if (player.grounded) {
-    const platIdx = movingPlatforms.findIndex((platform) =>
-      player.x + PLAYER_WIDTH - 6 > platform.x &&
-      player.x + 6 < platform.x + platform.width &&
-      Math.abs(player.y + currentHeight(player) - platform.y) <= 2,
-    );
+    const platIdx = movingPlatforms.findIndex((platform) => {
+      const inset = platform.width > PLAYER_WIDTH + 16 ? 14 : 0;
+      return player.x + PLAYER_WIDTH - inset > platform.x &&
+        player.x + inset < platform.x + platform.width &&
+        Math.abs(player.y + currentHeight(player) - platform.y) <= 2;
+    });
     const bridgeSeg = timedBridgePlatform.find((seg) => {
       const inset = seg.width > PLAYER_WIDTH + 16 ? 6 : 0;
       return player.x + PLAYER_WIDTH - inset > seg.x &&
